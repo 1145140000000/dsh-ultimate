@@ -37,17 +37,60 @@ import { inspectBlenderPreviewFrame } from '../lib/blender-renderer.js'
 
 const execFileAsync = promisify(execFile)
 
+let activeCliRun = null
+
+function recordCliRunSync(dataRoot, entry) {
+  const root = resolve(String(dataRoot || join(homedir(), '.dsh', 'creative-orchestrator')))
+  const file = join(root, 'cli-runs.json')
+  try {
+    if (!existsSync(root)) mkdirSync(root, { recursive: true })
+    let list = []
+    try { list = JSON.parse(readFileSync(file, 'utf8')) } catch {}
+    if (!Array.isArray(list)) list = []
+    const now = new Date().toISOString()
+    const payload = { ...entry, pid: entry.pid ?? process.pid }
+    const idx = list.findIndex(x => x && x.id === payload.id)
+    if (idx >= 0) list[idx] = { ...list[idx], ...payload, updatedAt: now }
+    else list.unshift({ ...payload, startedAt: now, updatedAt: now })
+    writeFileSync(file, JSON.stringify(list.slice(0, 30), null, 2), 'utf8')
+  } catch {}
+}
+
+function finalizeActiveCliRun(status, stage) {
+  if (!activeCliRun) return
+  const cur = activeCliRun
+  activeCliRun = null
+  recordCliRunSync(cur.dataRoot, { id: cur.id, status, stage, pid: process.pid })
+}
+
+process.on('SIGINT', () => { finalizeActiveCliRun('aborted', '[已中断 SIGINT]'); process.exit(130) })
+process.on('SIGTERM', () => { finalizeActiveCliRun('aborted', '[已终止 SIGTERM]'); process.exit(143) })
+process.on('uncaughtException', (err) => {
+  finalizeActiveCliRun('failed', `[异常退出: ${String(err?.message || err).slice(0, 60)}]`)
+  process.exit(1)
+})
+process.on('unhandledRejection', (reason) => {
+  finalizeActiveCliRun('failed', `[异步异常: ${String(reason?.message || reason).slice(0, 60)}]`)
+  process.exit(1)
+})
+
 async function recordCliRun(dataRoot, entry) {
   const root = resolve(String(dataRoot || join(homedir(), '.dsh', 'creative-orchestrator')))
   const file = join(root, 'cli-runs.json')
+  const payload = { ...entry, pid: entry.pid ?? process.pid }
+  if (payload.status === 'running' || payload.status === 'queued') {
+    activeCliRun = { dataRoot: root, id: payload.id }
+  } else if (activeCliRun && activeCliRun.id === payload.id) {
+    activeCliRun = null
+  }
   try {
     await mkdir(root, { recursive: true })
     let list = []
     try { list = JSON.parse(await readFile(file, 'utf8')) } catch {}
     if (!Array.isArray(list)) list = []
-    const idx = list.findIndex(x => x.id === entry.id)
-    if (idx >= 0) list[idx] = { ...list[idx], ...entry, updatedAt: new Date().toISOString() }
-    else list.unshift({ ...entry, startedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
+    const idx = list.findIndex(x => x && x.id === payload.id)
+    if (idx >= 0) list[idx] = { ...list[idx], ...payload, updatedAt: new Date().toISOString() }
+    else list.unshift({ ...payload, startedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
     await writeFile(file, JSON.stringify(list.slice(0, 30), null, 2), 'utf8')
   } catch {}
 }
@@ -267,14 +310,20 @@ async function main() {
     const audit = await cmdAudit({ html: htmlPath, duration: opts.duration || 4 })
     await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[4/4 渲染]', status: 'running', percent: 75, outPath: String(opts.out || 'quick-mv.mp4'), topic: String(opts.topic || '') })
     if (!audit.passed) {
+      await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[审计未通过]', status: 'failed', outPath: htmlPath, topic: String(opts.topic || '') })
       out = { ok: false, stage: 'audit', plan, composed, audit }
     } else if (opts.dryRun) {
       await recordCliRun(dr, { id: runId, status: 'completed-dryrun', outPath: htmlPath })
       out = { ok: true, dryRun: true, plan, composed, audit }
     } else {
-      const rendered = await cmdRender({ ...opts, html: htmlPath, out: opts.out || 'quick-mv.mp4' })
-      await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[完成]', status: 'completed', percent: 100, outPath: rendered.outPath })
-      out = { ok: true, plan, composed, audit, rendered }
+      try {
+        const rendered = await cmdRender({ ...opts, html: htmlPath, out: opts.out || 'quick-mv.mp4' })
+        await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[完成]', status: 'completed', percent: 100, outPath: rendered.outPath })
+        out = { ok: true, plan, composed, audit, rendered }
+      } catch (err) {
+        await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[渲染失败]', status: 'failed', outPath: String(opts.out || 'quick-mv.mp4'), topic: String(opts.topic || '') })
+        throw err
+      }
     }
   }
   else if (cmd === 'mcp-config') {
@@ -387,7 +436,7 @@ async function main() {
   else if (cmd === 'plan') out = cmdPlan(opts)
   else if (cmd === 'compose') out = await cmdCompose(opts)
   else if (cmd === 'audit') out = await cmdAudit(opts)
-  else if (cmd === 'render') { const runId='cli-'+Date.now(); const dr=opts.dataRoot||join(homedir(),'.dsh','creative-orchestrator'); await recordCliRun(dr,{id:runId,command:'render',status:'running',outPath:String(opts.out||'')}); out = await cmdRender(opts); await recordCliRun(dr,{id:runId,status:'completed',outPath:out.outPath}); }
+  else if (cmd === 'render') { const runId='cli-'+Date.now(); const dr=opts.dataRoot||join(homedir(),'.dsh','creative-orchestrator'); await recordCliRun(dr,{id:runId,command:'render',status:'running',outPath:String(opts.out||'')}); try { out = await cmdRender(opts); await recordCliRun(dr,{id:runId,status:'completed',outPath:out.outPath}); } catch (err) { await recordCliRun(dr,{id:runId,status:'failed',stage:'[渲染失败]',outPath:String(opts.out||'')}); throw err } }
   else if (cmd === 'edit') {
     const clips = String(opts.clips || '').split(',').map(s => s.trim()).filter(Boolean).map(p => ({ path: resolve(p) }))
     const outPath = resolve(String(opts.out || 'edited.mp4'))

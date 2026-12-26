@@ -160,3 +160,8 @@ CI（`.github/workflows/ci.yml`）在 Node 20 上运行语法/清单校验、Ble
 ---
 
 > **说明**：仓库已包含 `nachoneko` 主题所用的插画、贴纸与视频素材（见 `assets/themes/nachoneko/` 与 `dsh-creative-orchestrator/assets/themes/nachoneko/`），随本仓库一并受 MITNC-1.1 协议约束；相关角色与素材版权归原权利人所有，详见 [ATTRIBUTIONS.md](./ATTRIBUTIONS.md)。
+
+## 可选环境变量与扩展桥接（v3.0.1–v3.0.8）
+
+- `GH_TOKEN` / `GITHUB_TOKEN`：可选，仅在检查 GitHub 更新时作为请求头携带（绝不落盘或写日志），用于避免未认证 API 403 限流；未配置时自动回退至 `releases.atom` 订阅源（仅作版本提示，不含 SHA-256 资产校验时默认阻止自动覆盖）。
+- `SEE_THROUGH_DIR` / `SEE_THROUGH_PYTHON`：可选，用于本机接入 [`shitagaki-lab/see-through`](https://github.com/shitagaki-lab/see-through)（SIGGRAPH 2026 / `arXiv:2602.03749`）单图分层 PSD 拆解桥接；未安装时诚实降级为 `local-unavailable`（零强制依赖）。

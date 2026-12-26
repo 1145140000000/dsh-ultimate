@@ -229,6 +229,79 @@
   @keyframes r19Crossfade { 0%, 30% { opacity: 0; } 55%, 80% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes r19Stack3d { 0%, 100% { transform: rotateY(-22deg) rotateX(10deg); } 50% { transform: rotateY(22deg) rotateX(-8deg); } }
   @keyframes r19ChatBubble { 0%, 100% { opacity: 0.4; transform: translateY(5px); } 50% { opacity: 1; transform: translateY(0); } }
+  /* ===== v3.0.3 Bespoke Signature Showcase Keyframes ===== */
+  @keyframes v303ChromeWave { 0%, 100% { background-position: 0% 50%; transform: skewX(-6deg) scale(1); filter: hue-rotate(0deg); } 50% { background-position: 100% 50%; transform: skewX(6deg) scale(1.06); filter: hue-rotate(38deg); } }
+  @keyframes v303RadarSweep { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  @keyframes v303SlashCut { 0%, 100% { transform: translateX(-28%) skewX(-24deg); opacity: 0.72; } 45%, 55% { transform: translateX(0%) skewX(-24deg); opacity: 1; } 85% { transform: translateX(28%) skewX(-24deg); opacity: 0.65; } }
+  @keyframes v303HoloFloat { 0%, 100% { transform: translateY(2px) rotate(-5deg) scale(0.96); filter: saturate(1.1) brightness(1); } 50% { transform: translateY(-7px) rotate(5deg) scale(1.08); filter: saturate(1.45) brightness(1.15); } }
+  @keyframes v303InkTear { 0%, 100% { clip-path: polygon(0 12%, 100% 0, 100% 88%, 0 100%); transform: translateY(0) scale(1); } 50% { clip-path: polygon(0 0, 100% 10%, 100% 100%, 0 90%); transform: translateY(-4px) scale(1.04); } }
+  @keyframes v303NeonMarquee { 0% { transform: translateX(18%); text-shadow: 0 0 10px currentColor; } 50% { transform: translateX(-18%); text-shadow: 0 0 22px currentColor, 0 0 4px #fff; } 100% { transform: translateX(18%); text-shadow: 0 0 10px currentColor; } }
+  @keyframes v303CamPush { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  @keyframes v303CamOrbit { 0%, 100% { transform: perspective(420px) rotateY(-8deg) scale(1.02); } 50% { transform: perspective(420px) rotateY(8deg) scale(1.05); } }
+  /* ===== v3.0.4 Drive Reference Video Aesthetic Keyframes (12 unique) ===== */
+  @keyframes v304ClockHand { 0% { transform: rotate(0deg); } 25% { transform: rotate(90deg); } 50% { transform: rotate(180deg); } 75% { transform: rotate(270deg); } 100% { transform: rotate(360deg); } }
+  @keyframes v304MatrixBeat { 0%, 100% { transform: scale(0.88); opacity: 0.55; } 50% { transform: scale(1.06); opacity: 1; } }
+  @keyframes v304GoldMask { 0%, 100% { clip-path: polygon(50% 6%, 61% 35%, 94% 35%, 67% 55%, 78% 88%, 50% 68%, 22% 88%, 33% 55%, 6% 35%, 39% 35%); transform: scale(0.72) rotate(0deg); } 50% { clip-path: polygon(50% 6%, 61% 35%, 94% 35%, 67% 55%, 78% 88%, 50% 68%, 22% 88%, 33% 55%, 6% 35%, 39% 35%); transform: scale(1.08) rotate(36deg); } }
+  @keyframes v304FrameBreak { 0%, 35% { width: 38%; border-color: #c6ff00; } 55%, 85% { width: 96%; border-color: #f8fafc; } 100% { width: 38%; border-color: #c6ff00; } }
+  @keyframes v304FlipCard { 0%, 100% { transform: perspective(260px) rotateX(0deg); } 45% { transform: perspective(260px) rotateX(-165deg); } 55% { transform: perspective(260px) rotateX(165deg); } }
+  @keyframes v304BehindZ { 0%, 100% { transform: translateX(-10px) scale(0.96); } 50% { transform: translateX(10px) scale(1.03); } }
+  @keyframes v304PortalFrame { 0%, 100% { transform: perspective(360px) rotateY(-18deg) scale(0.84); } 50% { transform: perspective(360px) rotateY(8deg) scale(1.12); } }
+  @keyframes v304Astrolabe { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes v304PagePeel { 0%, 100% { border-bottom-right-radius: 2px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } 50% { border-bottom-right-radius: 28px; clip-path: polygon(0 0, 100% 0, 100% 58%, 68% 100%, 0 100%); } }
+  @keyframes v304VerticalSlit { 0%, 100% { width: 12px; opacity: 0.7; } 50% { width: 68px; opacity: 1; } }
+  @keyframes v304CursorDrag { 0%, 100% { transform: translate(-24px, -10px); } 50% { transform: translate(22px, 12px); } }
+  /* ===== v3.0.15 Uploaded Reference Video Keyframes (7 unique) ===== */
+  @keyframes v315GothicChapter { 0%, 40% { transform: translateX(-8px) scale(0.98); filter: saturate(1.1); } 48% { transform: translateX(0) scale(1.04); filter: brightness(2.2) contrast(1.4); } 56%, 100% { transform: translateX(8px) scale(1); filter: saturate(1); } }
+  @keyframes v315KleinKinetic { 0%, 28% { transform: scale(0.96); clip-path: inset(0 0 0 0); } 38%, 62% { transform: scale(1.03); clip-path: inset(0 0 0 0); } 82% { transform: scaleY(0.06) scaleX(1.08); } 90%, 100% { transform: scale(0.98); } }
+  @keyframes v315WaveCompass { 0%, 58% { transform: rotate(0deg); filter: grayscale(0); } 75%, 94% { transform: rotate(180deg); filter: grayscale(1) contrast(1.15); } 100% { transform: rotate(360deg); filter: grayscale(0); } }
+  @keyframes v315SpatialTiles { 0%, 18% { transform: perspective(260px) rotateX(38deg) rotateY(-22deg) scale(0.72); opacity: 0.4; } 55%, 85% { transform: perspective(260px) rotateX(0deg) rotateY(0deg) scale(1); opacity: 1; } 100% { transform: perspective(260px) rotateX(-24deg) rotateY(18deg) scale(0.8); opacity: 0.55; } }
+  @keyframes v315MangaDesk { 0%, 100% { transform: rotate(-3deg) translateY(2px); } 50% { transform: rotate(3deg) translateY(-4px); } }
+  @keyframes v315RetroAscii { 0%, 45% { color: #f59e0b; text-shadow: 0 0 6px #f59e0b; transform: translateY(0); } 50%, 72% { color: #34d399; text-shadow: 0 0 8px #34d399; transform: translateY(-2px); } 78%, 94% { color: #60a5fa; text-shadow: 0 0 8px #1d4ed8; transform: translateY(1px); } 100% { color: #f59e0b; text-shadow: 0 0 6px #f59e0b; } }
+  @keyframes v315ColorPop { 0%, 24% { filter: grayscale(1) brightness(0.9); transform: scale(0.96); } 30% { filter: grayscale(1) brightness(2.6) contrast(2.2); transform: scale(1.06); } 48%, 84% { filter: grayscale(0) saturate(1.45); transform: scale(1); } 100% { filter: grayscale(1) brightness(0.9); transform: scale(0.96); } }
+  @keyframes v304ColorWorld { 0%, 24% { background: #78350f; } 25%, 49% { background: #0e7490; } 50%, 74% { background: #a21caf; } 75%, 100% { background: #e5e7eb; } }
+  .v304-section { margin: 16px 0 18px; padding: 14px; border-radius: 14px; border: 1px solid rgba(56,189,248,0.22); background: rgba(10,16,28,0.68); }
+  .v304-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .v304-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 10px; }
+  .v304-card { border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px; background: rgba(15,23,42,0.58); display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, transform .15s; }
+  .v304-card:hover { transform: translateY(-2px); border-color: rgba(56,189,248,0.65); }
+  .v304-card.active { border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56,189,248,0.45); }
+  .v304-stage { position: relative; height: 74px; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .v304-meta { font-size: 11px; color: #cbd5e1; line-height: 1.45; }
+  .v304-tag { font-size: 10px; font-family: monospace; padding: 2px 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); color: #93c5fd; background: rgba(56,189,248,0.08); }
+  .v304-apply { margin-top: auto; padding: 5px 10px; font-size: 11px; border-radius: 8px; border: 1px solid rgba(56,189,248,0.45); background: rgba(56,189,248,0.14); color: #e0f2fe; cursor: pointer; font-weight: 700; }
+  .v304-apply:hover { background: #38bdf8; color: #06101c; }
+  .v303-chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .v303-chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.04); color: #cbd5e1; cursor: pointer; transition: all .15s; }
+  .v303-chip.active { background: #38bdf8; color: #06101c; border-color: #38bdf8; font-weight: 700; }
+  .v303-live-card { position: relative; height: 74px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.16); background: linear-gradient(135deg,#0f172a,#07090f); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 2px; margin-top: 4px; }
+  .v303-live-card .lc-title { font-weight: 900; font-size: 14px; letter-spacing: .04em; z-index: 2; }
+  .v303-live-card .lc-meta { font-family: monospace; font-size: 10px; opacity: .85; z-index: 2; }
+  .v303-live-glow { position: absolute; inset: -30%; pointer-events: none; z-index: 1; opacity: .55; filter: blur(18px); }
+  .v303-featured-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .v303-feat-card { border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 10px; background: rgba(15,23,42,0.55); cursor: pointer; transition: border-color .15s, transform .15s; }
+  .v303-feat-card:hover { transform: translateY(-2px); border-color: rgba(56,189,248,0.65); }
+  .v303-feat-card.active { border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56,189,248,0.45); }
+  .v303-stage { position: relative; height: 76px; border-radius: 8px; overflow: hidden; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; }
+  /* ===== v3.0.13 2.5D Layered Parallax Stage (see-through) ===== */
+  .v313-parallax-section { margin: 14px 0 18px; padding: 14px; border-radius: 14px; border: 1px solid rgba(56,189,248,0.28); background: linear-gradient(135deg, rgba(10,16,28,0.82), rgba(14,22,40,0.72)); }
+  .v313-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .v313-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr); gap: 14px; align-items: center; }
+  @media (max-width: 820px) { .v313-body { grid-template-columns: 1fr; } }
+  .v313-viewport { position: relative; height: 220px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: radial-gradient(circle at 50% 25%, rgba(56,189,248,0.18), #050914 70%); perspective: 1100px; overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: grab; user-select: none; }
+  .v313-viewport:active { cursor: grabbing; }
+  .v313-stage { position: relative; width: 78%; height: 78%; transform-style: preserve-3d; transition: transform 0.14s ease-out; }
+  .v313-layer { position: absolute; inset: 0; border-radius: 12px; transform-style: preserve-3d; transition: transform 0.28s cubic-bezier(0.22,1,0.36,1), opacity 0.2s ease; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .v313-layer-bg { border: 1px dashed rgba(148,163,184,0.45); background: linear-gradient(160deg, rgba(15,23,42,0.85), rgba(30,41,59,0.55)); }
+  .v313-layer-behind { font-size: 44px; font-weight: 900; letter-spacing: 0.04em; color: rgba(248,250,252,0.92); text-shadow: 0 8px 26px rgba(56,189,248,0.42); }
+  .v313-layer-subject { }
+  .v313-subject-card { width: 88px; height: 122px; border-radius: 44px 44px 16px 16px; border: 1.5px solid rgba(56,189,248,0.82); background: linear-gradient(180deg, rgba(56,189,248,0.42), rgba(15,23,42,0.82)); box-shadow: 0 16px 34px rgba(0,0,0,0.48); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 10px; }
+  .v313-layer-fg { border: 1px solid rgba(251,191,36,0.38); background: radial-gradient(circle at 18% 24%, rgba(56,189,248,0.22), transparent 22%), radial-gradient(circle at 82% 76%, rgba(244,114,182,0.22), transparent 24%); }
+  .v313-layer-tag { position: absolute; top: 6px; left: 8px; font-family: var(--mono); font-size: 9px; padding: 1px 6px; border-radius: 999px; background: rgba(7,11,20,0.78); border: 1px solid rgba(255,255,255,0.16); color: #cbd5e1; }
+  .v313-ph-note { position: absolute; bottom: 8px; right: 10px; font-family: var(--mono); font-size: 9.5px; color: #fde68a; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.4); border-radius: 999px; padding: 2px 7px; pointer-events: none; z-index: 9; }
+  .v313-controls { display: grid; gap: 10px; }
+  .v313-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .v313-meta { font-size: 11px; color: #94a3b8; line-height: 1.5; }
+  .v313-slider { width: 100%; accent-color: #38bdf8; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   }
@@ -266,6 +339,60 @@
           <button class="chip" data-filter="gothic">哥特/赛博</button>
           <button class="chip" data-filter="cinematic">电影/24fps</button>
         </div>
+        <section class="v304-section" id="v304AestheticLibrary">
+          <div class="v304-head">
+            <div>
+              <div style="font-size:13px;font-weight:800;color:#e0f2fe">参考片审美拆解 · 创意梗配方（19 条实拆代表作 · 含 v3.0.15 七部新片）</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:2px">不止配色与风格，直接拆出「好玩点 / 视觉梗 / 切镜数据 / 复刻技法」，一键灌入右侧 Prompt Builder</div>
+            </div>
+            <div class="v303-chip-row" id="v304FilterRow">
+              <button type="button" class="v303-chip active" data-v304-cat="all">全部 (19)</button>
+              <button type="button" class="v303-chip" data-v304-cat="gag">剪辑梗</button>
+              <button type="button" class="v303-chip" data-v304-cat="mask">材质遮罩</button>
+              <button type="button" class="v303-chip" data-v304-cat="type">留白排版</button>
+              <button type="button" class="v303-chip" data-v304-cat="light">极繁/光影</button>
+              <button type="button" class="v303-chip" data-v304-cat="meta">元叙事</button>
+            </div>
+          </div>
+          <div class="v304-grid" id="v304RecipeGrid"></div>
+        </section>
+        <section class="v313-parallax-section" id="v313ParallaxSection" aria-label="2.5D 分层视差舞台">
+          <div class="v313-head">
+            <div>
+              <div style="font-size:13px;font-weight:800;color:#e0f2fe">2.5D 分层视差舞台（see-through · dsh.layered-parallax-manifest.v1）</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:2px">移动/拖拽鼠标体验真实 CSS 3D 多层景深；支持一键展开 Z 轴图层、切换「字在主体后」，并导出确定性 window.renderFrame(t) 逐帧 HTML</div>
+            </div>
+            <span class="v304-tag">zero-cdn · deterministic</span>
+          </div>
+          <div class="v313-body">
+            <div class="v313-viewport" id="v313Viewport" title="移动或拖拽鼠标预览多层视差">
+              <div class="v313-stage" id="v313Stage" data-exploded="0">
+                <div class="v313-layer v313-layer-bg" data-v313-z="0" data-v313-p="0.25"><span class="v313-layer-tag">bg · z=0.00</span></div>
+                <div class="v313-layer v313-layer-behind" id="v313BehindTextLayer" data-v313-z="0.25" data-v313-p="0.52">DEPTH</div>
+                <div class="v313-layer v313-layer-subject" data-v313-z="0.50" data-v313-p="0.80"><div class="v313-subject-card"><span class="v313-layer-tag" style="position:static;margin-bottom:2px">subject</span></div></div>
+                <div class="v313-layer v313-layer-fg" data-v313-z="0.75" data-v313-p="1.00"><span class="v313-layer-tag" style="left:auto;right:8px;top:auto;bottom:6px">fx · z=0.75</span></div>
+              </div>
+              <span class="v313-ph-note">示例层占位（非真实抠像）</span>
+            </div>
+            <div class="v313-controls">
+              <div class="v313-row">
+                <button type="button" class="v304-apply" id="v313ExplodeBtn">展开 Z 轴图层</button>
+                <label class="toggle-line" style="color:#e2e8f0"><input type="checkbox" id="v313BehindToggle" checked /> 字在主体后（behindSubject）</label>
+              </div>
+              <div>
+                <div class="field-label" style="display:flex;justify-content:space-between"><span>视差深度强度</span><span id="v313StrengthVal">1.00×</span></div>
+                <input type="range" class="v313-slider" id="v313StrengthInput" min="0" max="2" step="0.05" value="1" />
+              </div>
+              <div class="v313-meta">调用 <code style="color:#7dd3fc">buildParallaxStageHtml(manifest, { behindSubjectText, exploded, autoOrbit })</code> 可直接生成离线可交互、可逐帧录制的 2.5D 舞台 HTML。</div>
+              <div class="v313-row">
+                <button type="button" class="btn-primary" id="v313ApplyBtn" style="flex:1">一键套用到 Prompt Builder</button>
+                <button type="button" class="btn-secondary" id="v314ExportHtmlBtn">导出独立 HTML 预览</button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <div style="font-size:12px;font-weight:700;color:#7dd3fc;margin:6px 0 8px">v3.0.3 新增 · 6 套高辨识度专属动态风格（点击直连 Prompt Builder）</div>
+        <div class="v303-featured-grid" id="v303FeaturedGrid"></div>
         <div class="grid" id="styleGrid"></div>
       </div>
 
@@ -322,13 +449,52 @@
       </div>
       <label class="toggle-line"><input type="checkbox" id="behindToggle" /> 启用 behindSubject 人物后置大字景深层</label>
       <label class="toggle-line"><input type="checkbox" id="colabToggle" /> 附注 Colab 远端渲染分工（CPU 2D / T4 3D）</label>
+      <div>
+        <div class="field-label">节奏速度</div>
+        <div class="v303-chip-row" data-pb-group="tempo">
+          <button type="button" class="v303-chip" data-pb-val="slow">慢镜</button>
+          <button type="button" class="v303-chip active" data-pb-val="normal">标准</button>
+          <button type="button" class="v303-chip" data-pb-val="fast">高能快切</button>
+        </div>
+      </div>
+      <div>
+        <div class="field-label">弹簧质感</div>
+        <div class="v303-chip-row" data-pb-group="springFeel">
+          <button type="button" class="v303-chip active" data-pb-val="crisp">脆弹</button>
+          <button type="button" class="v303-chip" data-pb-val="silky">丝滑</button>
+          <button type="button" class="v303-chip" data-pb-val="heavy">重锤</button>
+        </div>
+      </div>
+      <div>
+        <div class="field-label">光晕强度 / 镜头推拉</div>
+        <div class="v303-chip-row" data-pb-group="glow">
+          <button type="button" class="v303-chip" data-pb-val="subtle">微光</button>
+          <button type="button" class="v303-chip active" data-pb-val="balanced">适中</button>
+          <button type="button" class="v303-chip" data-pb-val="vivid">炫目</button>
+        </div>
+        <div class="v303-chip-row" data-pb-group="camera">
+          <button type="button" class="v303-chip" data-pb-val="static">固定机位</button>
+          <button type="button" class="v303-chip active" data-pb-val="push-in">推进</button>
+          <button type="button" class="v303-chip" data-pb-val="dolly-orbit">环绕推拉</button>
+        </div>
+      </div>
+      <div class="v303-live-card" id="pbLiveCard">
+        <div class="v303-live-glow" id="pbLiveGlow"></div>
+        <div class="lc-title" id="pbLiveTitle">LIVE PREVIEW</div>
+        <div class="lc-meta" id="pbLiveMeta">crisp · push-in · balanced glow</div>
+      </div>
       <div class="selected-pills" id="selectedSummary"></div>
       <div>
-        <label class="field-label" for="promptOutput">生成的 DeepSeek-Harness 提示词（零幻觉精确 ID）</label>
+        <label class="field-label" for="promptOutput">中英文可执行 Prompt（零幻觉精确 ID）</label>
         <textarea id="promptOutput" class="prompt-out" readonly></textarea>
+      </div>
+      <div>
+        <label class="field-label" for="jsonOutput">JSON 配置片段</label>
+        <textarea id="jsonOutput" class="prompt-out" style="height:82px;font-family:monospace;font-size:11px" readonly></textarea>
       </div>
       <div class="btn-row">
         <button class="btn-primary" id="copyBtn" type="button">复制提示词</button>
+        <button class="btn-secondary" id="copyJsonBtn" type="button">复制 JSON</button>
         <button class="btn-secondary" id="resetBtn" type="button">重置</button>
       </div>
     </aside>
@@ -683,16 +849,30 @@ function updatePrompt() {
 }
 
 function copyPrompt() {
-  const text = $('promptOutput').value;
+  const el = $('promptOutput');
+  const text = el?.value || '';
   if (!text) return;
-  const finish = () => {
-    toast('已复制精准提示词！');
-    try { window.parent?.postMessage({ type: 'dsh-preset-prompt', prompt: text }, '*'); } catch {}
+  const finish = (ok) => {
+    toast(ok ? '已复制精准提示词！' : '复制受限，请手动按 Ctrl+C 复制');
+    try {
+      const targetOrigin = (window.location?.origin && window.location.origin !== 'null') ? window.location.origin : '*';
+      window.parent?.postMessage({ type: 'dsh-preset-prompt', prompt: text, copied: Boolean(ok) }, targetOrigin);
+    } catch {}
+  };
+  const fallback = () => {
+    try {
+      el.focus();
+      el.select();
+      const ok = Boolean(document.execCommand && document.execCommand('copy'));
+      finish(ok);
+    } catch {
+      finish(false);
+    }
   };
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(finish).catch(() => { $('promptOutput').select(); try { document.execCommand('copy'); } catch {} finish(); });
+    navigator.clipboard.writeText(text).then(() => finish(true)).catch(fallback);
   } else {
-    $('promptOutput').select(); try { document.execCommand('copy'); } catch {} finish();
+    fallback();
   }
 }
 
@@ -784,7 +964,458 @@ async function boot() {
     updatePrompt();
   }
 }
+// ===== v3.0.3 Featured 6 Styles + Enhanced Prompt Builder =====
+const V303_FEATURED_STYLES = [
+  { id: 'liquid-chrome-acid', name: '酸性液态金属海报', en: 'Liquid Chrome Acid', accent: '#A3E635', bg: '#090b10', anim: 'v303ChromeWave 2.8s ease-in-out infinite', fps: 60, spring: { stiffness: 320, damping: 20 }, preview: '<div style="padding:6px 14px;border-radius:999px;font-weight:900;font-size:13px;letter-spacing:.12em;color:#05070d;background:linear-gradient(120deg,#a3e635,#38bdf8,#f472b6,#a3e635);background-size:220% 220%;animation:v303ChromeWave 2.8s ease-in-out infinite">CHROME ACID</div>' },
+  { id: 'cyber-telemetry-hud', name: '赛博雷达 HUD 遥测', en: 'Cyber Telemetry HUD', accent: '#22D3EE', bg: '#050b14', anim: 'v303RadarSweep 3.2s linear infinite', fps: 60, spring: { stiffness: 380, damping: 26 }, preview: '<div style="position:relative;width:58px;height:58px;border-radius:50%;border:1.5px solid rgba(34,211,238,.65)"><div style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(34,211,238,.55),transparent 90deg);animation:v303RadarSweep 3.2s linear infinite"></div><div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#22d3ee"></div></div>' },
+  { id: 'manga-halftone-slash', name: '漫画网点斜切分镜', en: 'Manga Halftone Slash', accent: '#FB7185', bg: '#11070d', anim: 'v303SlashCut 2.4s ease-in-out infinite', fps: 24, spring: { stiffness: 420, damping: 22 }, preview: '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(251,113,133,.28) 1.5px,transparent 1.5px);background-size:8px 8px"><div style="padding:6px 18px;background:#fb7185;color:#0b070c;font-weight:900;font-size:13px;animation:v303SlashCut 2.4s ease-in-out infinite">SLASH!</div></div>' },
+  { id: 'holo-sticker-pop', name: '全息浮雕贴纸弹跳', en: 'Holo Sticker Pop', accent: '#C084FC', bg: '#0c0816', anim: 'v303HoloFloat 2.6s ease-in-out infinite', fps: 30, spring: { stiffness: 260, damping: 14 }, preview: '<div style="padding:8px 16px;border-radius:14px;border:2px solid #fff;background:linear-gradient(135deg,#f472b6,#c084fc,#38bdf8);color:#fff;font-weight:900;font-size:12px;box-shadow:0 6px 18px rgba(192,132,252,.5);animation:v303HoloFloat 2.6s ease-in-out infinite">HOLO POP</div>' },
+  { id: 'ink-tear-parallax', name: '水墨撕纸景深揭幕', en: 'Ink Tear Parallax', accent: '#F59E0B', bg: '#12100c', anim: 'v303InkTear 3.6s ease-in-out infinite', fps: 24, spring: { stiffness: 190, damping: 24 }, preview: '<div style="width:82%;height:48px;background:linear-gradient(120deg,#f5f5f4,#d6d3d1);color:#111;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;letter-spacing:.18em;animation:v303InkTear 3.6s ease-in-out infinite">水墨 · 揭幕</div>' },
+  { id: 'editorial-neon-kinetic', name: '霓虹杂志霓彩排版', en: 'Editorial Neon Kinetic', accent: '#38BDF8', bg: '#070912', anim: 'v303NeonMarquee 3.4s ease-in-out infinite', fps: 60, spring: { stiffness: 290, damping: 22 }, preview: '<div style="font-weight:900;font-size:14px;letter-spacing:.16em;color:#38bdf8;white-space:nowrap;animation:v303NeonMarquee 3.4s ease-in-out infinite">EDITORIAL · NEON</div>' },
+];
+const pbOpts = { tempo: 'normal', springFeel: 'crisp', glow: 'balanced', camera: 'push-in' };
+let activeFeatured = V303_FEATURED_STYLES[0];
+const SPRING_MAP = {
+  crisp: { label: '脆弹 (stiffness 340 / damping 20)', stiffness: 340, damping: 20 },
+  silky: { label: '丝滑 (stiffness 210 / damping 28)', stiffness: 210, damping: 28 },
+  heavy: { label: '重锤 (stiffness 460 / damping 34)', stiffness: 460, damping: 34 },
+};
+const GLOW_MAP = { subtle: 0.25, balanced: 0.55, vivid: 0.92 };
+const TEMPO_MAP = { slow: '0.75x 慢镜节奏', normal: '1.0x 标准节奏', fast: '1.45x 高能快切' };
+const CAM_MAP = { static: '固定机位', 'push-in': '缓慢推进', 'dolly-orbit': '3D 环绕推拉' };
+
+function renderV303Featured() {
+  const box = document.getElementById('v303FeaturedGrid');
+  if (!box) return;
+  box.innerHTML = V303_FEATURED_STYLES.map(s => `
+    <div class="v303-feat-card ${activeFeatured?.id === s.id ? 'active' : ''}" data-v303-style="${s.id}">
+      <div class="v303-stage" style="background:${s.bg};border:1px solid ${s.accent}44">${s.preview}</div>
+      <div style="font-size:12px;font-weight:800;color:#f8fafc">${s.name}</div>
+      <div style="font-size:11px;color:#94a3b8;font-family:monospace">${s.id} · ${s.fps}fps</div>
+    </div>
+  `).join('');
+}
+
+function syncV303PromptBuilder() {
+  const st = activeFeatured || V303_FEATURED_STYLES[0];
+  const sp = SPRING_MAP[pbOpts.springFeel] || SPRING_MAP.crisp;
+  const glowVal = GLOW_MAP[pbOpts.glow] ?? 0.55;
+  const card = document.getElementById('pbLiveCard');
+  const glowEl = document.getElementById('pbLiveGlow');
+  const titleEl = document.getElementById('pbLiveTitle');
+  const metaEl = document.getElementById('pbLiveMeta');
+  if (card && glowEl && titleEl && metaEl) {
+    card.style.background = `linear-gradient(135deg, ${st.bg}, #05070d)`;
+    card.style.borderColor = st.accent + '88';
+    card.style.animation = pbOpts.camera === 'push-in' ? 'v303CamPush 3s ease-in-out infinite'
+      : (pbOpts.camera === 'dolly-orbit' ? 'v303CamOrbit 3.6s ease-in-out infinite' : 'none');
+    glowEl.style.background = `radial-gradient(circle, ${st.accent}, transparent 65%)`;
+    glowEl.style.opacity = String(glowVal);
+    titleEl.textContent = st.en.toUpperCase();
+    titleEl.style.color = st.accent;
+    metaEl.textContent = `${pbOpts.springFeel} · ${pbOpts.camera} · glow=${glowVal}`;
+  }
+  const cfgObj = {
+    styleId: st.id,
+    fps: Number(document.getElementById('fpsSelect')?.value || st.fps || 30),
+    aspect: document.getElementById('aspectSelect')?.value || '16:9',
+    durationSec: Number(document.getElementById('durInput')?.value || 15),
+    tempo: pbOpts.tempo,
+    spring: { feel: pbOpts.springFeel, stiffness: sp.stiffness, damping: sp.damping },
+    glowIntensity: glowVal,
+    cameraMotion: pbOpts.camera,
+    accent: st.accent,
+  };
+  const jOut = document.getElementById('jsonOutput');
+  if (jOut) jOut.value = JSON.stringify(cfgObj, null, 2);
+  const pOut = document.getElementById('promptOutput');
+  if (pOut && !pOut.value.includes('v3.0.3 参数')) {
+    const line = `\n[v3.0.3 参数] 风格=${st.name} (${st.id}) | 节奏=${TEMPO_MAP[pbOpts.tempo]} | 弹簧=${sp.label} | 光晕=${glowVal} | 镜头=${CAM_MAP[pbOpts.camera]} | EN: "${st.en}, ${pbOpts.tempo} pacing, ${pbOpts.springFeel} spring physics (k=${sp.stiffness}, d=${sp.damping}), ${pbOpts.camera} camera, glow=${glowVal}."`;
+    pOut.value = (pOut.value || '').trim() + line;
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const fc = e.target.closest('[data-v303-style]');
+  if (fc) {
+    activeFeatured = V303_FEATURED_STYLES.find(x => x.id === fc.dataset.v303Style) || activeFeatured;
+    if (activeFeatured?.fps && document.getElementById('fpsSelect')) {
+      document.getElementById('fpsSelect').value = String(activeFeatured.fps);
+    }
+    renderV303Featured();
+    updatePrompt();
+    syncV303PromptBuilder();
+    return;
+  }
+  const ch = e.target.closest('[data-pb-val]');
+  if (ch) {
+    const group = ch.closest('[data-pb-group]')?.dataset?.pbGroup;
+    if (group) {
+      pbOpts[group] = ch.dataset.pbVal;
+      ch.closest('[data-pb-group]').querySelectorAll('.v303-chip').forEach(b => b.classList.toggle('active', b === ch));
+      updatePrompt();
+      syncV303PromptBuilder();
+    }
+  }
+});
+document.getElementById('copyJsonBtn')?.addEventListener('click', () => {
+  const jOut = document.getElementById('jsonOutput');
+  if (!jOut) return;
+  const val = jOut.value || '';
+  const fallback = () => {
+    try {
+      jOut.focus();
+      jOut.select();
+      const ok = document.execCommand && document.execCommand('copy');
+      toast(ok ? '已复制 JSON 配置片段' : '复制受限，请手动按 Ctrl+C 复制');
+    } catch {
+      toast('复制受限，请手动按 Ctrl+C 复制');
+    }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(val).then(() => toast('已复制 JSON 配置片段')).catch(fallback);
+  } else {
+    fallback();
+  }
+});
+// ===== v3.0.4 Drive Reference Aesthetic Library (12 real analyzed recipes) =====
+const V304_DRIVE_RECIPES = [
+  {
+    id: 'ref-clock-matchcut', cat: 'gag', name: '表盘锚点匹配剪辑', source: 'Video_1798218147413_549.mp4',
+    technique: 'match-cut-clock-pivot', pacing: '1.75s/镜 · 中心锚点硬切', palette: '#F59E0B / #0B0F19', accent: '#F59E0B', bg: '#0b0f19',
+    fps: 30, tempo: 'normal', springFeel: 'crisp', glow: 'balanced', camera: 'static',
+    funPoint: '把现实物体（阳光/独木舟/蜻蜓尾/火柴/蜂鸟喙/笔尖/猫瞳/出租车/画笔）全部对齐成表盘指针，每刀切镜都是视觉双关梗。',
+    preview: '<div style="position:relative;width:54px;height:54px;border-radius:50%;border:1.5px solid rgba(245,158,11,.75)"><div style="position:absolute;left:50%;top:50%;width:24px;height:2.5px;background:#f59e0b;transform-origin:left center;animation:v304ClockHand 4s steps(4) infinite"></div><div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff"></div></div>'
+  },
+  {
+    id: 'ref-4x3-multi-engine', cat: 'gag', name: '4×3 多引擎同屏竞技', source: 'Video_1798218150994_787.mp4',
+    technique: 'split-grid-12-shader', pacing: '同步切主角几何体', palette: '#38BDF8 / #A78BFA / #090C14', accent: '#38BDF8', bg: '#090c14',
+    fps: 60, tempo: 'fast', springFeel: 'crisp', glow: 'vivid', camera: 'static',
+    funPoint: '同一图形同时跑 12 种物理/着色器（液态铬/重力碰撞/描边/粒子云/手绘抖动/RGB 撕裂），像视觉能力擂台赛。',
+    preview: '<div style="display:grid;grid-template-columns:repeat(4,16px);gap:4px">' + Array.from({length:12}).map((_,i)=>'<div style="height:12px;border-radius:3px;background:' + ['#38bdf8','#a78bfa','#f472b6','#34d399'][i%4] + ';animation:v304MatrixBeat 1.4s ease-in-out ' + ((i*0.09).toFixed(2)) + 's infinite"></div>').join('') + '</div>'
+  },
+  {
+    id: 'ref-gold-star-mask', cat: 'mask', name: '金线描边变星形遮罩', source: 'Video_1798218170077_895.mp4',
+    technique: 'contour-gold-star-mosaic', pacing: '轮廓爬行 → 星遮罩 → 炸马赛克', palette: '#FACC15 / #111827', accent: '#FACC15', bg: '#111827',
+    fps: 30, tempo: 'normal', springFeel: 'silky', glow: 'vivid', camera: 'push-in',
+    funPoint: '发光金线先沿着真实雪山/梯田/鹤倒影轮廓爬行，再闭合进星形遮罩切入新画面，高潮炸成马赛克墙。',
+    preview: '<div style="width:58px;height:58px;background:linear-gradient(135deg,#facc15,#f97316);animation:v304GoldMask 2.8s ease-in-out infinite"></div>'
+  },
+  {
+    id: 'ref-acid-frame-break', cat: 'mask', name: '酸性哥特竖卡破框宽屏', source: 'Video_1798218192092_63.mp4',
+    technique: 'aspect-frame-breakout', pacing: '3:4 快切 → 16:9 突然撕开', palette: '#C6FF00 / #0A0A0A / #FFFFFF', accent: '#C6FF00', bg: '#0a0a0a',
+    fps: 60, tempo: 'fast', springFeel: 'heavy', glow: 'vivid', camera: 'push-in',
+    funPoint: '前段死守 3:4/4:5 竖版海报快切（黑白实拍+发光白剪影+荧光绿），高潮一把撕开竖框释放 16:9 宽屏，反差爽感极强。',
+    preview: '<div style="height:52px;border:2px solid #c6ff00;background:linear-gradient(90deg,#111,#1f2937);display:flex;align-items:center;justify-content:center;color:#c6ff00;font-weight:900;font-size:10px;letter-spacing:.14em;animation:v304FrameBreak 2.8s ease-in-out infinite">BREAK</div>'
+  },
+  {
+    id: 'ref-time-tactile-trio', cat: 'gag', name: '物理时间隐喻三连击', source: '时间从不催你4K.mp4',
+    technique: 'tactile-flip-calendar-film', pacing: '0.79s/镜 · 触感蒙太奇', palette: '#F59E0B / #1F2937 / #F3F4F6', accent: '#F59E0B', bg: '#161412',
+    fps: 30, tempo: 'fast', springFeel: 'crisp', glow: 'subtle', camera: 'push-in',
+    funPoint: '3D 翻页书 → 翻牌日历（5 TUE / 28 SUN + 飞鸟）→ 柯达齿孔胶片卷横滚，把抽象“时间”全做成可摸实体。',
+    preview: '<div style="padding:10px 14px;border-radius:6px;background:#f5f5f4;color:#111;font-weight:900;font-size:12px;border-top:5px solid #dc2626;animation:v304FlipCard 2.6s ease-in-out infinite">28 SUN</div>'
+  },
+  {
+    id: 'ref-white-behind-z', cat: 'type', name: '纯白留白实物穿插字层', source: 'TAIDADA.mp4',
+    technique: 'behindSubject-white-void', pacing: '60fps 丝滑 Z 景深织字', palette: '#FFFFFF / #111827 / #38BDF8', accent: '#111827', bg: '#FFFFFF',
+    fps: 60, tempo: 'normal', springFeel: 'silky', glow: 'subtle', camera: 'dolly-orbit',
+    funPoint: '纯白负空间配抠像实物（窗框/电吉他/磁带/键帽），超大紧排标题织在主体后面，不靠堆光就有高级景深。',
+    preview: '<div style="position:relative;width:100%;height:100%;background:#fff;display:flex;align-items:center;justify-content:center"><div style="font-weight:900;font-size:22px;color:#cbd5e1;letter-spacing:-.04em;animation:v304BehindZ 2.8s ease-in-out infinite">TAIDADA</div><div style="position:absolute;width:28px;height:40px;border-radius:14px;background:#111827"></div></div>'
+  },
+  {
+    id: 'ref-painting-portal', cat: 'mask', name: '2.5D 名画木框穿梭', source: '星空令我遐想.mp4',
+    technique: 'frame-portal-2.5d', pacing: '14.7s 仅 2 次硬切', palette: '#5C1010 / #F59E0B / #FDE68A', accent: '#F59E0B', bg: '#5C1010',
+    fps: 30, tempo: 'slow', springFeel: 'silky', glow: 'balanced', camera: 'dolly-orbit',
+    funPoint: '斜置木画框本身就是传送门，穿出后落在深绯红展墙上衬金色向日葵与衬线铭牌，像逛进画里。',
+    preview: '<div style="width:68px;height:48px;border:5px solid #d97706;background:linear-gradient(135deg,#1e3a8a,#facc15);box-shadow:0 8px 18px rgba(0,0,0,.55);animation:v304PortalFrame 3.4s ease-in-out infinite"></div>'
+  },
+  {
+    id: 'ref-mono-astrolabe', cat: 'light', name: '黑白＋单色极繁星象仪', source: '1000010918 / 1000010919',
+    technique: 'astrolabe-single-accent', pacing: '4–8 帧像素碎块桥接', palette: '#0B0B0D / #F8FAFC / #2B6CFF', accent: '#2B6CFF', bg: '#0b0b0d',
+    fps: 60, tempo: 'fast', springFeel: 'heavy', glow: 'vivid', camera: 'dolly-orbit',
+    funPoint: '中央星象仪/玫瑰窗锚定视线，全片锁死黑白＋唯一冰钴蓝（或血绯红 #C81420），用短碎块桥接大场面。',
+    preview: '<div style="position:relative;width:54px;height:54px;border-radius:50%;border:2px dashed #2b6cff;display:flex;align-items:center;justify-content:center;animation:v304Astrolabe 5s linear infinite"><div style="width:32px;height:32px;border-radius:50%;border:1.5px solid #f8fafc"></div></div>'
+  },
+  {
+    id: 'ref-pastel-page-peel', cat: 'type', name: '明亮粉彩手账翻页', source: '05 那道光芒',
+    technique: 'aePagePeelReveal', pacing: '折角翻页 + 胶囊标签环飞', palette: '#F9FBFF / #6EA8FF / #F49D37', accent: '#6EA8FF', bg: '#F9FBFF',
+    fps: 30, tempo: 'normal', springFeel: 'crisp', glow: 'subtle', camera: 'push-in',
+    funPoint: '天蓝+万寿菊橙+网格纸底，折角翻页揭幕（aePagePeelReveal）配撕纸条与双语胶囊标签绕角色飞，轻盈明快。',
+    preview: '<div style="width:92px;height:52px;background:linear-gradient(135deg,#6ea8ff,#f49d37);color:#fff;font-weight:900;font-size:10px;display:flex;align-items:center;justify-content:center;animation:v304PagePeel 2.8s ease-in-out infinite">PAGE PEEL</div>'
+  },
+  {
+    id: 'ref-crimson-slit', cat: 'light', name: '暗黑绯红狭缝诗意歌词', source: '08 Is this lovely_',
+    technique: 'aeVerticalSlitWindow', pacing: '24fps 电影感窄竖缝揭幕', palette: '#070609 / #D80D58 / #F8FAFC', accent: '#D80D58', bg: '#070609',
+    fps: 24, tempo: 'slow', springFeel: 'silky', glow: 'balanced', camera: 'push-in',
+    funPoint: '纯黑大留白里只开一道窄竖缝视窗（aeVerticalSlitWindow）露出洋红花瓣与人物一角，像偷看老电影胶片。',
+    preview: '<div style="width:100%;height:100%;background:#070609;display:flex;align-items:center;justify-content:center"><div style="height:56px;background:linear-gradient(180deg,#d80d58,#fda4af);border:1px solid #f472b6;animation:v304VerticalSlit 3s ease-in-out infinite"></div></div>'
+  },
+  {
+    id: 'ref-canvas-meta-editor', cat: 'meta', name: '元设计画布叙事', source: '复刻 完整版.mp4',
+    technique: 'canvas-meta-editor', pacing: '动态光标拖拽 + 浮动批注', palette: '#F5F3EC / #2563EB / #111827', accent: '#2563EB', bg: '#F5F3EC',
+    fps: 60, tempo: 'normal', springFeel: 'crisp', glow: 'subtle', camera: 'static',
+    funPoint: '奶油网格画布上动态光标拖拽素材卡，Figma 选择框角点手柄与浮动批注（字体/缓动/拆帧）直接演给你看“画面怎么做的”。',
+    preview: '<div style="position:relative;width:100%;height:100%;background:#f5f3ec;background-image:linear-gradient(rgba(17,24,39,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(17,24,39,.08) 1px,transparent 1px);background-size:12px 12px;display:flex;align-items:center;justify-content:center"><div style="width:74px;height:36px;border:1.5px solid #2563eb;background:rgba(37,99,235,.08);position:relative"><div style="position:absolute;width:10px;height:10px;border-radius:2px;background:#111827;left:50%;top:50%;animation:v304CursorDrag 2.6s ease-in-out infinite"></div></div></div>'
+  },
+  {
+    id: 'ref-gothic-chapter', cat: 'light', name: '哥特圣咏章回漫画 MV', source: 'Video_1795776191329_707.mp4',
+    technique: 'gothic-chapter-issen', pacing: '56.6s · 双色背光 → 血红 → 一闪白底', palette: '#1D4ED8 / #FACC15 → #B91C1C / #09090B → #FFFFFF', accent: '#DC2626', bg: '#0b0b12',
+    fps: 24, tempo: 'normal', springFeel: 'heavy', glow: 'vivid', camera: 'push-in',
+    funPoint: '法日双语漫画章回档案（N° 01 — CHEMIN / N° 06 — LA CAGE / N° 11-A — ISSEN），两侧挂日食/钥匙/骨骼标本小卡 + 竖排假名 + 状态微字（CAGE.LOCK = TRUE），高潮白底一闪刀光横切。',
+    preview: '<div style="position:relative;width:100%;height:100%;background:linear-gradient(90deg,#1d4ed8 0 50%,#b91c1c 50% 100%);display:flex;align-items:center;justify-content:center;overflow:hidden"><div style="padding:4px 10px;border:1.5px solid #f8fafc;background:#09090b;color:#f8fafc;font-weight:900;font-size:10px;letter-spacing:.12em;animation:v315GothicChapter 2.8s ease-in-out infinite">N°11 ISSEN</div></div>'
+  },
+  {
+    id: 'ref-klein-kinetic', cat: 'type', name: '克莱因蓝 128BPM 瑞士动能', source: 'Video_1795776196462_768.mp4',
+    technique: 'klein-3color-kinetic', pacing: '62.0s · 128 BPM · 锁死三色', palette: '#1A2BFF / #05070B / #F4F4F0', accent: '#1A2BFF', bg: '#05070b',
+    fps: 60, tempo: 'fast', springFeel: 'crisp', glow: 'balanced', camera: 'push-in',
+    funPoint: '死锁克莱因蓝+曜石黑+纸白三色！中段塞入液态铬金属球呼吸暂停，穿插体素拼字、虹膜 HUD（77.9%）、复古弹窗（FUTURE.EXE 92%）、圆柱滚动字幕与条码擦除，结尾 CRT 横线关机。',
+    preview: '<div style="width:100%;height:100%;background:#1a2bff;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;animation:v315KleinKinetic 2.6s cubic-bezier(0.22,1,0.36,1) infinite"><div style="padding:3px 8px;background:#05070b;color:#f4f4f0;font-family:monospace;font-size:9px;font-weight:800;border:1px solid #f4f4f0">FUTURE.EXE 92%</div><div style="font-size:10px;font-weight:900;color:#f4f4f0;letter-spacing:.14em">未来已来</div></div>'
+  },
+  {
+    id: 'ref-wave-compass', cat: 'type', name: '极简波浪分割与几何罗盘', source: 'Video_1795896221733_222.mp4',
+    technique: 'wave-ribbon-compass', pacing: '26.2s · 大留白 + 尾声黑白去色', palette: '#FFFFFF / #1A2BFF / #111827', accent: '#1A2BFF', bg: '#f4f6fb',
+    fps: 60, tempo: 'normal', springFeel: 'silky', glow: 'subtle', camera: 'static',
+    funPoint: '垂直波浪绸带遮罩分隔黑白/蓝网格并飘落小十字，折角翻页卡 + 旋转圆规/量角器嵌套繁花曲线（SIMPLE）；高能彩蛋：尾声全片突然去色成高级银灰致谢卡。',
+    preview: '<div style="width:100%;height:100%;background:#f4f6fb;display:flex;align-items:center;justify-content:center;animation:v315WaveCompass 4.2s linear infinite"><div style="width:52px;height:52px;border-radius:50%;border:1.5px dashed #1a2bff;display:flex;align-items:center;justify-content:center"><div style="width:30px;height:30px;border-radius:50%;border:1.5px solid #111827"></div></div></div>'
+  },
+  {
+    id: 'ref-spatial-tiles', cat: 'mask', name: '实拍 3D 空间方块揭示', source: 'Video_1795899864761_988.mp4',
+    technique: 'aeSpatialTileReveal', pacing: '68.6s · 错帧 3D 方块合拢实景', palette: '#05070B / #22C55E / #E2E8F0', accent: '#22C55E', bg: '#05070b',
+    fps: 30, tempo: 'normal', springFeel: 'silky', glow: 'subtle', camera: 'dolly-orbit',
+    funPoint: '森林走路实拍被拆成多片倾斜透视方块浮在纯黑空间里逐一翻出并合拢。Linux 复刻路线：CSS 3D / Three.js 透视面片错帧揭示；如需真 3D 摄像机解算可接 Blender 5.x 跟踪导出。',
+    preview: '<div style="display:grid;grid-template-columns:repeat(3,22px);gap:4px">' + [0,0.14,0.28,0.42,0.56,0.7].map(d => '<div style="height:22px;border-radius:3px;border:1px solid #4ade80;background:linear-gradient(135deg,#15803d,#052e16);animation:v315SpatialTiles 2.8s ease-in-out ' + d.toFixed(2) + 's infinite"></div>').join('') + '</div>'
+  },
+  {
+    id: 'ref-manga-desk', cat: 'meta', name: '漫画桌面临场叙事混剪', source: 'Video_1797056975006_828.mp4',
+    technique: 'manga-desk-social-cut', pacing: '55.5s · 切割垫翻页 + 社媒 UI 混剪', palette: '#0F5132 / #FACC15 / #F8FAFC', accent: '#FACC15', bg: '#0f3d2e',
+    fps: 30, tempo: 'normal', springFeel: 'crisp', glow: 'subtle', camera: 'push-in',
+    funPoint: '绿切割垫+铅笔/橡皮/四格手稿开场直接翻页进正片，混剪 iOS/Instagram 帖子/未接来电 UI、黄色警戒带、像素墨镜玩梗弹入、CRT 新闻与撕纸露星空。',
+    preview: '<div style="position:relative;width:100%;height:100%;background:#0f3d2e;background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:12px 12px;display:flex;align-items:center;justify-content:center"><div style="padding:6px 10px;background:#f8fafc;color:#111;border:2px solid #facc15;font-weight:900;font-size:10px;animation:v315MangaDesk 2.4s ease-in-out infinite">LOOK BACK</div></div>'
+  },
+  {
+    id: 'ref-retro-ascii', cat: 'gag', name: '复古 3ds Max 与 ASCII 巨手', source: 'Video_1798218147433_539.mp4',
+    technique: 'retro-win9x-ascii-hand', pacing: '31.9s · 9:16 崩溃叙事 + Win95 关机梗', palette: '#0B0E0F / #F59E0B / #1D4ED8 / #34D399', accent: '#F59E0B', bg: '#0b0e0f',
+    fps: 30, tempo: 'fast', springFeel: 'crisp', glow: 'balanced', camera: 'static',
+    funPoint: '把软件崩溃做成情感梗：ASCII 字符雨聚成 3ds Max 2009 → 崩成 Win9x 纸牌/时钟人体 + Abort|Retry|Fail 弹窗 → 蓝屏文字雨 + ASCII 巨手握拳 → 跳动心脏（79→47 BPM）→ 琥珀色关机屏 "It\'s now safe to turn off your computer. (Is it?)"。',
+    preview: '<div style="width:100%;height:100%;background:#0b0e0f;display:flex;align-items:center;justify-content:center;flex-direction:column;font-family:monospace;font-size:9px;font-weight:800;line-height:1.3;animation:v315RetroAscii 2.8s steps(3) infinite"><div>[ Abort | Retry | Fail ]</div><div>C:\&gt; ASCII_HAND.EXE</div><div style="opacity:.85">Is it safe? _</div></div>'
+  },
+  {
+    id: 'ref-color-pop-beat', cat: 'gag', name: '灰底逐拍色彩卡点（cedar shed）', source: 'Video_1798295052977_998.mp4',
+    technique: 'beat-selective-color-pop', pacing: '132.5s · 灰底背景 + 逐拍局部上色爆发', palette: '#1F2937 / #FACC15 / #EF4444 / #38BDF8 / #C27B66', accent: '#FACC15', bg: '#16181c',
+    fps: 30, tempo: 'fast', springFeel: 'crisp', glow: 'balanced', camera: 'static',
+    funPoint: '黑白灰底上每拍逐个点亮花朵/蝴蝶/斑马线雨伞/粗野主义建筑网格窗（钢笔蒙版逐格激活暖陶土色）/水面树影，穿插 1 拍纯白高反差剪影闪切，第 11 拍全彩爆发。',
+    preview: '<div style="display:grid;grid-template-columns:repeat(4,18px);gap:4px">' + ['#facc15','#ef4444','#38bdf8','#c27b66','#22c55e','#f472b6','#fb923c','#a78bfa'].map((c,i) => '<div style="height:18px;border-radius:4px;background:' + c + ';animation:v315ColorPop 2.4s ease-in-out ' + ((i*0.18).toFixed(2)) + 's infinite"></div>').join('') + '</div>'
+  },
+  {
+    id: 'ref-single-temp-trailer', cat: 'light', name: '单色温世界极速预告', source: '03 deepseek harness v4',
+    technique: 'cinema-trailer-95', pacing: '0.62s/镜 · 94.3 cuts/min', palette: '#78350F → #0E7490 → #A21CAF → #E5E7EB', accent: '#22D3EE', bg: '#0e1726',
+    fps: 24, tempo: 'fast', springFeel: 'heavy', glow: 'vivid', camera: 'push-in',
+    funPoint: '每镜锁死单一色温世界（琥珀尘埃→冷青雾→霓虹品红→骨白），靠色温急转而不是廉价闪白撑住极速节奏。',
+    preview: '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:11px;letter-spacing:.14em;text-shadow:0 1px 6px rgba(0,0,0,.6);animation:v304ColorWorld 2.5s steps(1) infinite">0.62s / CUT</div>'
+  },
+];
+
+let v304Cat = 'all';
+let activeRecipe = null;
+
+function renderV304Recipes() {
+  const grid = document.getElementById('v304RecipeGrid');
+  if (!grid) return;
+  const list = v304Cat === 'all' ? V304_DRIVE_RECIPES : V304_DRIVE_RECIPES.filter(r => r.cat === v304Cat);
+  grid.innerHTML = list.map(r => `
+    <div class="v304-card ${activeRecipe?.id === r.id ? 'active' : ''}" data-v304-id="${r.id}">
+      <div class="v304-stage" style="background:${r.bg};border:1px solid ${r.accent}44">${r.preview}</div>
+      <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
+        <b style="font-size:12px;color:#f8fafc">${r.name}</b>
+        <span class="v304-tag">${r.technique}</span>
+      </div>
+      <div class="v304-meta"><b>好玩点：</b>${r.funPoint}</div>
+      <div class="v304-meta" style="opacity:.85"><b>配色：</b>${r.palette} · <b>节奏：</b>${r.pacing}</div>
+      <button type="button" class="v304-apply" data-v304-apply="${r.id}">一键套用此配方到 Prompt Builder</button>
+    </div>
+  `).join('');
+}
+
+function applyV304RecipeToBuilder(recipe) {
+  if (!recipe) return;
+  activeRecipe = recipe;
+  pbOpts.tempo = recipe.tempo;
+  pbOpts.springFeel = recipe.springFeel;
+  pbOpts.glow = recipe.glow;
+  pbOpts.camera = recipe.camera;
+  document.querySelectorAll('[data-pb-group]').forEach(group => {
+    const k = group.dataset.pbGroup;
+    group.querySelectorAll('.v303-chip').forEach(b => b.classList.toggle('active', b.dataset.pbVal === pbOpts[k]));
+  });
+  if (document.getElementById('fpsSelect')) document.getElementById('fpsSelect').value = String(recipe.fps);
+  activeFeatured = {
+    id: recipe.id,
+    name: recipe.name,
+    en: recipe.technique,
+    accent: recipe.accent,
+    bg: recipe.bg,
+    fps: recipe.fps,
+  };
+  renderV304Recipes();
+  updatePrompt();
+  syncV303PromptBuilder();
+  const pOut = document.getElementById('promptOutput');
+  if (pOut) {
+    pOut.value = (pOut.value || '').trim() + `\n[参考片配方] ${recipe.name} (${recipe.source}) | 技法=${recipe.technique} | 节奏=${recipe.pacing} | 配色=${recipe.palette} | 创意结构：${recipe.funPoint}`;
+  }
+  const jOut = document.getElementById('jsonOutput');
+  if (jOut) {
+    try {
+      const obj = JSON.parse(jOut.value || '{}');
+      obj.referenceRecipe = { id: recipe.id, source: recipe.source, technique: recipe.technique, pacing: recipe.pacing, palette: recipe.palette };
+      jOut.value = JSON.stringify(obj, null, 2);
+    } catch {}
+  }
+  toast(`已套用「${recipe.name}」配方`);
+}
+
+document.addEventListener('click', (e) => {
+  const catBtn = e.target.closest('[data-v304-cat]');
+  if (catBtn) {
+    v304Cat = catBtn.dataset.v304Cat;
+    document.querySelectorAll('[data-v304-cat]').forEach(b => b.classList.toggle('active', b === catBtn));
+    renderV304Recipes();
+    return;
+  }
+  const applyBtn = e.target.closest('[data-v304-apply]');
+  if (applyBtn) {
+    applyV304RecipeToBuilder(V304_DRIVE_RECIPES.find(r => r.id === applyBtn.dataset.v304Apply));
+    return;
+  }
+});
+
+// ===== v3.0.13 2.5D Layered Parallax Stage (see-through) =====
+const v313State = { exploded: false, behind: true, strength: 1, nx: 0.18, ny: -0.08 };
+function applyV313Parallax() {
+  const stage = document.getElementById('v313Stage');
+  const behindEl = document.getElementById('v313BehindTextLayer');
+  const expBtn = document.getElementById('v313ExplodeBtn');
+  const sVal = document.getElementById('v313StrengthVal');
+  if (!stage) return;
+  const exp = v313State.exploded ? 1 : 0;
+  const s = v313State.strength;
+  stage.setAttribute('data-exploded', exp ? '1' : '0');
+  const rotY = v313State.nx * 18 * s + exp * 26;
+  const rotX = -v313State.ny * 12 * s + exp * 10;
+  const scale = 1 - exp * 0.16;
+  stage.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+  stage.querySelectorAll('.v313-layer').forEach((el) => {
+    const z = Number(el.dataset.v313Z || 0);
+    const p = Number(el.dataset.v313P || 0.5);
+    const tx = v313State.nx * 26 * p * s;
+    const ty = v313State.ny * 18 * p * s;
+    const tz = z * (36 + exp * 150) - exp * 46;
+    el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, ${tz.toFixed(2)}px)`;
+  });
+  if (behindEl) behindEl.style.opacity = v313State.behind ? '1' : '0';
+  if (expBtn) expBtn.textContent = v313State.exploded ? '合拢 Z 轴图层' : '展开 Z 轴图层';
+  if (sVal) sVal.textContent = `${s.toFixed(2)}×`;
+}
+function bindV313Parallax() {
+  const vp = document.getElementById('v313Viewport');
+  const expBtn = document.getElementById('v313ExplodeBtn');
+  const behindChk = document.getElementById('v313BehindToggle');
+  const sInput = document.getElementById('v313StrengthInput');
+  const applyBtn = document.getElementById('v313ApplyBtn');
+  if (vp) {
+    const updateFromClient = (cx, cy) => {
+      const r = vp.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      v313State.nx = Math.max(-1, Math.min(1, ((cx - r.left) / r.width) * 2 - 1));
+      v313State.ny = Math.max(-1, Math.min(1, ((cy - r.top) / r.height) * 2 - 1));
+      applyV313Parallax();
+    };
+    vp.addEventListener('mousemove', (e) => updateFromClient(e.clientX, e.clientY));
+    vp.addEventListener('mouseleave', () => { v313State.nx = 0.18; v313State.ny = -0.08; applyV313Parallax(); });
+    vp.addEventListener('touchmove', (e) => { if (e.touches?.[0]) updateFromClient(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  }
+  expBtn?.addEventListener('click', () => { v313State.exploded = !v313State.exploded; applyV313Parallax(); });
+  behindChk?.addEventListener('change', () => { v313State.behind = Boolean(behindChk.checked); applyV313Parallax(); });
+  sInput?.addEventListener('input', () => { v313State.strength = Math.max(0, Math.min(2, Number(sInput.value) || 0)); applyV313Parallax(); });
+  applyBtn?.addEventListener('click', () => {
+    const bToggle = document.getElementById('behindToggle');
+    if (bToggle) bToggle.checked = Boolean(v313State.behind);
+    updatePrompt();
+    syncV303PromptBuilder();
+    const pOut = document.getElementById('promptOutput');
+    if (pOut) {
+      pOut.value = (pOut.value || '').trim() + `\n[see-through 2.5D 视差舞台] manifest=dsh.layered-parallax-manifest.v1 | exploded=${v313State.exploded} | parallaxStrength=${v313State.strength.toFixed(2)} | behindSubject=${v313State.behind} | 确定性渲染=window.renderFrame(t) | 调用=buildParallaxStageHtml()`;
+    }
+    const jOut = document.getElementById('jsonOutput');
+    if (jOut) {
+      try {
+        const obj = JSON.parse(jOut.value || '{}');
+        obj.seeThroughParallaxStage = {
+          schema: 'dsh.layered-parallax-manifest.v1',
+          exploded: Boolean(v313State.exploded),
+          parallaxStrength: Number(v313State.strength.toFixed(2)),
+          behindSubject: Boolean(v313State.behind),
+          renderer: 'buildParallaxStageHtml',
+        };
+        jOut.value = JSON.stringify(obj, null, 2);
+      } catch {}
+    }
+    toast('已套用 see-through 2.5D 视差舞台参数');
+  });
+  const exportBtn = document.getElementById('v314ExportHtmlBtn');
+  exportBtn?.addEventListener('click', () => {
+    const html = buildV314StandaloneParallaxHtml();
+    try {
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dsh-parallax-stage-${v313State.exploded ? 'exploded' : 'stacked'}.html`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 200);
+      toast('已导出独立离线 2.5D 视差舞台 HTML');
+    } catch (err) {
+      toast(`导出失败：${err?.message || err}`);
+    }
+  });
+  applyV313Parallax();
+}
+function buildV314StandaloneParallaxHtml() {
+  const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const strength = Number(v313State.strength || 1).toFixed(2);
+  const exploded = Boolean(v313State.exploded);
+  const behind = Boolean(v313State.behind);
+  const title = escHtml(document.getElementById('topicInput')?.value?.trim() || '2.5D 角色视差舞台');
+  const behindText = behind ? 'DEPTH' : '';
+  const cfg = JSON.stringify({ exploded, behind, strength: Number(strength), durationSec: 6, behindText })
+    .replace(/</g, '\u003c').replace(/>/g, '\u003e').replace(/&/g, '\u0026');
+  return [
+    '<!DOCTYPE html>',
+    '<html lang="zh-CN"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />',
+    `<title>${title} · 2.5D Parallax Stage</title>`,
+    '<style>*{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;background:#070b14;color:#f8fafc;font-family:"Inter","PingFang SC",system-ui,sans-serif;overflow:hidden}.wrap{width:100%;height:100%;display:flex;align-items:center;justify-content:center;perspective:1200px}.stage{position:relative;width:min(88vw,860px);aspect-ratio:16/9;transform-style:preserve-3d}.layer{position:absolute;inset:6% 8%;border-radius:16px;display:flex;align-items:center;justify-content:center;transform-style:preserve-3d}.bg{border:1.5px dashed rgba(148,163,184,.5);background:linear-gradient(160deg,rgba(15,23,42,.9),rgba(30,41,59,.55))}.behind{font-size:clamp(42px,10vw,120px);font-weight:900;letter-spacing:.05em;color:rgba(248,250,252,.92);text-shadow:0 10px 30px rgba(56,189,248,.45)}.subject-box{width:24%;height:74%;border-radius:999px 999px 22px 22px;border:2px solid #38bdf8;background:linear-gradient(180deg,rgba(56,189,248,.45),rgba(15,23,42,.85));display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px}.fg{border:1px solid rgba(251,191,36,.35);background:radial-gradient(circle at 18% 24%,rgba(56,189,248,.2),transparent 24%),radial-gradient(circle at 82% 76%,rgba(244,114,182,.2),transparent 24%)}.badge{font:11px ui-monospace,Menlo,monospace;padding:3px 9px;border-radius:999px;color:#fde68a;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.14)}.hud{position:fixed;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;font:12px ui-monospace,Menlo,monospace;color:#94a3b8}.ctrl{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:8px 14px;border-radius:999px;background:rgba(7,11,20,.85);border:1px solid rgba(255,255,255,.14);font-size:12px}.btn{border:1px solid #38bdf8;background:rgba(56,189,248,.18);color:#fff;padding:4px 12px;border-radius:999px;cursor:pointer;font-weight:700}</style>',
+    '</head><body>',
+    `<div class="hud"><span>${title} · dsh.layered-parallax-manifest.v1</span><span class="badge">示例层占位（非真实抠像）</span></div>`,
+    '<div class="wrap" id="vp"><div class="stage" id="st">',
+    '<div class="layer bg" data-z="0" data-p="0.25"><span class="badge">bg · 示例层占位</span></div>',
+    behind ? `<div class="layer behind" data-z="0.25" data-p="0.52">${behindText}</div>` : '',
+    '<div class="layer" data-z="0.5" data-p="0.8"><div class="subject-box"><span class="badge">subject</span></div></div>',
+    '<div class="layer fg" data-z="0.75" data-p="1.0"><span class="badge" style="position:absolute;right:12px;bottom:12px">fx · 示例层占位</span></div>',
+    '</div></div>',
+    `<div class="ctrl"><button class="btn" id="expBtn">${exploded ? '合拢 Z 轴图层' : '展开 Z 轴图层'}</button><label>强度 <input id="strIn" type="range" min="0" max="2" step="0.05" value="${strength}" /></label></div>`,
+    `<script>(function(){var C=${cfg};var st=document.getElementById('st'),vp=document.getElementById('vp'),expBtn=document.getElementById('expBtn'),strIn=document.getElementById('strIn');var S={exploded:!!C.exploded,strength:Number(C.strength)||1,nx:0,ny:0,manual:false};function apply(nx,ny,exp,str,t){st.style.transform='rotateX('+(-ny*12*str+exp*10).toFixed(2)+'deg) rotateY('+(nx*18*str+exp*24).toFixed(2)+'deg) scale('+(1-exp*0.14).toFixed(3)+')';var ls=st.querySelectorAll('.layer'),out=[];for(var i=0;i<ls.length;i++){var z=Number(ls[i].getAttribute('data-z'))||0,p=Number(ls[i].getAttribute('data-p'))||0.5;var tx=nx*36*p*str,ty=ny*22*p*str+Math.sin(t*1.1+i*0.7)*3*p,tz=z*(55+exp*240)-exp*60;ls[i].style.transform='translate3d('+tx.toFixed(2)+'px,'+ty.toFixed(2)+'px,'+tz.toFixed(2)+'px)';out.push({z:tz,tx:tx,ty:ty});}return {t:t,nx:nx,ny:ny,exploded:exp,strength:str,layers:out};}window.renderFrame=function(t){S.manual=true;var ts=Number(t);if(!isFinite(ts)||ts<0)ts=0;var ph=(ts/(C.durationSec||6))*Math.PI*2;return apply(Math.sin(ph)*0.7,Math.cos(ph*0.5)*0.42,S.exploded?1:0,S.strength,ts);};expBtn.addEventListener('click',function(){S.exploded=!S.exploded;expBtn.textContent=S.exploded?'合拢 Z 轴图层':'展开 Z 轴图层';apply(S.nx,S.ny,S.exploded?1:0,S.strength,0);});strIn.addEventListener('input',function(){S.strength=Number(strIn.value)||0;apply(S.nx,S.ny,S.exploded?1:0,S.strength,0);});vp.addEventListener('mousemove',function(e){var r=vp.getBoundingClientRect();S.nx=((e.clientX-r.left)/r.width)*2-1;S.ny=((e.clientY-r.top)/r.height)*2-1;apply(S.nx,S.ny,S.exploded?1:0,S.strength,0);});apply(0.18,-0.08,S.exploded?1:0,S.strength,0);})();${'</'}script></body></html>`,
+  ].join('\n');
+}
+bindV313Parallax();
+
+renderV304Recipes();
+renderV303Featured();
 boot();
+syncV303PromptBuilder();
 </script>
 </body>
 </html>

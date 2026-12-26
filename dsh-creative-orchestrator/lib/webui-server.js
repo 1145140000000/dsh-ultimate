@@ -1,5 +1,5 @@
 import { renderFrameReviewPageHtml, buildStructuredReviewPrompt } from './frame-review-annotator.js'
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile, rename, copyFile, mkdir } from 'node:fs/promises'
 import { composeHybrid3dPopoutHtml } from './hybrid-3d-compositor.js'
 import { buildGlslShaderHtml, buildOsWindowTunnelHtml, buildSplitGridHtml } from './kinetic-primitives.js'
 import { buildSequenceTimelineHtml } from './sequence-composer.js'
@@ -48,6 +48,45 @@ import {
   persistRuleToggle,
 } from './studio-config-store.js'
 export { STUDIO_RULE_TOGGLES }
+
+export function isPidAlive(pid) {
+  const n = Number(pid)
+  if (!Number.isInteger(n) || n <= 0) return null
+  try {
+    process.kill(n, 0)
+    return true
+  } catch (err) {
+    if (err && err.code === 'ESRCH') return false
+    return true // EPERM etc. means process exists
+  }
+}
+
+function isProbeName(val) {
+  const s = String(val || '').trim().toLowerCase()
+  if (!s) return false
+  const base = s.split(/[\\/]/).pop() || s
+  return base === 'probe' || /^probe[-_.]/.test(base) || /[-_.]probe(?:[-_.0-9a-z]*)$/.test(base)
+}
+
+export function resolveCliRunDisplayStatus(run, { pidAliveFn = isPidAlive } = {}) {
+  if (!run || typeof run !== 'object') return run
+  const status = String(run.status || '')
+  if (status !== 'running' && status !== 'queued') return run
+  const pid = Number(run.pid)
+  if (!Number.isInteger(pid) || pid <= 0) return run
+  const alive = pidAliveFn(pid)
+  if (alive === false) {
+    return {
+      ...run,
+      status: 'interrupted',
+      stale: true,
+      originalStatus: status,
+      stage: run.stage ? `${run.stage} · 进程已退出` : '进程已退出',
+    }
+  }
+  return run
+}
+
 const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const LEGACY_ROOT = join(PLUGIN_ROOT, '..')
 const DEFAULT_UI_CANDIDATES = [join(PLUGIN_ROOT, 'ui'), join(LEGACY_ROOT, 'ui')]
@@ -251,7 +290,7 @@ function loadDashboardHtml(resources, csrfToken = '') {
     getDoctor: () => req('/api/studio/doctor'),
     getHarnessTasks: () => req('/api/studio/harness-tasks'),
     getHealth: () => req('/api/studio/health'),
-    rerenderSegment: ({ engineMode = 'component', templateId = 'Hypercut2DStage', variant = '', title = 'I AM A STAR', subtitle = 'KINETIC EDITION', accent = '#38BDF8', entranceMode = 'auto', staggerMs = 140 } = {}) => req('/api/studio/segment-rerender?engineMode=' + encodeURIComponent(engineMode) + '&templateId=' + encodeURIComponent(templateId) + '&variant=' + encodeURIComponent(variant || '') + '&title=' + encodeURIComponent(title) + '&subtitle=' + encodeURIComponent(subtitle) + '&accent=' + encodeURIComponent(accent) + '&entranceMode=' + encodeURIComponent(entranceMode || 'auto') + '&staggerMs=' + encodeURIComponent(String(staggerMs || 140))),
+    rerenderSegment: ({ engineMode = 'component', templateId = 'Hypercut2DStage', variant = '', title = 'I AM A STAR', subtitle = 'KINETIC EDITION', accent = '#38BDF8', entranceMode = 'auto', staggerMs = 140, stiffness = 320, damping = 20, glowIntensity = 55, parallaxDepth = 16, foregroundCard = true } = {}) => req('/api/studio/segment-rerender?engineMode=' + encodeURIComponent(engineMode) + '&templateId=' + encodeURIComponent(templateId) + '&variant=' + encodeURIComponent(variant || '') + '&title=' + encodeURIComponent(title) + '&subtitle=' + encodeURIComponent(subtitle) + '&accent=' + encodeURIComponent(accent) + '&entranceMode=' + encodeURIComponent(entranceMode || 'auto') + '&staggerMs=' + encodeURIComponent(String(staggerMs || 140)) + '&stiffness=' + encodeURIComponent(String(stiffness ?? 320)) + '&damping=' + encodeURIComponent(String(damping ?? 20)) + '&glowIntensity=' + encodeURIComponent(String(glowIntensity ?? 55)) + '&parallaxDepth=' + encodeURIComponent(String(parallaxDepth ?? 16)) + '&foregroundCard=' + encodeURIComponent(foregroundCard === false ? '0' : '1')),
   };
   window.dispatchEvent(new Event('dsh-dashboard-bridge-ready'));
 })();
@@ -311,6 +350,7 @@ export async function startCreativeWebUiServer({
     '/api/studio/review-notes',
     '/api/studio/notify-webhook',
     '/api/studio/update',
+    '/api/studio/cli-runs/prune',
   ])
 
   const server = createServer(async (req, res) => {
@@ -611,23 +651,46 @@ export async function startCreativeWebUiServer({
         const springPreset = String(url.searchParams.get('springPreset') || 'appleKeynote').slice(0, 48)
         const title = String(url.searchParams.get('title') || 'WORLD.EXECUTE(ME)').slice(0, 120)
         const subtitle = String(url.searchParams.get('subtitle') || 'Segment Look-Dev Preview').slice(0, 160)
-        const engineMode = String(url.searchParams.get('engineMode') || 'apple-multiplane').slice(0, 48)
-        const templateId = String(url.searchParams.get('templateId') || 'Hypercut2DStage').slice(0, 48)
+        const rawEngineMode = String(url.searchParams.get('engineMode') || 'apple-multiplane').slice(0, 48)
+        const ALLOWED_ENGINE_MODES = new Set(['component', 'hybrid-3d', 'glsl-blackhole', 'os-tunnel', 'split-grid', 'sequence', 'apple-multiplane'])
+        const engineMode = ALLOWED_ENGINE_MODES.has(rawEngineMode) ? rawEngineMode : 'apple-multiplane'
+        const rawTemplateId = String(url.searchParams.get('templateId') || 'Hypercut2DStage').slice(0, 48)
+        const ALLOWED_TEMPLATE_IDS = new Set(['Hypercut2DStage', 'Staggered3DStage', 'EditorialCardStage', 'ChatDramaStage'])
+        const templateId = ALLOWED_TEMPLATE_IDS.has(rawTemplateId) ? rawTemplateId : 'Hypercut2DStage'
         const variant = String(url.searchParams.get('variant') || '').slice(0, 48) || null
         const accent = String(url.searchParams.get('accent') || '#38BDF8').slice(0, 24)
         const entranceMode = String(url.searchParams.get('entranceMode') || 'auto').slice(0, 24)
         const staggerMs = Math.max(40, Math.min(500, Number(url.searchParams.get('staggerMs')) || 140))
-        const spec = buildGraphicDesignSpec({ topic: title, style, springPreset, durationSec: 4, calloutCount: 2 })
-        let htmlPreview
-        if (engineMode === 'component') htmlPreview = buildComponentSceneHtml({ templateId, variant, props: { title, subtitle, accent, entranceMode, staggerMs }, width: 960, height: 540, durationSec: 4 })
-        else if (engineMode === 'hybrid-3d') htmlPreview = composeHybrid3dPopoutHtml({ width: 960, height: 540, fps: 30, durationSec: 4, title, subtitle, style, springPreset })
-        else if (engineMode === 'glsl-blackhole') htmlPreview = buildGlslShaderHtml({ preset: 'black-hole-accretion', width: 960, height: 540, durationSec: 4, title, subtitle })
-        else if (engineMode === 'os-tunnel') htmlPreview = buildOsWindowTunnelHtml({ width: 960, height: 540, durationSec: 4, title })
-        else if (engineMode === 'split-grid') htmlPreview = buildSplitGridHtml({ width: 960, height: 540, durationSec: 4 })
-        else if (engineMode === 'sequence') htmlPreview = buildSequenceTimelineHtml({ width: 960, height: 540, expressionMode: entranceMode === 'fast-cut' ? '2d-hypercut' : (entranceMode === 'staggered-3d' ? '3d-staggered' : 'auto'), staggerStepSec: staggerMs / 1000 })
-        else htmlPreview = composeAppleMotionHtml({ width: 960, height: 540, fps: 30, durationSec: 4, title, subtitle, style, springPreset })
-        const audit = auditHtmlSceneLayout({ html: htmlPreview, width: 960, height: 540, durationSec: 4, fgHex: spec.palette.ink, bgHex: spec.palette.bg })
-        json(res, 200, { ok: true, segmentId, style, springPreset, title, subtitle, audit, htmlPreview })
+        const stiffness = Math.max(80, Math.min(600, Number(url.searchParams.get('stiffness')) || 320))
+        const damping = Math.max(8, Math.min(50, Number(url.searchParams.get('damping')) || 20))
+        const glowIntensity = Math.max(0, Math.min(100, Number.isFinite(Number(url.searchParams.get('glowIntensity'))) ? Number(url.searchParams.get('glowIntensity')) : 55))
+        const parallaxDepth = Math.max(0, Math.min(40, Number.isFinite(Number(url.searchParams.get('parallaxDepth'))) ? Number(url.searchParams.get('parallaxDepth')) : 16))
+        const foregroundCard = url.searchParams.get('foregroundCard') !== '0'
+        const safeAccent = /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : '#38BDF8'
+        const lookdev = {
+          stiffness,
+          damping,
+          glowIntensity,
+          parallaxDepth,
+          foregroundCard,
+          accent: safeAccent,
+          dampingRatio: Number((damping / (2 * Math.sqrt(Math.max(1, stiffness)))).toFixed(2)),
+        }
+        try {
+          const spec = buildGraphicDesignSpec({ topic: title, style, springPreset, durationSec: 4, calloutCount: 2 })
+          let htmlPreview
+          if (engineMode === 'component') htmlPreview = buildComponentSceneHtml({ templateId, variant, props: { title, subtitle, accent: safeAccent, entranceMode, staggerMs }, width: 960, height: 540, durationSec: 4 })
+          else if (engineMode === 'hybrid-3d') htmlPreview = composeHybrid3dPopoutHtml({ width: 960, height: 540, fps: 30, durationSec: 4, title, subtitle, style, springPreset })
+          else if (engineMode === 'glsl-blackhole') htmlPreview = buildGlslShaderHtml({ preset: 'black-hole-accretion', width: 960, height: 540, durationSec: 4, title, subtitle })
+          else if (engineMode === 'os-tunnel') htmlPreview = buildOsWindowTunnelHtml({ width: 960, height: 540, durationSec: 4, title })
+          else if (engineMode === 'split-grid') htmlPreview = buildSplitGridHtml({ width: 960, height: 540, durationSec: 4 })
+          else if (engineMode === 'sequence') htmlPreview = buildSequenceTimelineHtml({ width: 960, height: 540, expressionMode: entranceMode === 'fast-cut' ? '2d-hypercut' : (entranceMode === 'staggered-3d' ? '3d-staggered' : 'auto'), staggerStepSec: staggerMs / 1000 })
+          else htmlPreview = composeAppleMotionHtml({ width: 960, height: 540, fps: 30, durationSec: 4, title, subtitle, style, springPreset })
+          const audit = auditHtmlSceneLayout({ html: htmlPreview, width: 960, height: 540, durationSec: 4, fgHex: spec.palette.ink, bgHex: spec.palette.bg })
+          json(res, 200, { ok: true, segmentId, engineMode, templateId, style, springPreset, title, subtitle, lookdev, audit, htmlPreview })
+        } catch (err) {
+          json(res, 500, { ok: false, error: 'segment_rerender_failed', message: String(err?.message || err).slice(0, 240) })
+        }
         return
       }
 
@@ -709,8 +772,9 @@ export async function startCreativeWebUiServer({
           if (Array.isArray(parsed)) {
             rawCliRunCount = parsed.length
             const dedupMap = new Map()
-            for (const r of parsed) {
-              if (!r || typeof r !== 'object') continue
+            for (const rawRun of parsed) {
+              if (!rawRun || typeof rawRun !== 'object') continue
+              const r = resolveCliRunDisplayStatus(rawRun)
               const key = `${r.command || 'cli'}|${r.topic || ''}|${r.outPath || ''}|${r.status || ''}|${r.stage || ''}|${r.percent ?? ''}`
               if (dedupMap.has(key)) {
                 const prev = dedupMap.get(key)
@@ -832,6 +896,53 @@ export async function startCreativeWebUiServer({
         return
       }
 
+      if (path === '/api/studio/cli-runs/prune') {
+        if (reqMethod !== 'POST') {
+          json(res, 405, { ok: false, error: 'cli-runs prune requires POST with csrf token' }, { allow: 'POST' })
+          return
+        }
+        const cliFile = join(resolvedDataRoot, 'cli-runs.json')
+        const backupPath = join(resolvedDataRoot, 'cli-runs.json.bak')
+        if (!existsSync(cliFile)) {
+          json(res, 200, { ok: true, removed: 0, remaining: 0, backupPath: null })
+          return
+        }
+        let rawCli = ''
+        try {
+          rawCli = await readFile(cliFile, 'utf8')
+        } catch (err) {
+          json(res, 500, { ok: false, error: sanitizeErrorMessage(err) })
+          return
+        }
+        let parsed
+        try {
+          parsed = JSON.parse(rawCli)
+        } catch {
+          json(res, 400, { ok: false, error: 'cli-runs.json is not valid JSON' })
+          return
+        }
+        if (!Array.isArray(parsed)) {
+          json(res, 400, { ok: false, error: 'cli-runs.json must be an array' })
+          return
+        }
+        await mkdir(resolvedDataRoot, { recursive: true })
+        await copyFile(cliFile, backupPath)
+        const kept = parsed.filter((entry) => {
+          if (!entry || typeof entry !== 'object') return false
+          const label = entry.topic || entry.outPath || entry.id || ''
+          if (isProbeName(label)) return false
+          const view = resolveCliRunDisplayStatus(entry)
+          if (view.status === 'interrupted' || view.stale === true) return false
+          return true
+        })
+        const removed = parsed.length - kept.length
+        const tmpFile = `${cliFile}.tmp.${process.pid}.${Date.now()}`
+        await writeFile(tmpFile, JSON.stringify(kept, null, 2), 'utf8')
+        await rename(tmpFile, cliFile)
+        json(res, 200, { ok: true, removed, remaining: kept.length, backupPath })
+        return
+      }
+
       if (path === '/api/studio/projects-overview') {
         const includeProbes = url.searchParams.get('includeProbes') === '1'
         const isProbeName = (val) => {
@@ -845,7 +956,7 @@ export async function startCreativeWebUiServer({
         try {
           const rawCli = await readFile(join(resolvedDataRoot, 'cli-runs.json'), 'utf8')
           const parsed = JSON.parse(rawCli)
-          if (Array.isArray(parsed)) cliRuns = parsed
+          if (Array.isArray(parsed)) cliRuns = parsed.map(x => resolveCliRunDisplayStatus(x))
         } catch {}
         const rawActive = cliRuns.filter(r => r && (r.status === 'running' || r.status === 'queued'))
         const filteredActive = includeProbes ? rawActive : rawActive.filter(r => !isProbeName(r.topic || r.outPath || r.id || ''))
