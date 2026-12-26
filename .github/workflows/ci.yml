@@ -23,7 +23,7 @@ jobs:
         run: test -f dsh-creative-orchestrator/package.json && test -f dsh-svg-motion/package.json && test -f dsh-atomstudy/package.json
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install Python imaging dependency
-        run: python3 -m pip install --no-cache-dir pillow
+        run: python3 -m pip install --no-cache-dir pillow numpy
       - name: Syntax & capability manifest check
         run: node scripts/verify-release.mjs --check-only
       - name: Verify generated Blender bpy Python syntax

@@ -7,7 +7,6 @@ import { apply } from '../index.js'
 
 test('creative-orchestrator starts Web UI on startup, logs port to terminal logger, serves studio HTML/API and disposes cleanly', async t => {
   const root = await mkdtemp(join(tmpdir(), 'dsh-webui-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
   const logs = []
   const registeredTools = new Map()
   const registeredRoutes = []
@@ -26,7 +25,11 @@ test('creative-orchestrator starts Web UI on startup, logs port to terminal logg
   }
 
   const api = apply(ctx, { dataRoot: root, enableWebUI: true, webUiPort: 0, pipelineMode: 'studio' })
-  t.after(() => api.dispose())
+  t.after(async () => {
+    api.dispose()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  })
 
   const status = await api.webUiReady
   assert.equal(status.ok, true)
