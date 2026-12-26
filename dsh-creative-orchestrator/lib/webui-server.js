@@ -256,7 +256,12 @@ function loadDashboardHtml(resources, csrfToken = '') {
   window.dispatchEvent(new Event('dsh-dashboard-bridge-ready'));
 })();
 </script>`
-  return raw.replace('</body>', `${bridgeScript}\n</body>`)
+  // 注入点必须取最后一处 </body>：页面自身 JS 字符串里可能含 '</body>' 字面量
+  // （如 injectResponsiveFit 的 html.includes('</body>')），命中第一处会把桥接脚本
+  // 插进 module 脚本内部，导致整段脚本语法错误、页面完全不可交互。
+  const lastBody = raw.lastIndexOf('</body>')
+  if (lastBody === -1) return raw + bridgeScript
+  return raw.slice(0, lastBody) + `${bridgeScript}\n` + raw.slice(lastBody)
 }
 
 export async function startCreativeWebUiServer({
