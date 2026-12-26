@@ -1,0 +1,46 @@
+# atomstudy（dsh-atomstudy）— 宿主级装配行。
+#
+# 形态：bundle 插件，往 profile 的 cordis 图上插一行；index.js 负责三件事：
+#   1. ctx.systemPrompt.section({ name: 'atomstudy:skill', order: 9800 })
+#      —— 把 skill/atomstudy.md 的正文挂进系统提示词。
+#      9800 落在 dsh-svg-motion（9500/9600）之后、AI-PJ 末端区（10250–10400）之前。
+#   2. ctx.tools.register × 8 —— probe / learn_video / todo / skill_pack / review /
+#      tunnel / credentials / open。
+#   3. ctx.inject(['connection','settings']) —— 挂
+#      /api/dsh-atomstudy/ui（独立面板）、/api/dsh-atomstudy-settings/{describe,mutate,catalog}
+#      与面板路由 /api/dsh-atomstudy/panel/*，供 client.js 设置页与浏览器面板使用。
+#
+# 行 id 是 Loader 编辑地址；name 必须是本包在 profile 中解析到的包名。
+# config 的每个键必须与 index.js 的 `export const Config`（schemastery 图）**严格一致**：
+# 声明 Config 后 cordis 会先跑 `Config['~standard'].validate(config)`，不通过即插件激活失败，
+# 技能段与 8 个工具一起消失。
+- insert:
+    - id: dsh-atomstudy
+      name: 'dsh-ultimate-atomstudy'
+      config:
+        masterEnabled: true          # 总开关
+        enableSkill: true            # 技能注入
+        skillOrder: 9800             # 技能段槽位 order
+        enableAnalyze: true          # 视频分析（抽帧/切点/运动序列/风格卡）
+        enableTodo: true             # 待办队列
+        enableReview: true           # 自动评审（14 维 + 阈值）
+        enableTunnel: true           # 隧道状态/启停/产物映射
+        enableCredential: false      # 凭据清单与导出（默认关）
+        enableWebUI: true            # 独立面板与面板路由
+        allowWrite: false            # 分析是否落盘（关=临时目录用后即删）
+        outRoot: ''                  # 产物根目录（空 = ~/.dsh/atomstudy/out）
+        sampleMode: 'first-mid-last' # 抽帧口径：初-中-末
+        maxSamples: 24               # 单次抽帧上限
+        cutThreshold: 0.3            # 切点检测阈值
+        minShotSec: 0.4              # 最短镜头（秒）
+        frameWidth: 960              # 抽帧宽度
+        reviewThreshold: 80          # 自动评审通过阈值（%）
+        reviewProvider: ''           # 评审模型 provider（仅登记）
+        reviewModel: ''              # 评审模型 model（仅登记）
+        visionProvider: ''           # 读图模型 provider（仅登记）
+        visionModel: ''              # 读图模型 model（仅登记）
+        qwenEnabled: false           # 复用本机 Qwen 网页登录态（仅登记）
+        qwenCdpPort: 9222            # Qwen 所用 CDP 端口
+        gptBatchMode: true           # GPT 生图额度打包（多要素合一张再裁）
+        tunnelProvider: 'mefrp'      # 隧道 provider
+        credentialAllowExport: false # 允许明文导出（默认关）

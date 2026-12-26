@@ -1,0 +1,57 @@
+/**
+ * Render & Audit tool registrar extracted from index.js (phase30).
+ * Moves all 17 render job, scheduler, manifest, executor, pre-render audit,
+ * and studio render hub tools out of index.js while preserving exact tool
+ * names, schemas, descriptions, and handlers.
+ */
+export function registerRenderAndAuditTools({
+  makeTool,
+  str,
+  obj,
+  arr,
+  strArr,
+  store,
+  activeConfig,
+  dataRoot,
+  rendererRegistry,
+  renderScheduler,
+  schedulerReady,
+  createRenderJob,
+  evaluateRenderJobQuality,
+  approveRenderJobRelease,
+  transitionRenderJob,
+  listRenderJobs,
+  createRenderManifest,
+  summarizeRenderProgress,
+  createRenderExecutor,
+  resolveConfiguredRenderRoot,
+  resolvePath,
+  relativePath,
+  isAbsolutePath,
+  auditHtmlSceneLayout,
+  buildMediaQualityReport,
+  planHybridChunks,
+  preflightChromiumCapabilities,
+}) {
+  return [
+    makeTool('creative_render_job_create','为项目当前 revision 建立持久化渲染 Job，固定项目版本、渲染器和幂等键；创建不会自动启动渲染。',{id:str,projectId:str,rendererId:str,requiredCapabilities:strArr,outputName:str,outputUri:str,totalFrames:{type:'integer',minimum:1},idempotencyKey:str},['projectId'],a=>createRenderJob(store,a)),
+    makeTool('creative_render_quality_evaluate','对已完成渲染作业提交技术质量证据并执行规则门禁；证据来自调用方/检测器，不声称模型已观看视频。',{id:str,expectedRevision:{type:'integer',minimum:1},evidence:obj,reviewer:str},['id','expectedRevision','evidence'],a=>evaluateRenderJobQuality(store,a)),
+    makeTool('creative_render_release_approve','人工批准通过质量门禁的成片交付；失败或证据不完整的作业不可放行，review verdict 必须附审查说明。',{id:str,expectedRevision:{type:'integer',minimum:1},reviewer:str,note:str},['id','expectedRevision','reviewer'],a=>approveRenderJobRelease(store,a)),
+    makeTool('creative_render_resource_register','为已注册 Renderer 声明真实可用能力和并发容量；容量必须由部署者明确提供，不会自动猜测。',{rendererId:str,capabilities:strArr,maxConcurrency:{type:'integer',minimum:1,maximum:64},labels:strArr},['rendererId','maxConcurrency'],async a=>{if(!rendererRegistry.has(a.rendererId))return {ok:false,error:'renderer adapter is not registered'};await schedulerReady();return {ok:true,resource:await renderScheduler.registerResource(a)}}),
+    makeTool('creative_render_job_claim','由显式 Worker 按 Renderer 能力与并发容量领取最早可执行的渲染作业，并取得有期限的租约。',{workerId:str,rendererId:str,capabilities:strArr,leaseMs:{type:'integer',minimum:5000,maximum:3600000}},['workerId'],async a=>{await schedulerReady();return renderScheduler.claimNext(a)}),
+    makeTool('creative_render_job_heartbeat','续租正在执行的渲染作业；租约所有权不匹配时拒绝续期。',{jobId:str,leaseId:str,workerId:str,leaseMs:{type:'integer',minimum:5000,maximum:3600000}},['jobId','leaseId','workerId'],async a=>{await schedulerReady();return renderScheduler.heartbeat(a)}),
+    makeTool('creative_render_job_lease_release','释放渲染作业租约，不擅自改变作业完成/失败状态。',{jobId:str,leaseId:str,workerId:str},['jobId','leaseId','workerId'],async a=>{await schedulerReady();return renderScheduler.release(a)}),
+    makeTool('creative_render_lease_recover','回收过期渲染租约，并将仍处于运行态的孤儿作业标记失败以便人工审查后重试。',{},[],async()=>{await schedulerReady();return renderScheduler.recoverStale()}),
+    makeTool('creative_render_scheduler_status','查看已注册渲染资源、并发租约与排队/运行/失败作业数量。',{},[],async()=>{await schedulerReady();return renderScheduler.status()}),
+    makeTool('creative_render_job_update','推进渲染 Job 状态、帧进度、检查点或输出；必须提供 expectedRevision，进度不可倒退。',{id:str,expectedRevision:{type:'integer',minimum:1},status:str,progress:obj,checkpoint:obj,output:obj,error:str,workerId:str},['id','expectedRevision','status'],a=>transitionRenderJob(store,a)),
+    makeTool('creative_render_job_list','按项目或状态查询持久化渲染 Job，支持生产看板与恢复流程。',{projectId:str,status:str,limit:{type:'integer',minimum:1,maximum:100}},[],async a=>{const jobs=await listRenderJobs(store,a);return {ok:true,count:jobs.length,jobs}}),
+    makeTool('creative_render_manifest_create','按帧范围生成可恢复的确定性渲染清单；分段采用左闭右开区间。',{fps:{type:'number'},durationSec:{type:'number'},segmentFrames:{type:'integer'},rendererId:str,project:obj},['fps','durationSec'],a=>createRenderManifest(a)),
+    makeTool('creative_render_progress','汇总渲染清单中已验证完成的分段；仅有 .done 标记不代表完成。',{manifest:obj},['manifest'],a=>summarizeRenderProgress(a.manifest)),
+    makeTool('creative_renderer_list','列出当前进程中已注册的可选渲染器及其能力。',{},[],async()=>{const rows=[];for(const [id,adapter] of rendererRegistry){try{rows.push({id,capabilities:await adapter.capabilities()})}catch(error){rows.push({id,error:String(error?.message||error)})}}return {ok:true,count:rows.length,renderers:rows}}),
+    makeTool('creative_render_execute','执行确定性分段渲染；输出与清单固定保存在 DSH 数据目录内，完成状态必须通过真实文件 SHA-256 核验。',{rendererId:str,outputName:str,manifest:obj,project:obj,concurrency:{type:'integer',minimum:1,maximum:8},timeoutMs:{type:'integer',minimum:1,maximum:3600000},maxAttempts:{type:'integer',minimum:1,maximum:5}},['rendererId','outputName','manifest','project'],async a=>{const adapter=rendererRegistry.get(a.rendererId);if(!adapter)throw new Error('renderer adapter is not registered');if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(a.outputName))throw new Error('invalid outputName');const base=resolveConfiguredRenderRoot(dataRoot);const outputDir=resolvePath(base,'renders',a.outputName);const manifestPath=resolvePath(base,'render-manifests',`${a.outputName}.json`);const rel=relativePath(base,outputDir);if(rel.startsWith('..')||isAbsolutePath(rel))throw new Error('render output escaped DSH data root');const executor=createRenderExecutor({adapter,manifest:a.manifest,outputDir,manifestPath,project:a.project||{},concurrency:a.concurrency||1,timeoutMs:a.timeoutMs||300000,maxAttempts:a.maxAttempts||1});return executor.run() }),
+    makeTool('creative_render_plan_segments','按特效成本权重、节拍保护窗与软硬时长上限规划混合渲染分片（保留旧分片兼容字段）。',{shots:arr,softMaxSec:{type:'number'},hardMaxSec:{type:'number'},beatWindowSec:{type:'number'},maxCostWeight:{type:'number'}},['shots'],a=>typeof planHybridChunks==='function'?planHybridChunks(a.shots||[],{softMaxSec:a.softMaxSec,hardMaxSec:a.hardMaxSec,beatWindowSec:a.beatWindowSec,maxCostWeight:a.maxCostWeight}):{ok:false,error:'planHybridChunks unavailable'}),
+    makeTool('creative_render_preflight','探测 Chromium/WebGL 能力与软件渲染降级状态（未探测字段返回 null/unknown，不伪造可用）。',{caps:obj},[],a=>typeof preflightChromiumCapabilities==='function'?preflightChromiumCapabilities(a.caps||{}):{ok:false,error:'preflightChromiumCapabilities unavailable'}),
+    makeTool('creative_pre_render_audit','渲染前 2 秒视觉体检门禁：检查安全区溢出、前景突显卡片与标题碰撞遮挡、WCAG 对比度、转场联系表证据及 window.renderFrame 钩子；输出统一带 schemaVersion:2，并增量声明可选输出契约：degradationLedger(schemaVersion:2)、contactSheetRequirement(sha256/magic/specDigest/phases)、aestheticGuardrail、softMotionDiagnostics(jerkSource)。',{html:str,width:{type:'number'},height:{type:'number'},durationSec:{type:'number'},fgHex:str,bgHex:str,checkpoints:arr,domBoxesByCheckpoint:obj,overlapCheckpoints:arr,renderedVideoPath:str,overlapContactSheet:obj,transitionOverlapAudit:obj,evidence:obj,styleSpec:obj,motionDiagnostics:obj,shotSpec:obj},['html'],a=>auditHtmlSceneLayout({...a,ffmpegPath:activeConfig?.ffmpegPath||'ffmpeg'}),{type:'object',required:['schemaVersion'],properties:{schemaVersion:{type:'integer',const:2}},additionalProperties:true}),
+    makeTool('creative_studio_render_hub','【超级入口 4/5】统一预检与渲染质检中心：通过 action 执行 pre-audit 或 quality-report；输出统一带 schemaVersion:2，并增量声明可选输出契约：degradationLedger(schemaVersion:2)、contactSheetRequirement、aestheticGuardrail、softMotionDiagnostics(jerkSource)。',{action:str,html:str,width:{type:'number'},height:{type:'number'},durationSec:{type:'number'},fgHex:str,bgHex:str,checkpoints:arr,domBoxesByCheckpoint:obj,overlapCheckpoints:arr,renderedVideoPath:str,overlapContactSheet:obj,mediaPath:str,evidence:obj,styleSpec:obj,motionDiagnostics:obj,shotSpec:obj},['action'],async a=>{const r=a.action==='quality-report'?await buildMediaQualityReport(a):await auditHtmlSceneLayout({...a,ffmpegPath:activeConfig?.ffmpegPath||'ffmpeg'});return r?.schemaVersion===2?r:{schemaVersion:2,...r}}),
+  ]
+}

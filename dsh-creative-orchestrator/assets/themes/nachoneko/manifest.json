@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "themeId": "nachoneko-dreamy-studio",
+  "licenseNote": "User-supplied official Nachoneko illustrations, video frames, and mascot stickers integrated for local DSH workspace use. Users may replace any asset via customReplacementSlot.",
+  "customReplacementSlot": {
+    "heroWelcomePath": "assets/themes/nachoneko/characters/hero-welcome.webp",
+    "assistantPortraitPath": "assets/themes/nachoneko/characters/assistant-portrait.webp",
+    "localStorageOverrideKey": "dsh.nachoneko.customCharacterUrl"
+  },
+  "assets": [
+    {
+      "id": "hero-welcome-webp",
+      "file": "characters/hero-welcome.webp",
+      "purpose": "Homepage welcome hero banner illustration (from user-supplied 1000010382.jpg)",
+      "format": "webp",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html#heroCharacterImg"
+      ],
+      "exists": true
+    },
+    {
+      "id": "hero-welcome-jpg",
+      "file": "characters/hero-welcome.jpg",
+      "purpose": "Fallback for homepage welcome hero banner",
+      "format": "jpeg",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html#heroCharacterImg (onerror fallback)"
+      ],
+      "exists": true
+    },
+    {
+      "id": "assistant-portrait-webp",
+      "file": "characters/assistant-portrait.webp",
+      "purpose": "Right-sidebar assistant portrait (extracted from user-supplied 1000010381.mp4)",
+      "format": "webp",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html#nekoAvatarImg"
+      ],
+      "exists": true
+    },
+    {
+      "id": "assistant-portrait-jpg",
+      "file": "characters/assistant-portrait.jpg",
+      "purpose": "Fallback for assistant portrait",
+      "format": "jpeg",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html#nekoAvatarImg (onerror fallback)"
+      ],
+      "exists": true
+    },
+    {
+      "id": "assistant-sleepy-webp",
+      "file": "characters/assistant-sleepy.webp",
+      "purpose": "Sleepy state assistant portrait (extracted from user-supplied 1000010381.mp4)",
+      "format": "webp",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html (sleepy state)"
+      ],
+      "exists": true
+    },
+    {
+      "id": "standee-idle-webp",
+      "file": "characters/standee-idle.webp",
+      "purpose": "Full-body Nachoneko standee (extracted from user-supplied 1000010380.mp4)",
+      "format": "webp",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html (standee preview)"
+      ],
+      "exists": true
+    },
+    {
+      "id": "box-neko-webp",
+      "file": "stickers/box-neko.webp",
+      "purpose": "Empty state & success sticker (from user-supplied 1000007328.jpg)",
+      "format": "webp",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html (empty states & success)"
+      ],
+      "exists": true
+    },
+    {
+      "id": "error-neko-webp",
+      "file": "stickers/sticker-1000007482.webp",
+      "purpose": "Error state mascot sticker (from user-supplied 1000007482.jpg)",
+      "format": "webp",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html (error state)"
+      ],
+      "exists": true
+    },
+    {
+      "id": "neko-paw-icon",
+      "file": "icons/neko-paw.svg",
+      "purpose": "Restrained blue-white paw icon",
+      "format": "svg",
+      "license": "project-authored-original",
+      "usedIn": [
+        "ui/production-dashboard.html (brand badge)"
+      ],
+      "exists": true
+    },
+    {
+      "id": "cozy-frame-webp",
+      "file": "characters/cozy-frame.webp",
+      "purpose": "Cozy Neko framed illustration (from user-supplied 1000010383.jpg)",
+      "format": "webp",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html (cozy-neko theme assistant portrait)"
+      ],
+      "exists": true
+    },
+    {
+      "id": "cozy-frame-jpg",
+      "file": "characters/cozy-frame.jpg",
+      "purpose": "Fallback for Cozy Neko framed illustration",
+      "format": "jpeg",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html (cozy-neko onerror fallback)"
+      ],
+      "exists": true
+    },
+    {
+      "id": "standee-loop-mp4",
+      "file": "videos/standee-loop.mp4",
+      "purpose": "Looping full-body Nachoneko standee video (transcoded from user-supplied 1000010380.mp4)",
+      "format": "mp4",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html#heroStandeeVideo",
+        "ui/production-dashboard.html#themeStandeeVideo"
+      ],
+      "exists": true
+    },
+    {
+      "id": "assistant-live-mp4",
+      "file": "videos/assistant-live.mp4",
+      "purpose": "Looping Nachoneko assistant live video (transcoded from user-supplied 1000010381.mp4)",
+      "format": "mp4",
+      "license": "user-supplied-official-nachoneko-asset",
+      "usedIn": [
+        "ui/production-dashboard.html#nekoAvatarVideo",
+        "ui/production-dashboard.html#themeAssistantVideo"
+      ],
+      "exists": true
+    }
+  ]
+}

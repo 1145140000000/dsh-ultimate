@@ -1,0 +1,38 @@
+name: DSH Ultimate CI
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify required workspace packages
+        run: test -f dsh-creative-orchestrator/package.json && test -f dsh-svg-motion/package.json && test -f dsh-atomstudy/package.json
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Syntax & capability manifest check
+        run: node scripts/verify-release.mjs --check-only
+      - name: Verify generated Blender bpy Python syntax
+        run: |
+          node --input-type=module -e "
+            import { buildBlenderPythonScript, buildBlenderInstancedScatterBlock } from './dsh-creative-orchestrator/lib/blender-renderer.js';
+            import { buildBlenderSceneAuditPythonScript } from './dsh-creative-orchestrator/lib/blender-scene-qa.js';
+            import { writeFileSync } from 'node:fs';
+            writeFileSync('/tmp/dsh_bpy_scene.py', buildBlenderPythonScript({ preset: 'cyber-monolith-tunnel', renderTier: 'cycles-4k-final', packAssets: true, renderRegion: { minX: 0.25, maxX: 0.6, minY: 0.3, maxY: 0.7 } }).code + '\n' + buildBlenderInstancedScatterBlock({ prototypeName: 'Tree', count: 10 }));
+            writeFileSync('/tmp/dsh_bpy_audit.py', buildBlenderSceneAuditPythonScript());
+          "
+          python3 -m py_compile /tmp/dsh_bpy_scene.py /tmp/dsh_bpy_audit.py
+      - name: Run layered test suite
+        run: node --loader ./tests/helpers/mock-schemastery-loader.mjs --test tests/*.test.mjs dsh-creative-orchestrator/tests/*.test.mjs dsh-svg-motion/tests/*.test.mjs dsh-atomstudy/tests/*.test.mjs

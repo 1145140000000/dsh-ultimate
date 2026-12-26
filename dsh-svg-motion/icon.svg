@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="SVG Motion Studio">
+  <defs>
+    <linearGradient id="sm-stroke" x1="8" y1="56" x2="56" y2="8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#242824"/>
+      <stop offset="1" stop-color="#C66D4E"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="#F4F2ED"/>
+  <path d="M12 46 C 22 46, 20 20, 32 20 S 42 44, 52 44"
+        fill="none" stroke="url(#sm-stroke)" stroke-width="3.4"
+        stroke-linecap="round" stroke-dasharray="62 8"/>
+  <circle cx="12" cy="46" r="3.6" fill="#242824"/>
+  <circle cx="52" cy="44" r="4.6" fill="#C66D4E"/>
+  <path d="M30 50 h 12" stroke="#242824" stroke-opacity=".28" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M33 55.5 h 6" stroke="#242824" stroke-opacity=".18" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

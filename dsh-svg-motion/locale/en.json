@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SVG Motion Studio",
+    "description": "Installs the SVG Motion & Aesthetic Workflow master skill as a host-level plugin: the skill text is injected into the system prompt, backed by seven deterministic workflow tools (design brief, storyboard, transitions, image/audio prompts, aesthetic gate, task object) and a settings page with per-module switches."
+  }
+}

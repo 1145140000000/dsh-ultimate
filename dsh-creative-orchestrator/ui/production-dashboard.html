@@ -1,0 +1,1607 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dreamy-night" data-theme-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>NACHO STUDIO — Amashiro Editorial Workstation</title>
+<style>
+:root{
+  --bg:#0B0F17;--bg2:#101723;--surface:rgba(16,22,33,.72);--surface-solid:#101621;--surface2:rgba(255,255,255,.028);
+  --ink:#F2F6FC;--ink2:#8D9CB0;--accent:#8AD0F8;--accent2:#CBE9FC;--silver:#E6EEF8;--star:#D2E4FF;
+  --ok:#67C997;--warn:#E0B268;--danger:#DE7B7B;--line:rgba(214,230,248,.09);--line-strong:rgba(138,208,248,.38);
+  --shadow:0 16px 44px rgba(2,6,14,.36);--blur:18px;--radius:16px;--motion-scale:0.85;
+  --ease-expo:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:13.5px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","PingFang SC","Noto Sans CJK SC","Source Han Sans SC","WenQuanYi Zen Hei","Droid Sans Fallback","Noto Sans JP","Inter",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background .3s ease,color .25s ease}
+body{
+  background-image:
+    radial-gradient(ellipse 68% 50% at 82% -4%,rgba(138,208,248,.13),transparent 58%),
+    radial-gradient(ellipse 46% 38% at 12% 100%,rgba(203,233,252,.07),transparent 55%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+}
+/* Mica Ambient Wash + Subtle Micro-Grain Texture */
+.mica-wash{
+  position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.75;
+  background:
+    radial-gradient(circle at 18% 14%,rgba(138,208,248,.14),transparent 46%),
+    radial-gradient(circle at 84% 22%,rgba(182,168,255,.09),transparent 44%),
+    radial-gradient(circle at 52% 88%,rgba(120,210,235,.08),transparent 52%);
+  filter:saturate(135%);
+}
+.mica-noise{
+  position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.026;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* Subtle Amashiro editorial coordinate grid */
+.ambient-grid{
+  position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.32;
+  background-image:linear-gradient(to right,rgba(214,230,248,.045) 1px,transparent 1px),linear-gradient(to bottom,rgba(214,230,248,.045) 1px,transparent 1px);
+  background-size:44px 44px;
+  mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 35%,transparent 100%);
+  -webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 35%,transparent 100%);
+}
+.starfield{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;opacity:.48}
+.star{position:absolute;border-radius:50%;background:var(--star);box-shadow:0 0 8px var(--star);animation:starDrift 12s ease-in-out infinite}
+@keyframes starDrift{0%,100%{transform:translate3d(0,0,0) scale(.9);opacity:.18}50%{transform:translate3d(4px,-6px,0) scale(1.08);opacity:.62}}
+@keyframes pawPop{0%{opacity:.9;transform:translate(-50%,-50%) scale(.75)}100%{opacity:0;transform:translate(-50%,-95%) scale(1.18)}}
+.paw-burst{position:fixed;pointer-events:none;z-index:99;font-size:13px;color:var(--accent);animation:pawPop .65s var(--ease-expo) forwards}
+
+/* Motion Sites Keyframes */
+@keyframes kineticClipIn{
+  0%{opacity:0;transform:translateY(18px);clip-path:inset(0 0 100% 0);filter:blur(4px)}
+  100%{opacity:1;transform:translateY(0);clip-path:inset(0 0 0% 0);filter:blur(0)}
+}
+@keyframes staggerFadeUp{
+  0%{opacity:0;transform:translateY(12px) scale(.99);filter:blur(6px)}
+  100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}
+}
+@keyframes viewGlassIn{0%{opacity:0;filter:blur(16px) saturate(120%);transform:translateY(10px) scale(.99)}100%{opacity:1;filter:blur(0) saturate(100%);transform:translateY(0) scale(1)}}
+@keyframes viewGlassOut{0%{opacity:1;filter:blur(0);transform:scale(1)}100%{opacity:0;filter:blur(12px);transform:scale(.992)}}
+@keyframes ambientPulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:.95;transform:scale(1.04)}}
+
+.kinetic-line{display:block;animation:kineticClipIn .72s var(--ease-expo) both}
+.kinetic-line.d2{animation-delay:.08s}
+.kinetic-line.d3{animation-delay:.16s}
+.stagger-item{animation:staggerFadeUp .52s var(--ease-expo) both;animation-delay:calc(var(--stagger,0) * 42ms)}
+
+[data-animations="off"] *,[data-reduced-motion="true"] *{animation:none!important;transition-duration:.01ms!important}
+[data-high-contrast="true"]{--line:rgba(244,248,255,.30);--line-strong:rgba(138,208,248,.75)}
+
+.ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;opacity:.88}
+
+button,input,select{font:inherit;color:inherit}
+button{
+  position:relative;overflow:hidden;cursor:pointer;
+  border:1px solid rgba(255,255,255,.22);
+  border-bottom-color:rgba(138,208,248,.16);
+  background:
+    radial-gradient(110px circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.24),transparent 65%),
+    linear-gradient(165deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,.04) 55%,rgba(138,208,248,.07) 100%);
+  backdrop-filter:blur(22px) saturate(195%) brightness(1.06);
+  -webkit-backdrop-filter:blur(22px) saturate(195%) brightness(1.06);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.42),
+    inset 0 -1px 0 rgba(138,208,248,.18),
+    inset 1px 0 0 rgba(255,255,255,.14),
+    0 6px 20px rgba(2,6,16,.28);
+  border-radius:12px;padding:7px 14px;font-weight:500;
+  display:inline-flex;align-items:center;gap:7px;
+  transition:background .22s ease,border-color .22s ease,transform .32s cubic-bezier(.22,1.4,.36,1),box-shadow .24s ease
+}
+button::before{
+  content:"";position:absolute;left:8%;right:8%;top:1px;height:42%;border-radius:99px;
+  background:linear-gradient(180deg,rgba(255,255,255,.26),transparent);pointer-events:none;opacity:.68;
+}
+button::after{
+  content:"";position:absolute;inset:0;transform:translateX(-115%) skewX(-20deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.26),transparent);
+  transition:transform .6s var(--ease-expo);pointer-events:none;
+}
+button:hover:not(:disabled)::after{transform:translateX(120%) skewX(-20deg)}
+button:hover:not(:disabled){
+  border-color:rgba(255,255,255,.38);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.58),
+    inset 0 -1px 0 rgba(138,208,248,.28),
+    0 10px 28px rgba(4,14,28,.38),0 0 18px rgba(138,208,248,.16);
+  transform:translateY(-1.5px) scale(1.01);
+}
+button:active:not(:disabled){transform:scale(.965)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{
+  background:
+    radial-gradient(120px circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.55),transparent 65%),
+    linear-gradient(145deg,rgba(214,238,255,.88) 0%,rgba(142,208,248,.74) 55%,rgba(182,228,255,.82) 100%);
+  color:#061322;border:1px solid rgba(255,255,255,.72);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.95),
+    inset 0 -1px 0 rgba(64,140,200,.35),
+    0 8px 26px rgba(138,208,248,.32);
+  font-weight:600;
+}
+button.primary:hover:not(:disabled){
+  border-color:#fff;
+  box-shadow:
+    inset 0 1.5px 0 #fff,
+    0 12px 32px rgba(138,208,248,.46),0 0 24px rgba(203,233,252,.28);
+}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+.field{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(8,12,20,.42));backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);border:1px solid var(--line);border-radius:10px;padding:7px 11px;min-width:0;transition:border-color .2s,box-shadow .2s}
+.field:focus{border-color:var(--line-strong);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 0 0 3px rgba(138,208,248,.14)}
+[data-theme-mode="light"] button{border-color:rgba(22,40,61,.12);background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(236,244,252,.66));box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 3px 10px rgba(22,40,61,.06)}
+[data-theme-mode="light"] button.primary{background:linear-gradient(135deg,#18304B,#2C5580);color:#F4F8FF;border-color:rgba(255,255,255,.2)}
+[data-theme-mode="light"] .field{background:rgba(255,255,255,.88);box-shadow:inset 0 1px 0 rgba(255,255,255,.95)}
+
+/* Frosted Glass Switches & Sliders */
+input[type="checkbox"]{appearance:none;-webkit-appearance:none;position:relative;width:42px;height:24px;border-radius:999px;flex:0 0 42px;cursor:pointer;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(220,235,255,.18);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 1px 2px rgba(0,0,0,.28),inset 0 -1px 0 rgba(255,255,255,.08);transition:background .24s ease,border-color .24s ease,box-shadow .24s ease}
+input[type="checkbox"]::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#FFFFFF,#DCE7F5);box-shadow:0 2px 6px rgba(4,10,20,.38),inset 0 1px 0 rgba(255,255,255,.9);transition:transform .26s var(--ease-expo),background .24s ease}
+input[type="checkbox"]:checked{background:linear-gradient(135deg,rgba(138,208,248,.85),rgba(92,172,228,.75));border-color:rgba(255,255,255,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 0 14px rgba(138,208,248,.28)}
+input[type="checkbox"]:checked::after{transform:translateX(18px);background:linear-gradient(180deg,#FFFFFF,#F0F7FF)}
+input[type="range"]{appearance:none;-webkit-appearance:none;height:6px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid var(--line);outline:none;cursor:pointer}
+input[type="range"]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#FFFFFF,var(--accent2));border:1px solid rgba(255,255,255,.65);box-shadow:0 2px 8px rgba(4,10,20,.4);cursor:pointer;transition:transform .16s ease}
+
+.app-shell{position:relative;z-index:1;display:grid;grid-template-rows:auto 1fr auto;min-height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 22px;min-height:56px;border-bottom:1px solid var(--line);background:var(--surface);backdrop-filter:blur(var(--blur)) saturate(160%);-webkit-backdrop-filter:blur(var(--blur)) saturate(160%);position:sticky;top:0;z-index:20;transition:background .25s ease,box-shadow .25s ease,border-color .25s ease}
+.topbar.scrolled{background:rgba(11,15,23,.86);border-bottom-color:rgba(138,208,248,.22);box-shadow:0 12px 32px rgba(2,6,14,.42)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-badge{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(138,208,248,.10);border:1px solid var(--line)}
+.brand-title{font-weight:600;font-size:13.5px;letter-spacing:.10em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand-sub{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);white-space:nowrap}
+.top-controls{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.conn-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:99px;border:1px solid rgba(220,235,255,.12);font-size:11px;letter-spacing:.04em;color:var(--ink2);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--warn)}
+.dot.live{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+
+.workspace{display:grid;grid-template-columns:224px minmax(0,1fr) 304px;gap:18px;padding:18px 22px;align-items:start;max-width:1560px;width:100%;margin:0 auto}
+.workspace.nav-collapsed{grid-template-columns:64px minmax(0,1fr) 304px}
+.glass{background:linear-gradient(165deg,rgba(24,33,48,.76),rgba(13,19,29,.68));border:1px solid rgba(224,238,255,.13);border-top-color:rgba(255,255,255,.22);border-radius:var(--radius);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),var(--shadow);backdrop-filter:blur(24px) saturate(180%) brightness(1.04);-webkit-backdrop-filter:blur(24px) saturate(180%) brightness(1.04)}
+
+.sidenav{padding:10px;display:grid;gap:3px;position:sticky;top:74px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;border:1px solid transparent;background:transparent;box-shadow:none;backdrop-filter:none;text-align:left;font-size:12.5px;color:var(--ink2);width:100%;position:relative}
+.nav-item::before,.nav-item::after{display:none}
+.nav-index{font-size:10px;letter-spacing:.08em;opacity:.48;font-variant-numeric:tabular-nums;min-width:16px}
+.nav-item.active{background:linear-gradient(180deg,rgba(138,208,248,.16),rgba(138,208,248,.06));border-color:rgba(138,208,248,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);color:var(--ink);font-weight:500}
+.nav-item.active .nav-index{color:var(--accent);opacity:1}
+.nav-item.active::before{display:block;content:"";position:absolute;left:4px;top:9px;bottom:9px;width:2.5px;height:auto;border-radius:99px;background:var(--accent);opacity:1}
+.workspace.nav-collapsed .nav-label,.workspace.nav-collapsed .nav-index{display:none}
+
+.main-col{display:grid;gap:16px;min-width:0}
+.panel{padding:18px 20px;min-width:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.panel-title{font-size:14px;font-weight:600;letter-spacing:.01em}
+.panel-sub{font-size:11.5px;color:var(--ink2)}
+
+/* Editorial Metric Strip */
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;backdrop-filter:blur(var(--blur))}
+.metric{padding:16px 18px;background:transparent;border:none;border-radius:0;box-shadow:none;backdrop-filter:none}
+.metric + .metric{border-left:1px solid var(--line)}
+.metric-label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.metric-val{font-size:26px;font-weight:600;margin-top:4px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.metric-foot{font-size:11px;color:var(--ink2);margin-top:2px;opacity:.75}
+
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{padding:13px 15px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);display:grid;gap:6px;min-width:0;transition:border-color .2s,background .2s,transform .22s var(--ease-expo)}
+.card.interactive{cursor:pointer}
+.card.interactive:hover{border-color:var(--line-strong);background:rgba(255,255,255,.048);transform:translateY(-1.5px)}
+.card.selected{border-color:var(--accent);background:rgba(138,208,248,.09)}
+.swatch-row{display:flex;gap:5px;align-items:center;margin-top:4px}
+.swatch-dot{width:12px;height:12px;border-radius:50%;border:1px solid rgba(255,255,255,.22)}
+
+.badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:99px;font-size:10.5px;letter-spacing:.04em;border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.badge.running,.badge.ok{color:var(--ok);border-color:rgba(103,201,151,.35)}
+.badge.failed,.badge.danger{color:var(--danger);border-color:rgba(222,123,123,.35)}
+.badge.queued,.badge.paused,.badge.awaiting_approval,.badge.preparing,.badge.resuming,.badge.warn{color:var(--warn);border-color:rgba(224,178,104,.35)}
+.badge.completed{color:var(--accent)}
+
+.bar{height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:inherit;transition:width .4s var(--ease-expo)}
+
+.inspector{display:grid;gap:16px;position:sticky;top:74px;min-width:0}
+.neko-card{padding:16px;display:grid;gap:12px}
+.neko-row{display:flex;align-items:center;gap:13px}
+.neko-avatar{width:76px;height:76px;flex:0 0 76px;border-radius:16px;background:rgba(138,208,248,.08);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;position:relative}
+.neko-avatar img,.neko-avatar video{width:100%;height:100%;object-fit:cover;border-radius:15px;display:block}
+.neko-avatar video{object-position:center 12%}
+.neko-collapsed .neko-body{display:none}
+
+/* Amashiro Editorial Asymmetric Live-Video Hero */
+.hero-welcome{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 46%;min-height:256px;padding:0;overflow:hidden;align-items:stretch;--px:0px;--py:0px}
+.hero-ghost-text{position:absolute;left:-2%;top:8%;z-index:1;pointer-events:none;user-select:none;font-size:clamp(54px,7.5vw,106px);font-weight:800;letter-spacing:-.04em;line-height:.88;text-transform:uppercase;color:rgba(214,234,255,.036);white-space:nowrap;transform:translate3d(calc(var(--px) * -1.4),calc(var(--py) * -1.4),0);transition:transform .35s var(--ease-expo)}
+.hero-ambient-orb{position:absolute;right:12%;top:-20%;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(138,208,248,.22),transparent 70%);filter:blur(28px);pointer-events:none;animation:ambientPulse 7s ease-in-out infinite}
+.hero-copy{position:relative;z-index:3;padding:28px 30px;display:flex;flex-direction:column;justify-content:center;gap:10px;background:linear-gradient(90deg,var(--surface-solid) 60%,transparent 100%);transform:translate3d(calc(var(--px) * .25),calc(var(--py) * .25),0);transition:transform .35s var(--ease-expo)}
+.hero-kicker{font-size:10.5px;letter-spacing:.20em;text-transform:uppercase;color:var(--accent2);opacity:.85}
+.hero-copy h1{margin:0;font-size:clamp(22px,2.2vw,28px);font-weight:600;line-height:1.22;letter-spacing:-.025em}
+.hero-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px}
+.hero-art{position:relative;min-height:244px;overflow:hidden;background:rgba(8,12,20,.65);z-index:2}
+.hero-art::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(90deg,var(--surface-solid) 0%,rgba(16,22,33,.20) 36%,transparent 100%)}
+.hero-media-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;opacity:0;pointer-events:none;transform:translate3d(calc(var(--px) * .65),calc(var(--py) * .65),0) scale(1.03);transition:opacity .65s cubic-bezier(.22,1,.36,1),transform .65s cubic-bezier(.22,1,.36,1),filter .65s ease;filter:blur(6px)}
+.hero-media-layer.is-active{opacity:1;pointer-events:auto;transform:translate3d(calc(var(--px) * .65),calc(var(--py) * .65),0) scale(1);filter:blur(0)}
+.hero-art:hover .hero-media-layer.is-active{transform:translate3d(calc(var(--px) * .65),calc(var(--py) * .65),0) scale(1.028)}
+.hero-art-controls{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;gap:6px;align-items:center}
+.hero-art-toggle{padding:5px 11px;border-radius:99px;background:rgba(10,15,24,.68);border:1px solid rgba(255,255,255,.16);font-size:11px;letter-spacing:.04em;color:var(--ink);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.hero-live-pill{padding:4px 9px;border-radius:99px;background:rgba(10,15,24,.62);border:1px solid rgba(138,208,248,.28);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent2);backdrop-filter:blur(10px)}
+.video-preview-card{display:grid;gap:8px;justify-items:center;text-align:center}
+.video-preview-card video{width:100%;max-width:240px;height:220px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+
+.bottom-drawer{border-top:1px solid var(--line);background:var(--surface);backdrop-filter:blur(var(--blur));padding:10px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:11px;letter-spacing:.05em;color:var(--ink2)}
+.error-banner{display:none;margin:12px 22px 0;padding:12px 16px;border-radius:11px;border:1px solid rgba(222,123,123,.4);background:rgba(90,34,42,.38);align-items:center;justify-content:space-between;gap:10px}
+.error-banner.show{display:flex}
+.empty,.empty-art{padding:22px 12px;text-align:center;color:var(--ink2);border:1px dashed var(--line);border-radius:12px;font-size:12.5px}
+.empty-art{display:grid;place-items:center;gap:8px}
+.muted{color:var(--ink2);font-size:12px}
+
+.view{display:none;will-change:opacity,transform,filter}
+.view.active{display:grid;gap:16px;animation:viewGlassIn .36s var(--ease-expo) both}
+.view.leaving{display:grid;gap:16px;animation:viewGlassOut .15s ease forwards;pointer-events:none}
+.toast{position:fixed;right:20px;bottom:58px;padding:10px 15px;border-radius:12px;background:rgba(14,20,30,.82);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(138,208,248,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),var(--shadow);opacity:0;filter:blur(6px);transform:translateY(8px) scale(.97);pointer-events:none;transition:opacity .24s ease,transform .24s var(--ease-expo),filter .24s ease;z-index:50;font-size:12.5px}
+.toast.show{opacity:1;filter:blur(0);transform:translateY(0) scale(1)}
+
+@media(max-width:1160px){
+  .workspace{grid-template-columns:196px minmax(0,1fr)}
+  .inspector{grid-column:1 / -1;position:static;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:768px){
+  .topbar{padding:8px 14px}
+  .conn-pill{padding:4px 8px}
+  #connText,#motionQuickBtn,#fullscreenBtn,#toggleNavBtn{display:none}
+  #themeQuickSelect{max-width:124px;padding:5px 8px;font-size:12px}
+  #refreshBtn{padding:5px 10px;font-size:12px}
+  .workspace,.workspace.nav-collapsed{grid-template-columns:1fr;padding:12px;padding-bottom:78px;gap:12px}
+  .sidenav{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-radius:0;border-left:0;border-right:0;border-bottom:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));gap:2px}
+  .nav-item{flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:6px 4px;font-size:10.5px;text-align:center}
+  .nav-item.active::before,.nav-index{display:none}
+  .nav-item[data-view="audio"],.nav-item[data-view="monitor"]{display:none}
+  .workspace.nav-collapsed .nav-label{display:inline}
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metric:nth-child(3){border-left:none;border-top:1px solid var(--line)}
+  .metric:nth-child(4){border-top:1px solid var(--line)}
+  .grid-2,.grid-3,.inspector{grid-template-columns:1fr}
+  .bottom-drawer{display:none}
+  .hero-welcome{grid-template-columns:1fr}
+  .hero-art{order:-1;min-height:190px;max-height:220px}
+  .hero-art::before{background:linear-gradient(180deg,transparent 45%,var(--surface-solid) 100%)}
+  .hero-copy{padding:16px 18px 20px;background:var(--surface-solid)}
+}
+select, select.field { background-color: #0d1422 !important; color: #f4f8ff !important; }
+select option { background-color: #0d1422; color: #f4f8ff; }
+</style>
+</head>
+<body>
+<div class="mica-wash" aria-hidden="true"></div>
+<div class="mica-noise" aria-hidden="true"></div>
+<div class="ambient-grid" aria-hidden="true"></div>
+<div class="starfield" id="starfield" aria-hidden="true"></div>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <button id="toggleNavBtn" type="button" aria-label="切换导航栏">
+        <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      </button>
+      <div class="brand-badge" aria-hidden="true"><img src="/assets/themes/nachoneko/icons/neko-paw.svg" alt="" width="18" height="18"></div>
+      <div style="min-width:0">
+        <div class="brand-title">Nacho Studio</div>
+        <div class="brand-sub">Amashiro · DSH Ultimate 2.0</div>
+      </div>
+    </div>
+    <div class="top-controls">
+      <span class="conn-pill"><i id="connDot" class="dot"></i><span id="connText">连接中</span></span>
+      <select id="themeQuickSelect" class="field" aria-label="快速切换主题">
+        <option value="dreamy-night">Dreamy Night</option>
+        <option value="sky-blue">Sky Blue</option>
+        <option value="cozy-neko">Cozy Neko</option>
+        <option value="creator-mode">Creator Mode</option>
+        <option value="sleepy-neko">Sleepy Neko</option>
+      </select>
+      <button id="motionQuickBtn" type="button" aria-label="开关动效">动效开</button>
+      <button id="fullscreenBtn" type="button" aria-label="全屏模式">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        <span>全屏</span>
+      </button>
+      <button id="refreshBtn" class="primary" type="button">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        <span>同步</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="errorBoundary" class="error-banner" role="alert">
+    <div><strong style="color:var(--danger)">工作台异常恢复</strong><div id="errorMsg" class="muted"></div></div>
+    <div style="display:flex;gap:8px"><button id="retryBtn" class="primary" type="button">重试</button><button id="dismissErrBtn" type="button">关闭</button></div>
+  </div>
+
+  <div class="workspace" id="workspaceGrid">
+    <nav class="sidenav glass" aria-label="工作站导航">
+      <button class="nav-item active" data-view="dashboard"><span class="nav-index">01</span><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span class="nav-label">首页总览</span></button>
+      <button class="nav-item" data-view="projects"><span class="nav-index">02</span><svg class="ico" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/></svg><span class="nav-label">视频项目</span></button>
+      <button class="nav-item" data-view="tasks"><span class="nav-index">03</span><svg class="ico" viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="nav-label">任务中心</span></button>
+      <button class="nav-item" data-view="audio"><span class="nav-index">04</span><svg class="ico" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="nav-label">音频工作站</span></button>
+      <button class="nav-item" data-view="workflows"><span class="nav-index">05</span><svg class="ico" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><line x1="8.5" y1="7.5" x2="10.8" y2="15.3"/><line x1="15.5" y1="7.5" x2="13.2" y2="15.3"/></svg><span class="nav-label">导演与工作流</span></button>
+      <button class="nav-item" data-view="monitor"><span class="nav-index">06</span><svg class="ico" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span class="nav-label">生产监控</span></button>
+      <button class="nav-item" data-view="presets"><span class="nav-index">08</span><svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg><span class="nav-label">动效预设展厅</span></button>
+      <button class="nav-item" data-view="theme"><span class="nav-index">07</span><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg><span class="nav-label">画风与无障碍</span></button>
+    </nav>
+
+    <main class="main-col">
+      <!-- Dashboard -->
+      <section class="view active" id="view-dashboard">
+        <div class="glass hero-welcome" id="heroStage">
+          <div class="hero-ghost-text" aria-hidden="true">AMASHIRO<br>STUDIO</div>
+          <div class="hero-ambient-orb" aria-hidden="true"></div>
+          <div class="hero-copy">
+            <span class="hero-kicker kinetic-line">Amashiro Natsuki // Creative Workstation</span>
+            <h1 class="kinetic-line d2">动态视觉与音画创作台</h1>
+            <p class="muted kinetic-line d3" style="font-size:13px;max-width:480px;margin:0">骨骼分镜、AE 级切片转场与多轨母带，在统一时间线上实时演进。</p>
+            <div class="hero-actions kinetic-line d3">
+              <button class="primary" type="button" data-jump="projects">进入视频项目</button>
+              <button type="button" data-jump="tasks">查看任务队列</button>
+              <button type="button" data-jump="theme">切换视觉主题</button>
+            </div>
+          </div>
+          <div class="hero-art">
+            <video id="heroLiveVideo" class="hero-media-layer is-active" src="/assets/themes/nachoneko/videos/nacho-hero-default.mp4" poster="/assets/themes/nachoneko/characters/hero-welcome.webp" autoplay loop muted playsinline></video>
+            <video id="heroAltVideo" class="hero-media-layer" src="/assets/themes/nachoneko/videos/lemon-girl-loop.mp4" autoplay loop muted playsinline></video>
+            <img id="heroCharacterImg" class="hero-media-layer" src="/assets/themes/nachoneko/characters/hero-welcome.webp" alt="Nachoneko Studio Character" loading="eager" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='/assets/themes/nachoneko/characters/hero-welcome.jpg';}">
+            <div class="hero-art-controls">
+              <span class="hero-live-pill" id="heroArtBadge">NACHONEKO 6S</span>
+              <button type="button" class="hero-art-toggle" id="heroModeToggle">切换备用循环</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric stagger-item" style="--stagger:0"><div class="metric-label">Total Tasks</div><div class="metric-val" id="mTotal">—</div><div class="metric-foot">持久化工作流</div></div>
+          <div class="metric stagger-item" style="--stagger:1"><div class="metric-label">Active Jobs</div><div class="metric-val" id="mRunning">—</div><div class="metric-foot">执行中作业</div></div>
+          <div class="metric stagger-item" style="--stagger:2"><div class="metric-label">Approvals</div><div class="metric-val" id="mApproval">—</div><div class="metric-foot">人工安全门禁</div></div>
+          <div class="metric stagger-item" style="--stagger:3"><div class="metric-label">Render Queue</div><div class="metric-val" id="mRender">—</div><div class="metric-foot">分段渲染队列</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel glass stagger-item" style="--stagger:2">
+            <div class="panel-head"><div><div class="panel-title">最近项目</div><div class="panel-sub">多轨工程与版本快照</div></div><button type="button" data-jump="projects">查看全部</button></div>
+            <div id="dashProjects"><div class="empty">暂无项目数据</div></div>
+          </div>
+          <div class="panel glass stagger-item" style="--stagger:3">
+            <div class="panel-head"><div><div class="panel-title">执行与待审批任务</div><div class="panel-sub">点击任务查看断点与事件游标</div></div><button type="button" data-jump="tasks">任务中心</button></div>
+            <div id="dashTasks"><div class="empty">暂无任务记录</div></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel glass stagger-item" style="--stagger:4">
+            <div class="panel-head"><div><div class="panel-title">渲染队列与交付</div><div class="panel-sub">分段原子提交与 SHA-256</div></div></div>
+            <div id="dashJobs"><div class="empty">暂无渲染 Job</div></div>
+          </div>
+          <div class="panel glass stagger-item" style="--stagger:5">
+            <div class="panel-head"><div><div class="panel-title">系统健康与生态摘要</div><div class="panel-sub">服务端实时诊断</div></div><button type="button" data-jump="monitor">监控详情</button></div>
+            <div id="dashHealth"><div class="empty">等待健康检查数据</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Projects -->
+      <section class="view" id="view-projects">
+        <div class="panel glass">
+          <div class="panel-head">
+            <div><div class="panel-title">视频项目工作区</div><div class="panel-sub">支持搜索、状态筛选、排序与分页</div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input id="projSearch" class="field" placeholder="搜索项目名称/ID…">
+              <select id="projSort" class="field"><option value="updated">按最近更新</option><option value="title">按名称排序</option></select>
+            </div>
+          </div>
+          <div id="projGrid" class="grid-2"><div class="empty">暂无项目</div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+            <span id="projPageInfo" class="muted">第 1 页</span>
+            <div style="display:flex;gap:6px"><button id="projPrev" type="button">上一页</button><button id="projNext" type="button">下一页</button></div>
+          </div>
+        </div>
+        <div class="panel glass" style="margin-top:16px">
+          <div class="panel-head">
+            <div><div class="panel-title">分段微调与局部重渲工作台（Look-Dev）</div><div class="panel-sub">无需全片重跑：直接微调单段配色、弹簧物理与前景突显卡片并即时预检</div></div>
+            <button id="segRerenderBtn" type="button" class="btn-liquid">生成分段预览并预检</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <select id="segSelect" class="field"><option value="seg_0">seg_0（开场序幕）</option><option value="seg_1">seg_1（主歌推进）</option><option value="seg_2">seg_2（高潮爆发）</option></select>
+            <select id="segEngineMode" class="field"><option value="apple-multiplane">Apple 多平面景深</option><option value="hybrid-3d">3D + 前景 Pop-Out</option><option value="sequence">Remotion 多镜头序列</option><option value="glsl-blackhole">GLSL 黑洞着色器</option><option value="os-tunnel">复古 OS 弹窗隧道</option><option value="split-grid">2x2 高对比分屏</option></select>
+            <select id="segStyle" class="field"><option value="apple-obsidian">Apple Obsidian</option><option value="microsoft-fluent-ice">Microsoft Fluent Ice</option><option value="cyber-editorial">Cyber Editorial</option></select>
+            <select id="segSpring" class="field"><option value="appleKeynote">Apple Keynote 弹簧</option><option value="microsoftFluent">Microsoft Fluent 缓动</option><option value="kineticPop">Kinetic Pop 过冲</option></select>
+            <input id="segTitle" class="field" value="WORLD.EXECUTE(ME)" placeholder="主标题">
+          </div>
+          <div id="segAuditBadge" class="muted" style="margin-bottom:8px">点击右上角按钮预览分段多平面效果并运行 2 秒视觉预检</div>
+          <iframe id="segPreviewFrame" title="Segment Preview" style="width:100%;height:300px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:#06080d;display:none"></iframe>
+        </div>
+      </section>
+
+      <!-- Tasks -->
+      <section class="view" id="view-tasks">
+        <div class="panel glass">
+          <div class="panel-head">
+            <div><div class="panel-title">任务中心</div><div class="panel-sub">排队 / 准备 / 执行 / 暂停 / 等待审批 / 恢复中 / 成功 / 失败 / 取消</div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input id="taskSearch" class="field" placeholder="搜索任务…">
+              <select id="taskFilter" class="field">
+                <option value="all">全部状态</option><option value="queued">排队中</option><option value="preparing">准备中</option>
+                <option value="running">执行中</option><option value="paused">已暂停</option><option value="awaiting_approval">等待审批</option>
+                <option value="resuming">恢复中</option><option value="completed">成功</option><option value="failed">失败</option><option value="cancelled">已取消</option>
+              </select>
+            </div>
+          </div>
+          <div id="taskList" style="display:grid;gap:10px"><div class="empty">暂无任务</div></div>
+        </div>
+        <div class="panel glass">
+          <div class="panel-head"><div><div class="panel-title">执行事件与断点日志</div><div class="panel-sub" id="eventCaption">选择上方任务查看持久化事件</div></div><button id="moreEventsBtn" type="button" disabled>读取更多</button></div>
+          <div id="eventList"><div class="empty">尚未选择任务</div></div>
+        </div>
+      </section>
+
+      <!-- Audio -->
+      <section class="view" id="view-audio">
+        <div class="panel glass">
+          <div class="panel-head"><div><div class="panel-title">音频工程工作区</div><div class="panel-sub">非破坏性多轨工程、Vocal/Music 分轨与三路响度实测</div></div></div>
+          <div id="audioList" class="grid-2"><div class="empty">暂无持久化音频工程</div></div>
+        </div>
+      </section>
+
+      <!-- Workflows -->
+      <section class="view" id="view-workflows">
+        <div class="panel glass">
+          <div class="panel-head"><div><div class="panel-title">AI 导演与工作流模板</div><div class="panel-sub">已注册工作流预设与工具能力目录</div></div></div>
+          <div id="workflowList" class="grid-2"><div class="empty">加载工作流中…</div></div>
+        </div>
+      </section>
+
+      <!-- Monitor -->
+      <section class="view" id="view-monitor">
+        <div class="panel glass">
+          <div class="panel-head">
+            <div><div class="panel-title">生产环境与二进制监控</div><div class="panel-sub">支持一键重新自检、查看实时渲染输出目录并配置 mediaRoots</div></div>
+            <button id="reDiagnoseBtn" type="button" class="btn-liquid">重新检测环境</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
+            <input id="mediaRootsInput" class="field" style="flex:1;min-width:260px" placeholder="输入允许访问的媒体目录，多个用英文逗号分隔 (例如 /path/to/media)">
+            <button id="saveMediaRootsBtn" type="button" class="btn-liquid">保存 mediaRoots</button>
+          </div>
+          <div id="liveRendersBox" style="margin-bottom:14px"></div>
+          <div id="diagGrid" class="grid-3"><div class="empty">加载诊断中…</div></div>
+        </div>
+        <div class="panel glass" style="border:1px solid rgba(255,255,255,0.1)">
+          <div class="panel-head">
+            <div><div class="panel-title">可视化组件微调台（shadcn + React Video Editor 三栏风格）</div><div class="panel-sub">左栏选模板 · 中栏实时画布与时间轴 · 右栏调标题与主题色</div></div>
+            <div style="display:flex;gap:8px"><button id="toggleLayoutModeBtn" type="button" class="btn">切换极简时间线布局</button><button id="loadPreviewBtn" type="button" class="btn-liquid">应用并刷新预览</button></div>
+          </div>
+          <div style="display:grid;grid-template-columns:210px 1fr 220px;gap:14px;align-items:start">
+            <div style="display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:10px">
+              <div class="muted" style="font-size:12px;font-weight:600">大模板（4 大母版）</div>
+              <select id="previewModeSelect" class="field" style="width:100%">
+                <option value="component:Hypercut2DStage">1. 平面快切母版 (2D)</option>
+                <option value="component:Staggered3DStage">2. 3D 循序进场母版 (3D)</option>
+                <option value="component:EditorialCardStage">3. 编辑卡片母版 (Bento)</option>
+                <option value="component:ChatDramaStage">4. 拟真聊天剧场 (Chat UI)</option>
+                <option value="apple-multiplane">引擎 · Apple 多平面</option>
+                <option value="hybrid-3d">引擎 · Hybrid 3D</option>
+              </select>
+              <div class="muted" style="font-size:11px;font-weight:600;margin-top:4px">细分变体 (Sub-Variant)</div>
+              <select id="previewVariantSelect" class="field" style="width:100%">
+                <option value="kinetic-hero">动力学主标题</option>
+                <option value="split-grid">2×2 分镜切割</option>
+                <option value="marquee-wall">双向跑马灯字墙</option>
+                <option value="beat-badge">等宽微标签弧环</option>
+                <option value="bw-impact-flash">黑白帧闪动冲击</option>
+                <option value="liquid-gooey">液态粘连融字</option>
+                <option value="echo-trail">多层残影拖尾</option>
+                <option value="pixel-smear">赛博像素拉丝</option>
+                <option value="crt-vhs">CRT + VHS 撕裂</option>
+                <option value="alpha-stencil">文字 Alpha 镂空</option>
+                <option value="material-wipe">多材质滑杆擦除</option>
+                <option value="magazine-rip">撕纸 + 相机 + CD 卡</option>
+              </select>
+              <div class="muted" style="font-size:11px;line-height:1.45">内置 k0 屏幕字号反推、Expo Out 弹性缓动与 1px 极简边框规范。</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;align-items:center">
+              <iframe id="previewFrame" style="width:100%;height:320px;border:1px solid rgba(255,255,255,0.12);border-radius:12px;background:#05070d" sandbox="allow-scripts allow-same-origin"></iframe>
+              <div style="display:flex;gap:10px;align-items:center;width:100%">
+                <button id="playPreviewBtn" type="button" class="btn">播放 / 暂停</button>
+                <input id="timelineScrubber" type="range" min="0" max="4" step="0.033" value="0" style="flex:1">
+                <span id="timelineTimeLabel" class="muted" style="font-family:monospace;min-width:64px">t=0.00s</span>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:10px">
+              <div class="muted" style="font-size:12px;font-weight:600">属性面板 (Props)</div>
+              <label class="muted" style="font-size:11px">主标题 title</label>
+              <input id="previewTitleInput" class="field" value="I AM A STAR" placeholder="主标题">
+              <label class="muted" style="font-size:11px">副标题 subtitle</label>
+              <input id="previewSubtitleInput" class="field" value="KINETIC EDITION" placeholder="副标题">
+              <label class="muted" style="font-size:11px">强调色 accent</label>
+              <input id="previewAccentInput" type="color" value="#38BDF8" style="width:100%;height:32px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:transparent">
+              <label class="muted" style="font-size:11px">表达模式（平面快切 / 3D 循序进场）</label>
+              <select id="previewEntranceSelect" class="field" style="width:100%">
+                <option value="auto">自动（平面快切 / 3D 循序）</option>
+                <option value="fast-cut">平面快切（2D Fast-Cut）</option>
+                <option value="staggered-3d">3D 循序进场（Staggered 3D）</option>
+              </select>
+              <label class="muted" style="font-size:11px">3D 循序阶梯间隔（ms）</label>
+              <input id="previewStaggerInput" class="field" type="number" min="40" max="500" step="20" value="140">
+            </div>
+          </div>
+        </div>
+        <div class="panel glass" style="backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,0.14)">
+          <div class="panel-head">
+            <div><div class="panel-title">项目分区（进行中 vs 历史项目）与规则模块开关</div><div class="panel-sub">CLI 任务实时映射 · 一键定位输出目录 · 关闭规则后将改为向你提问确认</div></div>
+            <button id="refreshOverviewBtn" type="button" class="btn">刷新分区与规则</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
+            <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:12px">
+              <div class="muted" style="font-size:12px;font-weight:700;margin-bottom:8px">进行中任务 (CLI / Harness)</div>
+              <div id="activeRunsBox" class="muted" style="font-size:12px;line-height:1.5">暂无进行中任务</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:12px">
+              <div class="muted" style="font-size:12px;font-weight:700;margin-bottom:8px">历史项目与文件夹</div>
+              <div id="historyProjectsBox" class="muted" style="font-size:12px;line-height:1.5">暂无历史项目</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:12px">
+              <div class="muted" style="font-size:12px;font-weight:700;margin-bottom:8px">规则模块开关 (Toggleable Rules)</div>
+              <div id="studioRulesBox" style="display:flex;flex-direction:column;gap:6px;font-size:12px">加载规则中…</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel glass">
+          <div class="panel-head"><div><div class="panel-title">已注册插件生态</div><div class="panel-sub">统一版本、角色与能力契约</div></div></div>
+          <div id="pluginGrid" class="grid-2"><div class="empty">加载插件列表中…</div></div>
+        </div>
+      </section>
+
+      <!-- Theme & Accessibility -->
+      <section class="view" id="view-theme">
+        <div class="panel glass">
+          <div class="panel-head"><div><div class="panel-title">Amashiro · Nachoneko 动态主题</div><div class="panel-sub">选择即生效并持久化到本地存储</div></div></div>
+          <div id="themeCards" class="grid-3"></div>
+        </div>
+        <div class="panel glass">
+          <div class="panel-head"><div><div class="panel-title">动效控制与无障碍</div><div class="panel-sub">支持 prefers-reduced-motion 与低性能降级</div></div></div>
+          <div class="grid-2">
+            <label class="card" style="display:flex;justify-content:space-between;align-items:center"><span>启用背景星光与动效</span><input type="checkbox" id="optAnim" checked></label>
+            <label class="card" style="display:flex;justify-content:space-between;align-items:center"><span>强制减少动态效果 (Reduced Motion)</span><input type="checkbox" id="optReduced"></label>
+            <label class="card" style="display:flex;justify-content:space-between;align-items:center"><span>高对比度边框</span><input type="checkbox" id="optContrast"></label>
+            <label class="card"><span>动效强度：<b id="intensityVal">0.85</b></span><input type="range" id="optIntensity" min="0" max="1" step="0.05" value="0.85"></label>
+          </div>
+        </div>
+        <div class="panel glass">
+          <div class="panel-head"><div><div class="panel-title">动态主题与备用循环饰品库 · Live Loops</div><div class="panel-sub">默认猫羽雫 6s 主题；点击任意循环视频一键切换主舞台或助手头像</div></div></div>
+          <div id="videoPresetGrid" class="grid-3"></div>
+        </div>
+        <div class="panel glass">
+          <div class="panel-head"><div><div class="panel-title">导入本地视频 / 自定义立绘槽位</div><div class="panel-sub">支持直接导入本地 MP4/WebM 视频作为首页循环背景，或填入授权素材 URL</div></div></div>
+          <div style="display:grid;gap:10px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input id="importVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime" class="field" style="flex:1;min-width:220px">
+              <button id="applyImportedVideoHeroBtn" class="primary" type="button">导入并设为主舞台</button>
+              <button id="applyImportedVideoAvatarBtn" type="button">导入并设为助手头像</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input id="customCharInput" class="field" style="flex:1;min-width:220px" placeholder="输入自定义图片或视频 URL / 路径（留空恢复默认猫羽雫主题）">
+              <button id="saveCustomCharBtn" class="primary" type="button">应用路径</button>
+              <button id="resetCustomCharBtn" type="button">恢复默认猫羽雫</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Motion Preset Showcase (embedded iframe) -->
+      <section class="view" id="view-presets">
+        <div class="glass panel" style="display:grid;gap:10px">
+          <div class="panel-head" style="align-items:center">
+            <div>
+              <div class="panel-title">动效预设展厅 · Prompt Builder</div>
+              <div class="panel-sub">实时读取全部 26 风格、7 节奏、平滑转场与舞台组件，一键生成精准提示词</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" id="reloadPresetShowcaseBtn">刷新</button>
+              <a href="/preset-showcase" target="_blank" rel="noopener" style="text-decoration:none"><button type="button" class="primary">新标签页打开</button></a>
+              <button type="button" data-jump="dashboard">返回总览</button>
+            </div>
+          </div>
+          <iframe id="presetShowcaseFrame" src="/preset-showcase" title="DSH 动效预设展厅" style="width:100%;height:76vh;min-height:560px;border:1px solid rgba(255,255,255,0.1);border-radius:12px;background:#07090d" loading="lazy"></iframe>
+        </div>
+      </section>
+    </main>
+
+    <aside class="inspector">
+      <div class="glass neko-card" id="nekoPanel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span style="font-weight:600;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase">Nacho Assistant</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="badge" id="nekoStateBadge">IDLE</span>
+            <button id="collapseNekoBtn" type="button" style="padding:3px 9px;font-size:11px" aria-label="折叠或展开猫猫助手">折叠</button>
+          </div>
+        </div>
+        <div class="neko-body" style="display:grid;gap:12px">
+          <div class="neko-row">
+            <div class="neko-avatar" id="nekoAvatar">
+              <video id="nekoAvatarVideo" src="/assets/themes/nachoneko/videos/square-chibi-loop.mp4" poster="/assets/themes/nachoneko/characters/assistant-portrait.webp" autoplay loop muted playsinline></video>
+              <img id="nekoAvatarImg" src="/assets/themes/nachoneko/characters/assistant-portrait.webp" alt="Nachoneko Assistant Portrait" loading="eager" style="display:none" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='/assets/themes/nachoneko/characters/assistant-portrait.jpg';}">
+            </div>
+            <div style="min-width:0">
+              <div id="nekoStateLabel" style="font-weight:600;font-size:13px">日常待机</div>
+              <div id="nekoStateHint" class="muted" style="margin-top:4px">工作台已就绪。</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" data-jump="tasks">查看任务</button>
+            <button type="button" data-jump="monitor">环境自检</button>
+            <button type="button" data-jump="theme">切换主题</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><div><div class="panel-title">上下文详情</div><div class="panel-sub">选中任务 / 项目</div></div></div>
+        <div id="contextDetail" class="empty">点击左侧任意任务或项目查看详情</div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="bottom-drawer">
+    <span>AMASHIRO NATSUKI · DSH ULTIMATE 2.0 · R8.5.2 NACHO STUDIO</span>
+    <span id="bottomSummary" class="muted">等待同步…</span>
+  </footer>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+import { createThemeEngine } from '/ui/theme/theme-engine.js';
+import { renderStarfieldLayer, createIdleSleepController, triggerPawFeedback } from '/ui/theme/theme-motion.js';
+import { renderNachonekoSvg, ASSISTANT_STATES } from '/ui/theme/theme-assets.js';
+
+const $ = id => document.getElementById(id);
+const nachoAsset = rel => (window.__DSH_ASSET_URL__ ? window.__DSH_ASSET_URL__(rel) : '/assets/themes/nachoneko/' + rel);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const fmtTime = v => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '未知' : d.toLocaleString(); };
+
+const state = {
+  board: null, projects: [], jobs: [], renders: [], cliRuns: [], plugins: [], workflows: [], audio: [], diagnostics: null, doctor: null, harnessTasks: [], health: null,
+  selectedTask: null, eventCursor: 0, eventHasMore: false, projPage: 1, sleeping: false, heroMode: 0,
+};
+
+const themeEngine = createThemeEngine();
+const idleCtrl = createIdleSleepController({ onSleepChange: sleeping => { state.sleeping = sleeping; renderAssistant(); } });
+idleCtrl.attach();
+
+function syncThemeUi(ts) {
+  $('themeQuickSelect').value = ts.themeId;
+  $('optAnim').checked = ts.animationsEnabled;
+  $('motionQuickBtn').textContent = ts.animationsEnabled ? '动效开' : '动效关';
+  $('optReduced').checked = ts.reducedMotion;
+  $('optContrast').checked = ts.highContrast;
+  $('optIntensity').value = String(ts.motionIntensity);
+  $('intensityVal').textContent = Number(ts.motionIntensity).toFixed(2);
+  renderStarfieldLayer($('starfield'), ts.a11y);
+  const swatchMap = {
+    'dreamy-night': ['#0B0F17','#101723','#8AD0F8','#E6EEF8','#F2F6FC'],
+    'sky-blue': ['#EAF3FC','#FFFFFF','#2C86C4','#DCE5F0','#16283D'],
+    'cozy-neko': ['#17202E','#212E42','#93CCF3','#DCE5F0','#F4F8FF'],
+    'creator-mode': ['#0D1219','#141D2A','#6EBCEB','#DCE5F0','#F4F8FF'],
+    'sleepy-neko': ['#0A0F17','#111A28','#639CC4','#B5C4D4','#D4E0EE'],
+  };
+  const cards = themeEngine.listThemes().map((t, idx) => {
+    const sw = (swatchMap[t.id] || []).map(c => `<i class="swatch-dot" style="background:${c}"></i>`).join('');
+    return `
+    <div class="card interactive stagger-item ${t.id === ts.themeId ? 'selected' : ''}" style="--stagger:${idx}" data-pick-theme="${esc(t.id)}" tabindex="0" role="button">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(t.name)}</b><span class="badge">${esc(t.label)}</span></div>
+      <div class="muted">${esc(t.description)}</div>
+      <div class="swatch-row">${sw}</div>
+    </div>`;
+  }).join('');
+  $('themeCards').innerHTML = cards;
+}
+themeEngine.subscribe(ts => { syncThemeUi(ts); renderAssistant(); });
+syncThemeUi(themeEngine.getState());
+
+function deriveAssistantState() {
+  if (state.sleeping) return 'sleepy';
+  const tasks = state.board?.tasks || [];
+  if (tasks.some(t => t.status === 'failed')) return 'error';
+  if (state.jobs.some(j => j.status === 'running')) return 'rendering';
+  if (tasks.some(t => ['running', 'preparing', 'resuming'].includes(t.status))) return 'working';
+  if (tasks.some(t => t.status === 'completed')) return 'success';
+  return 'idle';
+}
+
+const CUSTOM_CHAR_KEY = 'dsh.nachoneko.customCharacterUrl';
+const HERO_PRESET_KEY = 'dsh.nachoneko.heroVideoRel';
+const AVATAR_PRESET_KEY = 'dsh.nachoneko.avatarVideoRel';
+const VIDEO_PRESETS = [
+  { id: 'nacho-default', label: '猫羽雫 · 默认主题', meta: '6s · 16:10 横屏循环', rel: 'videos/nacho-hero-default.mp4', badge: 'NACHONEKO 6S' },
+  { id: 'square-chibi', label: '方屏大眼萌妹', meta: '5s · 1:1 助手头像', rel: 'videos/square-chibi-loop.mp4', badge: 'CHIBI 5S' },
+  { id: 'lemon-girl', label: '柠檬日光少女', meta: '12s · 16:9 备用背景', rel: 'videos/lemon-girl-loop.mp4', badge: 'LEMON 12S' },
+  { id: 'fox-run', label: '雪原小狐奔跑', meta: '14s · 16:9 备用动效', rel: 'videos/fox-run-loop.mp4', badge: 'RUN 14S' },
+  { id: 'purple-aura', label: '紫曜光环特效', meta: '24s · 16:9 备用视觉', rel: 'videos/purple-aura-loop.mp4', badge: 'AURA 24S' },
+  { id: 'standee', label: '猫羽雫 · 全身立绘', meta: '3.8s · 竖屏循环', rel: 'videos/standee-loop.mp4', badge: 'STANDEE 3.8S' },
+  { id: 'assistant-live', label: '猫羽雫 · 特写眨眼', meta: '48s · 竖屏循环', rel: 'videos/assistant-live.mp4', badge: 'CLOSEUP 48S' },
+];
+let importedVideoObjectUrl = '';
+
+function getActiveHeroRel() {
+  try { return localStorage.getItem(HERO_PRESET_KEY) || 'videos/nacho-hero-default.mp4'; } catch { return 'videos/nacho-hero-default.mp4'; }
+}
+function getActiveAvatarRel() {
+  try { return localStorage.getItem(AVATAR_PRESET_KEY) || 'videos/square-chibi-loop.mp4'; } catch { return 'videos/square-chibi-loop.mp4'; }
+}
+function setHeroVideoSource(srcUrl, badgeText = 'LIVE LOOP') {
+  const liveVid = $('heroLiveVideo');
+  const altVid = $('heroAltVideo');
+  const img = $('heroCharacterImg');
+  const badge = $('heroArtBadge');
+  if (!liveVid) return;
+  liveVid.src = srcUrl;
+  liveVid.classList.add('is-active');
+  altVid?.classList.remove('is-active');
+  img?.classList.remove('is-active');
+  liveVid.play?.().catch?.(() => {});
+  if (badge) badge.textContent = badgeText;
+}
+function renderVideoPresetGallery() {
+  const grid = $('videoPresetGrid');
+  if (!grid) return;
+  const curHero = getActiveHeroRel();
+  const curAvatar = getActiveAvatarRel();
+  grid.innerHTML = VIDEO_PRESETS.map((vp, idx) => `
+    <div class="card video-preview-card stagger-item ${curHero === vp.rel ? 'selected' : ''}" style="--stagger:${idx}">
+      <video src="${esc(nachoAsset(vp.rel))}" autoplay loop muted playsinline style="width:100%;height:142px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></video>
+      <div><b>${esc(vp.label)}</b><div class="muted">${esc(vp.meta)}</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
+        <button type="button" class="${curHero === vp.rel ? 'primary' : ''}" data-set-hero-video="${esc(vp.rel)}" data-badge="${esc(vp.badge)}">设为主舞台</button>
+        <button type="button" data-set-avatar-video="${esc(vp.rel)}">${curAvatar === vp.rel ? '当前头像' : '设为头像'}</button>
+      </div>
+    </div>
+  `).join('');
+}
+function applyCharacterAssets() {
+  let customUrl = '';
+  try { customUrl = localStorage.getItem(CUSTOM_CHAR_KEY) || ''; } catch {}
+  const heroEl = $('heroCharacterImg');
+  if (heroEl) heroEl.src = customUrl || nachoAsset('characters/hero-welcome.webp');
+  const heroRel = getActiveHeroRel();
+  const heroPreset = VIDEO_PRESETS.find(v => v.rel === heroRel);
+  if ($('heroLiveVideo')) {
+    $('heroLiveVideo').src = importedVideoObjectUrl || (customUrl && /\.(mp4|webm|mov)(\?|$)/i.test(customUrl) ? customUrl : nachoAsset(heroRel));
+  }
+  if ($('heroArtBadge') && heroPreset && !importedVideoObjectUrl) $('heroArtBadge').textContent = heroPreset.badge;
+  if ($('heroAltVideo')) $('heroAltVideo').src = nachoAsset('videos/lemon-girl-loop.mp4');
+  if ($('nekoAvatarVideo')) $('nekoAvatarVideo').src = nachoAsset(getActiveAvatarRel());
+  if ($('customCharInput') && customUrl) $('customCharInput').value = customUrl;
+  renderVideoPresetGallery();
+}
+applyCharacterAssets();
+
+function emptyCard(text) {
+  return `<div class="empty-art"><img src="${esc(nachoAsset('stickers/box-neko.webp'))}" alt="" width="82" height="82" style="border-radius:12px" loading="lazy"><span>${esc(text)}</span></div>`;
+}
+
+function syncThemeVideos(animOn) {
+  ['heroLiveVideo', 'heroAltVideo'].forEach(id => {
+    const v = $(id);
+    if (!v || v.style.display === 'none') return;
+    if (animOn) v.play?.().catch?.(() => {});
+    else v.pause?.();
+  });
+}
+
+function renderAssistant() {
+  const key = deriveAssistantState();
+  const info = ASSISTANT_STATES[key] || ASSISTANT_STATES.idle;
+  $('nekoStateBadge').textContent = info.badge;
+  $('nekoStateLabel').textContent = info.label;
+  $('nekoStateHint').textContent = info.hint;
+  const img = $('nekoAvatarImg');
+  const vid = $('nekoAvatarVideo');
+  const ts = themeEngine.getState();
+  const themeId = ts.themeId;
+  const animOn = Boolean(ts.a11y?.animationsEnabled);
+  syncThemeVideos(animOn);
+
+  const useLiveVideo = animOn && ['idle', 'working', 'rendering'].includes(key);
+  if (vid && img && img.dataset.broken !== '1') {
+    if (useLiveVideo) {
+      img.style.display = 'none';
+      vid.style.display = 'block';
+      vid.play?.().catch?.(() => {});
+      return;
+    }
+    vid.pause?.();
+    vid.style.display = 'none';
+    img.style.display = 'block';
+  }
+  if (img && img.dataset.broken !== '1') {
+    const idleSrc = themeId === 'cozy-neko'
+      ? nachoAsset('characters/cozy-frame.webp')
+      : nachoAsset('characters/assistant-portrait.webp');
+    const map = {
+      sleepy: nachoAsset('characters/assistant-sleepy.webp'),
+      error: nachoAsset('stickers/sticker-1000007482.webp'),
+      success: nachoAsset('stickers/box-neko.webp'),
+    };
+    const nextSrc = map[key] || idleSrc;
+    if (!img.src.endsWith(nextSrc)) img.src = nextSrc;
+  } else if (img && img.dataset.broken === '1') {
+    $('nekoAvatar').innerHTML = renderNachonekoSvg(key);
+  }
+}
+
+$('heroModeToggle')?.addEventListener('click', () => {
+  const idx = VIDEO_PRESETS.findIndex(v => v.rel === getActiveHeroRel());
+  const next = VIDEO_PRESETS[(idx + 1) % VIDEO_PRESETS.length];
+  try { localStorage.setItem(HERO_PRESET_KEY, next.rel); } catch {}
+  importedVideoObjectUrl = '';
+  setHeroVideoSource(nachoAsset(next.rel), next.badge);
+  renderVideoPresetGallery();
+  toast(`已切换循环视频：${next.label}`);
+});
+
+function toast(msg) {
+  $('toast').textContent = msg;
+  $('toast').classList.add('show');
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2500);
+}
+
+function switchView(name) {
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  const target = $(`view-${name}`);
+  if (!target) return;
+  const animOn = Boolean(themeEngine.getState().a11y?.animationsEnabled);
+  const current = document.querySelector('.view.active');
+  if (!animOn || !current || current === target) {
+    document.querySelectorAll('.view').forEach(v => { v.classList.remove('leaving'); v.classList.toggle('active', v === target); });
+    return;
+  }
+  current.classList.remove('active');
+  current.classList.add('leaving');
+  setTimeout(() => {
+    current.classList.remove('leaving');
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v === target));
+  }, 145);
+}
+
+function renderAll() {
+  const toArr = (v) => (Array.isArray(v) ? v : []);
+  const counts = (state.board && typeof state.board.counts === 'object' && state.board.counts) ? state.board.counts : {};
+  const boardTasks = toArr(state.board?.tasks);
+  const rendersList = toArr(state.renders);
+  const cliRunsList = toArr(state.cliRuns);
+  const projectsList = toArr(state.projects);
+  const jobsList = toArr(state.jobs);
+  const audioList = toArr(state.audio);
+  const workflowsList = toArr(state.workflows);
+  const pluginsList = toArr(state.plugins);
+  const harnessTasksList = toArr(state.harnessTasks);
+  const animateMetric = (el, val) => {
+    if (!el) return;
+    if (typeof val !== 'number' || !Number.isFinite(val)) { el.textContent = '—'; return; }
+    const start = Number(el.dataset.val || 0);
+    if (start === val) { el.textContent = String(val); return; }
+    el.dataset.val = String(val);
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / 320);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(start + (val - start) * eased));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  const liveTasks = [
+    ...boardTasks,
+    ...rendersList.map(r => ({
+      id: 'render:' + r.outputName,
+      title: '渲染 ' + r.outputName + (r.totalSegments ? ` (${r.completedSegments}/${r.totalSegments} 段)` : ''),
+      status: r.status || 'running',
+      progress: { percent: r.percent ?? (r.status === 'completed' ? 100 : 0) },
+    })),
+    ...cliRunsList.map(c => ({
+      id: c.id || 'cli',
+      title: `CLI ${c.command || 'run'}${c.topic ? ' · ' + c.topic : ''}`,
+      status: c.status || 'running',
+      progress: { percent: Number.isFinite(c.percent) ? c.percent : (c.status === 'completed' ? 100 : 35) },
+    })),
+  ];
+  const mergedProjects = [
+    ...projectsList,
+    ...rendersList.map(r => ({
+      id: r.outputName,
+      title: r.outputName,
+      status: r.status || 'completed',
+      revision: r.fps ? `${r.fps}fps` : 1,
+      assetCount: r.segmentCount || r.totalSegments || 0,
+    })),
+    ...cliRunsList.filter(c => c && (c.topic || c.outPath)).map(c => ({
+      id: c.id,
+      title: c.topic || (c.outPath ? c.outPath.split('/').pop() : c.command),
+      status: c.status || 'completed',
+      revision: c.command || 'cli',
+      assetCount: c.status === 'completed' ? 1 : 0,
+    })),
+  ];
+  animateMetric($('mTotal'), (counts.total ?? 0) + rendersList.length + cliRunsList.length);
+  animateMetric($('mRunning'), (counts.running ?? 0) + rendersList.filter(r => r.status === 'running').length + cliRunsList.filter(c => c.status === 'running').length);
+  animateMetric($('mApproval'), counts.awaitingApproval ?? 0);
+  animateMetric($('mRender'), jobsList.filter(j => ['queued', 'running', 'checkpointed'].includes(j.status)).length + rendersList.filter(r => r.status === 'running').length);
+
+  $('dashProjects').innerHTML = mergedProjects.length
+    ? mergedProjects.slice(0, 6).map((p, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(p.title || p.id)}</b><span class="badge">${esc(p.status || 'draft')}</span></div><div class="muted">${esc(String(p.revision || 1))} · ${p.assetCount || 0} 分段/素材</div></div>`).join('')
+    : emptyCard('暂无项目数据');
+
+  $('dashTasks').innerHTML = liveTasks.length
+    ? liveTasks.slice(0, 6).map((t, i) => `<div class="card interactive stagger-item" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}</b><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
+    : emptyCard('暂无任务记录');
+
+  const mergedJobs = [
+    ...jobsList.map(j => ({ id: j.id, status: j.status, rendererId: j.rendererId || 'renderer', meta: `${j.progress?.completedFrames ?? 0}/${j.progress?.totalFrames ?? '—'} 帧` })),
+    ...rendersList.map(r => ({ id: r.outputName, status: r.status || 'completed', rendererId: r.rendererId || 'chromium-webgl', meta: `${r.completedSegments ?? 0}/${r.totalSegments ?? 0} 段 · ${r.percent ?? 100}%` })),
+  ];
+  $('dashJobs').innerHTML = mergedJobs.length
+    ? mergedJobs.slice(0, 6).map((j, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(j.id)}</b><span class="badge ${esc(j.status)}">${esc(j.status)}</span></div><div class="muted">${esc(j.rendererId)} · ${esc(j.meta)}</div></div>`).join('')
+    : '<div class="empty">暂无渲染 Job</div>';
+
+  const h = state.health;
+  $('dashHealth').innerHTML = h
+    ? `<div class="card"><div>Web UI 端口：<b>${esc(h.port)}</b></div><div class="muted">Node ${esc(h.nodeVersion)} · 内存 ${esc(h.memoryRssMb)} MB · 运行 ${esc(h.uptimeSec)}s</div></div>`
+    : '<div class="empty">未连接到健康接口</div>';
+
+  const q = String($('projSearch')?.value || '').trim().toLowerCase();
+  const sort = $('projSort')?.value || 'updated';
+  const filteredProj = projectsList
+    .filter(p => !q || `${p.title} ${p.id}`.toLowerCase().includes(q))
+    .sort((a, b) => sort === 'title' ? String(a.title || a.id).localeCompare(String(b.title || b.id)) : String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  const pageSize = 6;
+  const totalPages = Math.max(1, Math.ceil(filteredProj.length / pageSize));
+  state.projPage = Math.min(state.projPage, totalPages);
+  const pageItems = filteredProj.slice((state.projPage - 1) * pageSize, state.projPage * pageSize);
+  $('projPageInfo').textContent = `第 ${state.projPage} / ${totalPages} 页（共 ${filteredProj.length} 项）`;
+  $('projGrid').innerHTML = pageItems.length
+    ? pageItems.map((p, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(p.title || p.id)}</b><span class="badge">${esc(p.status || 'draft')}</span></div><div class="muted">版本 r${p.revision || 1} · 素材 ${p.assetCount || 0} · 更新 ${esc(fmtTime(p.updatedAt))}</div></div>`).join('')
+    : '<div class="empty">没有匹配的视频项目</div>';
+
+  const tq = String($('taskSearch')?.value || '').trim().toLowerCase();
+  const tf = $('taskFilter')?.value || 'all';
+  const filteredTasks = liveTasks.filter(t => (tf === 'all' || t.status === tf) && (!tq || `${t.title} ${t.id}`.toLowerCase().includes(tq)));
+  $('taskList').innerHTML = filteredTasks.length
+    ? filteredTasks.map((t, i) => `<div class="card interactive stagger-item ${state.selectedTask === t.id ? 'selected' : ''}" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}</b><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div><div class="muted">${esc(t.id)} · ${t.progress?.completed || 0}/${t.progress?.total || 0} 步 (${t.progress?.percent || 0}%)</div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
+    : '<div class="empty">没有匹配的任务</div>';
+
+  $('audioList').innerHTML = audioList.length
+    ? audioList.map((a, i) => `<div class="card stagger-item" style="--stagger:${i}"><b>${esc(a.title)}</b><div class="muted">${a.sampleRate} Hz · ${a.trackCount} 轨 · 时长 ${a.durationSec ?? '未知'}s</div></div>`).join('')
+    : emptyCard('暂无音频工程');
+
+  $('workflowList').innerHTML = workflowsList.length
+    ? workflowsList.map((w, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(w.name)}</b><span class="badge">${esc(w.category)}</span></div><div class="muted">${esc(w.description)}（${w.stepCount} 步）</div></div>`).join('')
+    : '<div class="empty">未读取到工作流数据</div>';
+
+  window.__copyInstallCmd = (cmd) => {
+    try { navigator.clipboard?.writeText(cmd); } catch {}
+  };
+  const doc = state.doctor;
+  const d = state.diagnostics;
+  if (doc && Array.isArray(doc.checks)) {
+    const modeLabel = doc.deepseekSearchMode === 'host-harness-delegated' ? '由 DeepSeek Harness 原生联网代理（无需插件单独配 Key）' : '已检测到 API Key / 插件直连';
+    const readyCount = Object.values(doc.readyEngines || {}).filter(Boolean).length;
+    const totalEngines = Object.keys(doc.readyEngines || {}).length || 5;
+    const cards = [
+      `<div class="card"><b>DeepSeek 联网搜索</b><span class="badge ok">已就绪</span><div class="muted">${esc(modeLabel)}</div></div>`,
+      `<div class="card"><b>可用渲染引擎</b><span class="badge ${readyCount >= 4 ? 'ok' : 'warn'}">${readyCount}/${totalEngines}</span><div class="muted">Harness 同步任务：${harnessTasksList.length} 条</div></div>`,
+    ];
+    for (const c of doc.checks) {
+      const cmd = c.installHint || '';
+      const btn = (!c.available && cmd)
+        ? `<button class="btn" style="margin-top:6px;padding:4px 8px;font-size:12px" onclick="window.__copyInstallCmd(${JSON.stringify(cmd)})">复制一键安装命令</button><div class="muted" style="font-family:monospace;font-size:11px;margin-top:4px">${esc(cmd)}</div>`
+        : '';
+      cards.push(`<div class="card stagger-item"><div style="display:flex;justify-content:space-between"><b>${esc(c.label || c.id)}</b><span class="badge ${c.available ? 'ok' : 'warn'}">${c.available ? '已安装' : '缺失(选装)'}</span></div><div class="muted">${esc(c.version || (c.available ? '可用' : '未检测到'))}</div>${btn}</div>`);
+    }
+    $('diagGrid').innerHTML = cards.join('');
+  } else if (d) {
+    const bins = d.binaries || d.checks || {};
+    $('diagGrid').innerHTML = [
+      ['Web UI', h ? `端口 ${h.port}` : '未知', Boolean(h?.ok)],
+      ['FFmpeg', bins.ffmpeg?.available ? (bins.ffmpeg.version || '可用') : '未检测到 / 未知', Boolean(bins.ffmpeg?.available)],
+      ['FFprobe', bins.ffprobe?.available ? (bins.ffprobe.version || '可用') : '未检测到 / 未知', Boolean(bins.ffprobe?.available)],
+      ['Chromium', bins.chromium?.available ? (bins.chromium.version || '可用') : '未检测到 / 未知', Boolean(bins.chromium?.available)],
+      ['进程内存', h ? `${h.memoryRssMb} MB` : '未知', Boolean(h)],
+      ['插件数量', `${pluginsList.length} 个已注册`, pluginsList.length > 0],
+    ].map(([k, v, ok], i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(k)}</b><span class="badge ${ok ? 'ok' : 'warn'}">${ok ? 'OK' : '未知'}</span></div><div class="muted">${esc(v)}</div></div>`).join('');
+  }
+  $('pluginGrid').innerHTML = pluginsList.length
+    ? pluginsList.map((p, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(p.pluginId)}</b><span class="badge ok">v${esc(p.version)}</span></div><div class="muted">${esc(p.role)} · ${p.toolIds?.length || 0} 工具</div></div>`).join('')
+    : '<div class="empty">未读取到插件列表</div>';
+
+  $('bottomSummary').textContent = `插件任务 ${counts.total ?? 0} · Harness 同步 ${harnessTasksList.length} · 项目 ${projectsList.length} · 渲染 ${jobsList.length}`;
+  renderAssistant();
+}
+
+async function selectTask(id) {
+  const toArr = (v) => (Array.isArray(v) ? v : []);
+  state.selectedTask = id;
+  const t = toArr(state.board?.tasks).find(x => x && x.id === id);
+  if (t) {
+    $('contextDetail').innerHTML = `<div style="display:grid;gap:8px"><b>${esc(t.title || t.id)}</b><div class="muted">${esc(t.id)} · 状态 ${esc(t.status)}</div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div><div class="muted">当前步骤：${esc(t.activeStep?.title || '无')}</div></div>`;
+  }
+  renderAll();
+  const api = window.DSHDashboardBridge;
+  if (!api?.getTaskEvents) return;
+  try {
+    const page = await api.getTaskEvents({ id, after: 0, limit: 50 });
+    state.eventCursor = page.nextCursor ?? 0;
+    state.eventHasMore = Boolean(page.hasMore);
+    $('moreEventsBtn').disabled = !state.eventHasMore;
+    $('eventCaption').textContent = `游标 ${state.eventCursor}`;
+    const pageEvents = toArr(page?.events);
+    $('eventList').innerHTML = pageEvents.length
+      ? pageEvents.map(e => `<div class="card" style="margin-bottom:6px"><b>${esc(e?.type)}</b><div class="muted">${esc(fmtTime(e?.at))}</div></div>`).join('')
+      : '<div class="empty">此任务暂无事件</div>';
+  } catch (err) {
+    $('eventList').innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+  }
+}
+
+async function refresh() {
+  const toArr = (v) => (Array.isArray(v) ? v : []);
+  const api = window.DSHDashboardBridge;
+  if (!api) {
+    $('connDot').classList.remove('live');
+    $('connText').textContent = '未连接桥接';
+    renderAll();
+    return;
+  }
+  try {
+    const [board, projects, jobs, pluginsRes, wfRes, rendersRes, audioRes, diagRes, docRes, harnessRes, healthRes] = await Promise.all([
+      Promise.resolve().then(() => api.getProductionBoard?.({ limit: 100 })).catch(() => null),
+      Promise.resolve().then(() => api.listProjects?.({ limit: 100 })).catch(() => null),
+      Promise.resolve().then(() => api.listRenderJobs?.({ limit: 100 })).catch(() => null),
+      Promise.resolve().then(() => api.getPlugins?.()).catch(() => ({ plugins: [] })),
+      Promise.resolve().then(() => api.getWorkflows?.()).catch(() => ({ workflows: [] })),
+      fetch('/api/studio/renders').then(r => r.ok ? r.json() : { renders: [], cliRuns: [] }).catch(() => ({ renders: [], cliRuns: [] })),
+      Promise.resolve().then(() => api.getAudioProjects?.()).catch(() => ({ projects: [] })),
+      Promise.resolve().then(() => api.getDiagnostics?.()).catch(() => null),
+      Promise.resolve().then(() => api.getDoctor?.()).catch(() => null),
+      Promise.resolve().then(() => api.getHarnessTasks?.()).catch(() => ({ tasks: [] })),
+      Promise.resolve().then(() => api.getHealth?.()).catch(() => null),
+    ]);
+    state.board = board && typeof board === 'object' ? board : null;
+    state.projects = toArr(projects?.projects ?? projects?.items ?? projects);
+    state.jobs = toArr(jobs?.jobs ?? jobs?.items ?? jobs);
+    state.renders = toArr(rendersRes?.renders);
+    state.cliRuns = toArr(rendersRes?.cliRuns);
+    state.plugins = toArr(pluginsRes?.plugins);
+    state.workflows = toArr(wfRes?.workflows);
+    state.audio = toArr(audioRes?.projects);
+    state.diagnostics = diagRes && typeof diagRes === 'object' ? diagRes : null;
+    state.doctor = docRes && typeof docRes === 'object' ? docRes : null;
+    state.harnessTasks = toArr(harnessRes?.tasks);
+    state.health = healthRes && typeof healthRes === 'object' ? healthRes : null;
+    $('connDot')?.classList.add('live');
+    if ($('connText')) $('connText').textContent = healthRes?.port ? `已连接 · :${healthRes.port}` : '已连接';
+    $('errorBoundary')?.classList.remove('show');
+    renderAll();
+  } catch (err) {
+    $('connDot').classList.remove('live');
+    $('connText').textContent = '同步失败';
+    $('errorMsg').textContent = err.message;
+    $('errorBoundary').classList.add('show');
+  }
+}
+
+document.addEventListener('click', e => {
+  const nav = e.target.closest('[data-view]');
+  if (nav) { switchView(nav.dataset.view); return; }
+  const jump = e.target.closest('[data-jump]');
+  if (jump) { switchView(jump.dataset.jump); return; }
+  const pickTheme = e.target.closest('[data-pick-theme]');
+  if (pickTheme) {
+    themeEngine.setTheme(pickTheme.dataset.pickTheme);
+    triggerPawFeedback(e.clientX, e.clientY);
+    toast(`已切换主题：${pickTheme.dataset.pickTheme}`);
+    return;
+  }
+  const setHeroBtn = e.target.closest('[data-set-hero-video]');
+  if (setHeroBtn) {
+    const rel = setHeroBtn.dataset.setHeroVideo;
+    const badge = setHeroBtn.dataset.badge || 'LIVE LOOP';
+    try { localStorage.setItem(HERO_PRESET_KEY, rel); } catch {}
+    importedVideoObjectUrl = '';
+    setHeroVideoSource(nachoAsset(rel), badge);
+    renderVideoPresetGallery();
+    toast('已为主舞台切换循环视频');
+    return;
+  }
+  const setAvatarBtn = e.target.closest('[data-set-avatar-video]');
+  if (setAvatarBtn) {
+    const rel = setAvatarBtn.dataset.setAvatarVideo;
+    try { localStorage.setItem(AVATAR_PRESET_KEY, rel); } catch {}
+    if ($('nekoAvatarVideo')) { $('nekoAvatarVideo').src = nachoAsset(rel); $('nekoAvatarVideo').play?.().catch?.(() => {}); }
+    renderVideoPresetGallery();
+    toast('已切换助手动态头像');
+    return;
+  }
+  const taskEl = e.target.closest('[data-task]');
+  if (taskEl) { selectTask(taskEl.dataset.task); }
+});
+
+$('toggleNavBtn').addEventListener('click', () => $('workspaceGrid').classList.toggle('nav-collapsed'));
+$('themeQuickSelect').addEventListener('change', e => themeEngine.setTheme(e.target.value));
+$('optAnim').addEventListener('change', e => themeEngine.updatePreferences({ animationsEnabled: e.target.checked }));
+$('motionQuickBtn').addEventListener('click', () => { const cur = themeEngine.getState().animationsEnabled; themeEngine.updatePreferences({ animationsEnabled: !cur }); toast(!cur ? '已开启动效' : '已关闭背景动效'); });
+$('optReduced').addEventListener('change', e => themeEngine.updatePreferences({ reducedMotion: e.target.checked }));
+$('optContrast').addEventListener('change', e => themeEngine.updatePreferences({ highContrast: e.target.checked }));
+$('optIntensity').addEventListener('input', e => themeEngine.updatePreferences({ motionIntensity: Number(e.target.value) }));
+$('projSearch').addEventListener('input', () => { state.projPage = 1; renderAll(); });
+$('projSort').addEventListener('change', renderAll);
+$('projPrev').addEventListener('click', () => { if (state.projPage > 1) { state.projPage--; renderAll(); } });
+$('projNext').addEventListener('click', () => { state.projPage++; renderAll(); });
+$('taskSearch').addEventListener('input', renderAll);
+$('taskFilter').addEventListener('change', renderAll);
+$('fullscreenBtn').addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); });
+
+$('collapseNekoBtn').addEventListener('click', () => {
+  const panel = $('nekoPanel');
+  const collapsed = panel.classList.toggle('neko-collapsed');
+  $('collapseNekoBtn').textContent = collapsed ? '展开' : '折叠';
+});
+$('saveCustomCharBtn').addEventListener('click', () => {
+  const val = $('customCharInput').value.trim();
+  try { if (val) localStorage.setItem(CUSTOM_CHAR_KEY, val); else localStorage.removeItem(CUSTOM_CHAR_KEY); } catch {}
+  applyCharacterAssets();
+  toast(val ? '已应用自定义角色立绘' : '已恢复默认角色立绘');
+});
+$('applyImportedVideoHeroBtn')?.addEventListener('click', () => {
+  const file = $('importVideoFile')?.files?.[0];
+  if (!file) { toast('请先选择本地视频文件（MP4 / WebM）'); return; }
+  if (importedVideoObjectUrl) URL.revokeObjectURL(importedVideoObjectUrl);
+  importedVideoObjectUrl = URL.createObjectURL(file);
+  setHeroVideoSource(importedVideoObjectUrl, 'IMPORTED');
+  toast(`已导入主舞台视频：${file.name}`);
+});
+$('applyImportedVideoAvatarBtn')?.addEventListener('click', () => {
+  const file = $('importVideoFile')?.files?.[0];
+  if (!file) { toast('请先选择本地视频文件（MP4 / WebM）'); return; }
+  const url = URL.createObjectURL(file);
+  if ($('nekoAvatarVideo')) { $('nekoAvatarVideo').src = url; $('nekoAvatarVideo').play?.().catch?.(() => {}); }
+  toast(`已导入助手头像视频：${file.name}`);
+});
+$('resetCustomCharBtn').addEventListener('click', () => {
+  $('customCharInput').value = '';
+  importedVideoObjectUrl = '';
+  try {
+    localStorage.removeItem(CUSTOM_CHAR_KEY);
+    localStorage.setItem(HERO_PRESET_KEY, 'videos/nacho-hero-default.mp4');
+    localStorage.setItem(AVATAR_PRESET_KEY, 'videos/square-chibi-loop.mp4');
+  } catch {}
+  applyCharacterAssets();
+  setHeroVideoSource(nachoAsset('videos/nacho-hero-default.mp4'), 'NACHONEKO 6S');
+  toast('已恢复默认猫羽雫主题');
+});
+
+$('refreshBtn').addEventListener('click', refresh);
+$('retryBtn').addEventListener('click', () => { $('errorBoundary').classList.remove('show'); refresh(); });
+$('dismissErrBtn').addEventListener('click', () => $('errorBoundary').classList.remove('show'));
+window.addEventListener('scroll', () => {
+  document.querySelector('.topbar')?.classList.toggle('scrolled', window.scrollY > 12);
+}, { passive: true });
+$('heroStage')?.addEventListener('pointermove', e => {
+  const ts = themeEngine.getState();
+  if (!ts.a11y?.animationsEnabled || ts.reducedMotion) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const nx = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 14;
+  const ny = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 10;
+  e.currentTarget.style.setProperty('--px', nx.toFixed(2) + 'px');
+  e.currentTarget.style.setProperty('--py', ny.toFixed(2) + 'px');
+}, { passive: true });
+$('heroStage')?.addEventListener('pointerleave', e => {
+  e.currentTarget.style.setProperty('--px', '0px');
+  e.currentTarget.style.setProperty('--py', '0px');
+});
+document.addEventListener('pointermove', e => {
+  const btn = e.target.closest?.('button');
+  if (!btn) return;
+  const r = btn.getBoundingClientRect();
+  btn.style.setProperty('--mx', (e.clientX - r.left).toFixed(1) + 'px');
+  btn.style.setProperty('--my', (e.clientY - r.top).toFixed(1) + 'px');
+}, { passive: true });
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin) return;
+  if (e.data && e.data.type === 'dsh-preset-prompt') {
+    toast('已从动效预设展厅接收并复制精准提示词');
+  }
+});
+document.getElementById('reloadPresetShowcaseBtn')?.addEventListener('click', () => {
+  const f = document.getElementById('presetShowcaseFrame');
+  if (f) f.src = '/preset-showcase';
+});
+window.addEventListener('error', e => {
+  if (!e?.message || /Script error/i.test(e.message)) return;
+  $('errorMsg').textContent = '前端运行提示：' + e.message + '（不影响后端渲染，可点击重试）';
+  $('errorBoundary').classList.add('show');
+});
+window.addEventListener('dsh-dashboard-bridge-ready', refresh);
+if (window.DSHDashboardBridge) refresh();
+setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
+  const segBtn = document.getElementById('segRerenderBtn');
+  if (segBtn) {
+    segBtn.addEventListener('click', async () => {
+      const seg = document.getElementById('segSelect')?.value || 'seg_0';
+      const engineMode = document.getElementById('segEngineMode')?.value || 'apple-multiplane';
+      const style = document.getElementById('segStyle')?.value || 'apple-obsidian';
+      const springPreset = document.getElementById('segSpring')?.value || 'appleKeynote';
+      const title = document.getElementById('segTitle')?.value || 'WORLD.EXECUTE(ME)';
+      const badge = document.getElementById('segAuditBadge');
+      const frame = document.getElementById('segPreviewFrame');
+      if (badge) badge.textContent = '正在生成分段多平面预览并执行视觉预检…';
+      try {
+        const res = await window.DSHDashboardBridge.req('/api/studio/segment-rerender?engineMode=' + encodeURIComponent(engineMode) + '&segmentId=' + encodeURIComponent(seg) + '&style=' + encodeURIComponent(style) + '&springPreset=' + encodeURIComponent(springPreset) + '&title=' + encodeURIComponent(title));
+        if (badge) badge.textContent = res.ok ? ('分段 ' + res.segmentId + ' 预检通过（得分 ' + (res.audit?.score ?? 100) + '，对比度 ' + (res.audit?.contrastRatio ?? '-') + '）') : ('预检失败: ' + (res.error || 'unknown'));
+        if (frame && res.htmlPreview) { frame.style.display = 'block'; frame.srcdoc = res.htmlPreview; }
+      } catch (e) {
+        if (badge) badge.textContent = '请求失败: ' + e.message;
+      }
+    });
+  }
+  async function refreshLiveRendersAndRoots() {
+    try {
+      const r = await window.DSHDashboardBridge.req('/api/studio/renders');
+      const box = document.getElementById('liveRendersBox');
+      if (box) {
+        const parts = [];
+        if (r.cliRuns && r.cliRuns.length) {
+          parts.push('<div class="muted" style="margin:6px 0">CLI 实时任务（dsh-studio）：</div>' + r.cliRuns.slice(0, 6).map(c => '<span class="pill ' + (c.status === 'running' ? 'warn' : 'ok') + '" style="margin-right:6px">' + esc(c.command) + ' · ' + esc(c.status) + ' · ' + esc(String(c.outPath || '').split('/').pop()) + '</span>').join(''));
+        }
+        if (r.renders && r.renders.length) {
+          parts.push('<div class="muted" style="margin:6px 0">实时渲染目录（dataRoot/renders）：</div>' + r.renders.map(x => '<span class="pill ok" style="margin-right:6px">' + x.outputName + ' (' + x.segmentCount + ' segs)</span>').join(''));
+        }
+        box.innerHTML = parts.length ? parts.join('') : '<div class="muted">实时渲染与 CLI 任务：暂无记录</div>';
+      }
+      const mr = await window.DSHDashboardBridge.req('/api/studio/media-roots');
+      const inp = document.getElementById('mediaRootsInput');
+      if (inp && mr.mediaRoots && mr.mediaRoots.length && !inp.value) inp.value = mr.mediaRoots.join(', ');
+    } catch {}
+  }
+  const reDiagBtn = document.getElementById('reDiagnoseBtn');
+  if (reDiagBtn) {
+    reDiagBtn.addEventListener('click', async () => {
+      reDiagBtn.textContent = '检测中…';
+      try { await refresh(); await refreshLiveRendersAndRoots(); } finally { reDiagBtn.textContent = '重新检测环境'; }
+    });
+  }
+  const saveMrBtn = document.getElementById('saveMediaRootsBtn');
+  if (saveMrBtn) {
+    saveMrBtn.addEventListener('click', async () => {
+      const val = document.getElementById('mediaRootsInput')?.value || '';
+      saveMrBtn.textContent = '保存中…';
+      try {
+        await window.DSHDashboardBridge.post('/api/studio/media-roots?roots=' + encodeURIComponent(val));
+        await refresh();
+      } finally { saveMrBtn.textContent = '已保存'; setTimeout(() => { saveMrBtn.textContent = '保存 mediaRoots'; }, 1500); }
+    });
+  }
+  refreshLiveRendersAndRoots();
+  setInterval(() => { if (window.DSHDashboardBridge) refreshLiveRendersAndRoots(); }, 3000);
+
+(function initTimelinePreview(){
+  const loadBtn = $('loadPreviewBtn');
+  const playBtn = $('playPreviewBtn');
+  const scrub = $('timelineScrubber');
+  const label = $('timelineTimeLabel');
+  const frame = $('previewFrame');
+  if (!loadBtn || !scrub || !frame) return;
+  let playing = false;
+  let rafId = null;
+  let curT = 0;
+  function pushTime(t) {
+    curT = Number(t) || 0;
+    scrub.value = String(curT);
+    label.textContent = 't=' + curT.toFixed(2) + 's';
+    try { frame.contentWindow?.renderFrame?.(curT); } catch {}
+  }
+  const MASTER_VARIANTS = {
+    Hypercut2DStage: [['kinetic-hero','动力学主标题'],['split-grid','2×2 分镜切割'],['marquee-wall','双向跑马灯字墙'],['beat-badge','等宽微标签弧环'],['bw-impact-flash','黑白帧闪动冲击'],['liquid-gooey','液态粘连融字'],['echo-trail','多层残影拖尾'],['pixel-smear','赛博像素拉丝'],['crt-vhs','CRT + VHS 撕裂'],['alpha-stencil','文字 Alpha 镂空'],['material-wipe','多材质滑杆擦除'],['magazine-rip','撕纸 + 相机 + CD 卡'],['vibe-collage','热成像 + 墨圈 + 贴纸环绕'],['tokyo-fisheye','2.5D 街景 + 鱼眼反色'],['ascii-telemetry','ASCII点阵 + 追踪框 + CRT关机']],
+    Staggered3DStage: [['orbital-rings','3D 轨道景深舞台'],['liquid-glass','液态玻璃流星'],['text-cylinder','3D 环形文字柱'],['venetian-fold','3D 百叶窗翻折'],['particle-dissolve','3D 粒子聚散'],['prism-caustics','棱镜焦散扫光'],['calligraphy-voxel','3D稿纸涟漪 + 活字墙 + 沙漏熔心']],
+    EditorialCardStage: [['bento-spotlight','Bento 聚光灯网格'],['horizon-grid','红线十字锚点网格']],
+    ChatDramaStage: [['gemini','Gemini 主题'],['wechat','微信 WeChat'],['qq','QQ 主题'],['chatgpt','ChatGPT 主题'],['discord','Discord 主题'],['imessage','iMessage 主题'],['desktop-screenstory','桌面悬疑录屏剧场']]
+  };
+  $('previewModeSelect')?.addEventListener('change', () => {
+    const vSel = $('previewVariantSelect');
+    if (!vSel) return;
+    const v = $('previewModeSelect').value || '';
+    const key = v.startsWith('component:') ? v.slice(10) : '';
+    const opts = MASTER_VARIANTS[key] || [['default','默认模式']];
+    vSel.innerHTML = opts.map(([id, lb]) => '<option value="' + id + '">' + lb + '</option>').join('');
+  });
+  loadBtn.addEventListener('click', async () => {
+    const val = $('previewModeSelect').value || 'component:KineticTitleHero';
+    const [mode, tpl] = val.startsWith('component:') ? ['component', val.slice(10)] : [val, 'Hypercut2DStage'];
+    const variant = $('previewVariantSelect')?.value || '';
+    const title = $('previewTitleInput').value || 'I AM A STAR';
+    const subtitle = $('previewSubtitleInput')?.value || 'KINETIC EDITION';
+    const accent = $('previewAccentInput')?.value || '#38BDF8';
+    const entranceMode = $('previewEntranceSelect')?.value || 'auto';
+    const staggerMs = $('previewStaggerInput')?.value || '140';
+    const api = window.DSHDashboardBridge;
+    if (!api?.rerenderSegment) return;
+    const res = await api.rerenderSegment({ engineMode: mode, templateId: tpl, variant, title, subtitle, accent, entranceMode, staggerMs }).catch(() => null);
+    if (res?.htmlPreview) {
+      frame.srcdoc = res.htmlPreview;
+      setTimeout(() => pushTime(0), 120);
+    }
+  });
+  scrub.addEventListener('input', () => { playing = false; pushTime(scrub.value); });
+  playBtn.addEventListener('click', () => {
+    playing = !playing;
+    let last = performance.now();
+    function tick(now) {
+      if (!playing) return;
+      const dt = (now - last) / 1000;
+      last = now;
+      curT = (curT + dt) % 4.0;
+      pushTime(curT);
+      rafId = requestAnimationFrame(tick);
+    }
+    if (playing) rafId = requestAnimationFrame(tick);
+    else if (rafId) cancelAnimationFrame(rafId);
+  });
+  async function loadProjectsAndRules() {
+    const bridge = window.DSHDashboardBridge;
+    if (!bridge) return;
+    const ov = await bridge.req('/api/studio/projects-overview').catch(() => null);
+    if (ov?.ok) {
+      const actEl = $('activeRunsBox');
+      if (actEl) actEl.innerHTML = ov.activeRuns?.length
+        ? ov.activeRuns.map(r => '<div style="margin-bottom:6px"><b>' + esc(r.command || 'cli') + '</b> · ' + esc(r.stage || r.status || '') + ' (' + esc(r.percent || 0) + '%)</div>').join('')
+        : '暂无进行中任务';
+      const hisEl = $('historyProjectsBox');
+      if (hisEl) {
+        hisEl.innerHTML = '';
+        if (ov.historyProjects?.length) {
+          ov.historyProjects.forEach(p => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;justify-content:space-between;gap:6px;margin-bottom:6px';
+            const span = document.createElement('span');
+            span.textContent = String(p.name || '') + ' (' + (p.files?.length || 0) + ')';
+            const btn = document.createElement('button');
+            btn.className = 'btn';
+            btn.style.cssText = 'padding:2px 8px;font-size:11px';
+            btn.textContent = '复制路径';
+            btn.addEventListener('click', () => navigator.clipboard?.writeText(String(p.folderPath || '')));
+            row.append(span, btn);
+            hisEl.appendChild(row);
+          });
+        } else {
+          hisEl.textContent = '暂无历史项目';
+        }
+      }
+    }
+    const rl = await bridge.req('/api/studio/rules').catch(() => null);
+    const rBox = $('studioRulesBox');
+    if (rl?.ok && rBox) {
+      rBox.innerHTML = '';
+      const groupLabels = { core: '核心规则与引导', analysis: '分析生态', channel: '协同与渲染通道', production: '生产约束', personalize: '个性化建议（非硬约束）' };
+      const kindLabels = { hard: '硬规则', guide: '引导', suggest: '仅建议' };
+      const byGroup = new Map();
+      (rl?.rules || []).forEach(r => {
+        const g = r.group || 'production';
+        if (!byGroup.has(g)) byGroup.set(g, []);
+        byGroup.get(g).push(r);
+      });
+      byGroup.forEach((items, g) => {
+        const hdr = document.createElement('div');
+        hdr.style.cssText = 'grid-column:1 / -1;font-size:11px;font-weight:700;opacity:.72;margin-top:6px;';
+        hdr.textContent = groupLabels[g] || g;
+        rBox.appendChild(hdr);
+        items.forEach(r => {
+          const label = document.createElement('label');
+          label.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;cursor:pointer;';
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = !!r.enabled;
+          cb.dataset.rule = r.id;
+          cb.addEventListener('change', async () => {
+            await bridge.post('/api/studio/rules?id=' + encodeURIComponent(cb.dataset.rule) + '&enabled=' + (cb.checked ? 'true' : 'false'));
+          });
+          const badge = document.createElement('span');
+          badge.style.cssText = 'font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.1);opacity:.85;white-space:nowrap;';
+          badge.textContent = kindLabels[r.kind] || '规则';
+          const span = document.createElement('span');
+          span.textContent = String(r.label || '');
+          label.append(cb, badge, span);
+          rBox.appendChild(label);
+        });
+      });
+    }
+  }
+  let minimalLayout = false;
+  $('toggleLayoutModeBtn')?.addEventListener('click', () => {
+    minimalLayout = !minimalLayout;
+    document.querySelectorAll('#view-overview > .panel').forEach((p, idx) => {
+      if (idx > 0 && !p.querySelector('#previewFrame')) p.style.display = minimalLayout ? 'none' : '';
+    });
+    $('toggleLayoutModeBtn').textContent = minimalLayout ? '恢复完整控制台布局' : '切换极简时间线布局';
+  });
+  $('refreshOverviewBtn')?.addEventListener('click', loadProjectsAndRules);
+  setTimeout(loadProjectsAndRules, 200);
+})();
+
+</script>
+
+<section id="dsh-unified-center" style="margin:24px auto;max-width:1360px;padding:18px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(15,20,30,.72);backdrop-filter:blur(10px);color:#e8eef7;font-family:system-ui,-apple-system,sans-serif;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+    <div>
+      <h2 style="margin:0;font-size:18px;">DSH 3.0 开源引导中心（Colab · 输出目录 · CLI 映射 · 工具日志 · 规则开关）</h2>
+      <p style="margin:4px 0 0;font-size:12px;opacity:.78;">大众化可开关配置：关闭的选项不会注入提示词，不浪费 Token；本机 AE / 渲染与远端 Colab 互不冲突。</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <button type="button" data-dsh-preset="minimal" style="padding:6px 11px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#182436;color:#d6e4ff;font-size:12px;cursor:pointer;">省 Token 极简</button>
+      <button type="button" data-dsh-preset="recommended" style="padding:6px 11px;border-radius:8px;border:1px solid rgba(79,138,255,.5);background:#234075;color:#fff;font-size:12px;cursor:pointer;">标准推荐</button>
+      <button type="button" data-dsh-preset="studio" style="padding:6px 11px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#251f3b;color:#ebd9ff;font-size:12px;cursor:pointer;">全开工作站</button>
+      <button id="dshUnifiedRefreshBtn" type="button" style="padding:7px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:#1f2b42;color:#fff;cursor:pointer;">刷新状态</button>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;">
+    <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);">
+      <h3 style="margin:0 0 8px;font-size:14px;">1. 一键引导配置（Setup Wizard）</h3>
+      <div id="dshWizardSteps" style="font-size:12px;line-height:1.7;opacity:.9;">正在检测环境与配置...</div>
+    </div>
+
+    <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);">
+      <h3 style="margin:0 0 8px;font-size:14px;">2. Colab 远端渲染引导配置（可选）</h3>
+      <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin-bottom:6px;"><input id="dshColabEnabled" type="checkbox"> 启用 Colab 远端渲染（配置后默认优先远端整片外包）</label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin-bottom:8px;"><input id="dshColabPreferLocalAe" type="checkbox" checked> 保留本机 AE 等工具直连可用</label>
+      <input id="dshColabEndpoint" type="url" placeholder="https://your-colab-tunnel.example.com" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:#0c121e;color:#fff;font-size:12px;margin-bottom:8px;">
+      <button id="dshSaveColabBtn" type="button" style="padding:6px 12px;border-radius:7px;border:none;background:#2f6fed;color:#fff;font-size:12px;cursor:pointer;">保存 Colab 配置</button>
+      <span id="dshColabStatus" style="margin-left:8px;font-size:12px;opacity:.8;"></span>
+    </div>
+
+    <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);">
+      <h3 style="margin:0 0 8px;font-size:14px;">3. 渲染输出目录与文件映射</h3>
+      <input id="dshOutputDir" type="text" placeholder="本机工作区输出目录（默认 dsh-outputs）" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:#0c121e;color:#fff;font-size:12px;margin-bottom:8px;">
+      <button id="dshSaveOutputBtn" type="button" style="padding:6px 12px;border-radius:7px;border:none;background:#2f6fed;color:#fff;font-size:12px;cursor:pointer;">保存并创建分类目录</button>
+      <div id="dshOutputFiles" style="margin-top:8px;max-height:130px;overflow:auto;font-size:11px;line-height:1.5;opacity:.85;"></div>
+    </div>
+
+    <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);">
+      <h3 style="margin:0 0 8px;font-size:14px;">4. CLI 界面映射（dsh-studio）</h3>
+      <div id="dshCliMap" style="max-height:170px;overflow:auto;font-size:11px;font-family:ui-monospace,monospace;line-height:1.5;"></div>
+    </div>
+
+    <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);">
+      <h3 style="margin:0 0 8px;font-size:14px;">5. 工具调用与渲染日志</h3>
+      <div id="dshToolLogs" style="max-height:170px;overflow:auto;font-size:11px;font-family:ui-monospace,monospace;line-height:1.5;opacity:.88;">暂无调用记录</div>
+    </div>
+
+    <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);">
+      <h3 style="margin:0 0 8px;font-size:14px;">6. 三大工具生态与解析入口</h3>
+      <div style="font-size:12px;line-height:1.75;opacity:.9;">
+        <div><strong>制作生态</strong>：<code>creative_studio_scene_compose</code> / <code>creative_render_execute</code></div>
+        <div><strong>分析生态</strong>：<code>atomstudy_moodreel_distill</code>（鼓点+静止点）/ <code>atomstudy_moodreel_compare</code></div>
+        <div><strong>搜索生态</strong>：<code>creative_deepseek_web_search</code> / <code>creative_asset_fetch_to_media</code></div>
+        <div style="margin-top:6px;opacity:.75;">动画示例页请在上方导航切换至 Showcase / 预览视图查看。</div>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+(() => {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const apiFetch = async (url, opts) => {
+    const b = window.DSHDashboardBridge;
+    if (b && (!opts || opts.method !== 'POST') && typeof b.get === 'function') return b.get(url);
+    if (b && opts?.method === 'POST' && typeof b.post === 'function') return b.post(url, opts.body ? JSON.parse(opts.body) : {});
+    const r = await fetch(url, opts);
+    return r.json();
+  };
+  async function loadUnifiedCenter() {
+    try {
+      const [wiz, outRes, cliRes, logRes] = await Promise.all([
+        apiFetch('/api/studio/setup-wizard').catch(() => null),
+        apiFetch('/api/studio/output-files').catch(() => null),
+        apiFetch('/api/studio/cli-map').catch(() => null),
+        apiFetch('/api/studio/tool-logs?limit=30').catch(() => null),
+      ]);
+      const wzEl = document.getElementById('dshWizardSteps');
+      if (wzEl && wiz?.steps) {
+        wzEl.innerHTML = wiz.steps.map(s => `<div>• <strong>${esc(s.title)}</strong> [${esc(s.status)}] — ${esc(s.detail)}</div>`).join('');
+      }
+      if (wiz?.config) {
+        const ce = document.getElementById('dshColabEnabled');
+        const cp = document.getElementById('dshColabPreferLocalAe');
+        const cu = document.getElementById('dshColabEndpoint');
+        const od = document.getElementById('dshOutputDir');
+        if (ce) ce.checked = Boolean(wiz.config.colab?.enabled);
+        if (cp) cp.checked = wiz.config.colab?.preferLocalAe !== false;
+        if (cu) cu.value = wiz.config.colab?.endpoint || '';
+        if (od) od.value = wiz.config.outputDir || '';
+      }
+      const ofEl = document.getElementById('dshOutputFiles');
+      if (ofEl && outRes) {
+        const subs = (outRes.subfolders || []).map(s => `${s.name}${s.exists ? '✓' : '·'}`).join(' / ');
+        const files = (outRes.files || []).slice(0, 20).map(f => `<div>${esc(f.relPath)} (${Math.round((f.sizeBytes || 0) / 1024)} KB)</div>`).join('');
+        ofEl.innerHTML = `<div style="margin-bottom:4px;opacity:.9;">分类：${esc(subs)}</div>${files || '<div>当前目录暂无文件</div>'}`;
+      }
+      const cliEl = document.getElementById('dshCliMap');
+      if (cliEl && cliRes?.commands) {
+        cliEl.innerHTML = cliRes.commands.map(c => `<div style="margin-bottom:6px;"><div style="opacity:.7;">${esc(c.label)}</div><code style="word-break:break-all;">${esc(c.cmd)}</code></div>`).join('');
+      }
+      const logEl = document.getElementById('dshToolLogs');
+      if (logEl && logRes?.logs) {
+        logEl.innerHTML = logRes.logs.length
+          ? logRes.logs.map(l => `<div>[${esc(l.status)}] ${esc(l.tool)} ${esc(l.summary)}</div>`).join('')
+          : '暂无调用记录';
+      }
+    } catch {}
+  }
+  document.getElementById('dshUnifiedRefreshBtn')?.addEventListener('click', loadUnifiedCenter);
+  document.querySelectorAll('[data-dsh-preset]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const pid = btn.getAttribute('data-dsh-preset');
+      await apiFetch('/api/studio/rules?preset=' + encodeURIComponent(pid), { method: 'POST' });
+      loadUnifiedCenter();
+      if (typeof window.toast === 'function') window.toast('已切换预设：' + btn.textContent);
+    });
+  });
+  document.getElementById('dshSaveColabBtn')?.addEventListener('click', async () => {
+    const st = document.getElementById('dshColabStatus');
+    try {
+      const payload = {
+        colab: {
+          enabled: Boolean(document.getElementById('dshColabEnabled')?.checked),
+          preferLocalAe: Boolean(document.getElementById('dshColabPreferLocalAe')?.checked),
+          endpoint: String(document.getElementById('dshColabEndpoint')?.value || '').trim(),
+        },
+      };
+      const res = await apiFetch('/api/studio/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (st) st.textContent = res?.ok ? '已保存' : (res?.error || '保存失败');
+      loadUnifiedCenter();
+    } catch (err) {
+      if (st) st.textContent = err?.message || '保存失败';
+    }
+  });
+  document.getElementById('dshSaveOutputBtn')?.addEventListener('click', async () => {
+    const dir = String(document.getElementById('dshOutputDir')?.value || '').trim();
+    if (!dir) return;
+    await apiFetch('/api/studio/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outputDir: dir }) });
+    loadUnifiedCenter();
+  });
+  const renderToolLogRows = (logs) => {
+    const logEl = document.getElementById('dshToolLogs');
+    if (!logEl || !Array.isArray(logs)) return;
+    logEl.innerHTML = logs.length
+      ? logs.map(l => `<div>[${esc(l.status)}] ${esc(l.tool)}${l.durationMs != null ? ` (${esc(l.durationMs)}ms)` : ''} ${esc(l.summary)}</div>`).join('')
+      : '暂无调用记录';
+  };
+  let sseOpened = false;
+  if (window.DSHDashboardBridge) {
+    if (window.__dshLogPollTimer) clearInterval(window.__dshLogPollTimer);
+    window.__dshLogPollTimer = setInterval(async () => {
+      try {
+        const res = await apiFetch('/api/studio/tool-logs?limit=30');
+        if (res?.logs) renderToolLogRows(res.logs);
+      } catch {}
+    }, 3000);
+    window.addEventListener('beforeunload', () => {
+      if (window.__dshLogPollTimer) { clearInterval(window.__dshLogPollTimer); window.__dshLogPollTimer = null; }
+    }, { once: true });
+  } else if (typeof EventSource === 'function') {
+    try {
+      const es = new EventSource('/api/studio/logs-stream');
+      es.onmessage = (ev) => {
+        try {
+          const payload = JSON.parse(ev.data);
+          if (payload?.logs) { sseOpened = true; renderToolLogRows(payload.logs); }
+        } catch {}
+      };
+      es.onerror = () => { try { es.close(); } catch {} };
+    } catch {}
+  }
+  setTimeout(loadUnifiedCenter, 450);
+})();
+</script>
+
+</body>
+</html>

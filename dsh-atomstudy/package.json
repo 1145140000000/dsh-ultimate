@@ -1,0 +1,72 @@
+{
+  "name": "dsh-ultimate-atomstudy",
+  "version": "0.1.1",
+  "private": true,
+  "description": "DSH Ultimate AtomStudy — reference video style distillation, shot sampling and 14-dimension review tools.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./index.js": "./index.js",
+    "./bridge": "./bridge.js",
+    "./bridge.js": "./bridge.js",
+    "./client": "./client.js",
+    "./client.js": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./src/*.js": "./src/*.js"
+  },
+  "files": [
+    "index.js",
+    "bridge.js",
+    "client.js",
+    "cordis.patch.yml",
+    "src",
+    "webui",
+    "skill",
+    "docs",
+    "locale",
+    "tools"
+  ],
+  "scripts": {
+    "selfcheck": "bash tools/selfcheck.sh",
+    "test": "node --loader ../tests/helpers/mock-schemastery-loader.mjs --test tests/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/schemastery": ">=3.19.0 <4.0.0",
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/dsh-system-prompt": "*"
+  },
+  "license": "MIT",
+  "author": "DSH Ultimate Contributors",
+  "homepage": "https://github.com/1145140000000/dsh-ultimate/tree/main/dsh-atomstudy#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1145140000000/dsh-ultimate.git",
+    "directory": "dsh-atomstudy"
+  },
+  "bugs": {
+    "url": "https://github.com/1145140000000/dsh-ultimate/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "plugin",
+    "video-analysis",
+    "style-distillation",
+    "review"
+  ]
+}

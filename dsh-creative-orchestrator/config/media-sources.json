@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kazumiRepos": [
+    {
+      "id": "kazumi-official",
+      "name": "KazumiRules (Official GitHub)",
+      "repoUrl": "https://github.com/Predidit/KazumiRules",
+      "indexUrl": "https://raw.githubusercontent.com/Predidit/KazumiRules/main/index.json",
+      "license": "MIT",
+      "builtin": true,
+      "enabled": true
+    }
+  ],
+  "audioSources": [
+    {
+      "id": "musicfree-official-plugins",
+      "format": "musicfree",
+      "name": "MusicFreePlugins (Official GitHub)",
+      "repoUrl": "https://github.com/maotoumao/MusicFreePlugins",
+      "sourceUrl": "https://raw.githubusercontent.com/maotoumao/MusicFreePlugins/master/plugins.json",
+      "builtin": true,
+      "enabled": true
+    },
+    {
+      "id": "lx-music-official-source",
+      "format": "lx-music",
+      "name": "lx-music-source (Official GitHub)",
+      "repoUrl": "https://github.com/lyswhut/lx-music-source",
+      "sourceUrl": "https://github.com/lyswhut/lx-music-source",
+      "license": "MIT",
+      "builtin": true,
+      "enabled": true
+    }
+  ],
+  "videoPlatforms": [
+    { "id": "bilibili", "label": "Bilibili (B站)", "hosts": ["bilibili.com", "b23.tv"] },
+    { "id": "douyin", "label": "Douyin (抖音)", "hosts": ["douyin.com", "iesdouyin.com"] },
+    { "id": "tiktok", "label": "TikTok", "hosts": ["tiktok.com", "vm.tiktok.com"] },
+    { "id": "youtube", "label": "YouTube", "hosts": ["youtube.com", "youtu.be"] }
+  ]
+}

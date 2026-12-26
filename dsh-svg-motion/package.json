@@ -1,0 +1,105 @@
+{
+  "name": "dsh-ultimate-svg-motion",
+  "version": "1.4.0",
+  "private": true,
+  "description": "DSH Ultimate SVG motion studio — skill injection, style presets, storyboard, transitions and aesthetic gate tools.",
+  "type": "module",
+  "main": "./index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./index.js": "./index.js",
+    "./bridge": "./bridge.js",
+    "./bridge.js": "./bridge.js",
+    "./client": "./client.js",
+    "./client.js": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./styles.js": "./styles.js",
+    "./styles": "./styles.js",
+    "./presets/*.json": "./presets/*.json",
+    "./planner": "./planner.js",
+    "./quality-gate": "./quality-gate.js",
+    "./reference-card": "./reference-card.js",
+    "./transitions": "./transitions.js",
+    "./art-direction": "./art-direction.js",
+    "./aesthetic-director": "./aesthetic-director.js",
+    "./aesthetic-director.js": "./aesthetic-director.js",
+    "./design-system": "./design-system.js",
+    "./design-system.js": "./design-system.js",
+    "./distill": "./distill.js",
+    "./distill.js": "./distill.js",
+    "./chat-ui-presets": "./chat-ui-presets.js",
+    "./chat-ui-presets.js": "./chat-ui-presets.js",
+    "./ae-workflow-catalog": "./ae-workflow-catalog.js",
+    "./ae-workflow-catalog.js": "./ae-workflow-catalog.js",
+    "./semantic-motion-mapper": "./semantic-motion-mapper.js",
+    "./semantic-motion-mapper.js": "./semantic-motion-mapper.js"
+  },
+  "files": [
+    "index.js",
+    "bridge.js",
+    "client.js",
+    "cordis.patch.yml",
+    "skill",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "styles.js",
+    "presets",
+    "knowledge",
+    "planner.js",
+    "quality-gate.js",
+    "reference-card.js",
+    "transitions.js",
+    "art-direction.js",
+    "aesthetic-director.js",
+    "design-system.js",
+    "lib",
+    "distill.js",
+    "chat-ui-presets.js",
+    "ae-workflow-catalog.js",
+    "semantic-motion-mapper.js"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "test": "node --loader ../tests/helpers/mock-schemastery-loader.mjs --test tests/*.test.mjs",
+    "selfcheck": "bash tools/selfcheck.sh"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/schemastery": ">=3.19.0 <4.0.0",
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/dsh-system-prompt": "*"
+  },
+  "license": "MIT",
+  "author": "DSH Ultimate Contributors",
+  "homepage": "https://github.com/1145140000000/dsh-ultimate/tree/main/dsh-svg-motion#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1145140000000/dsh-ultimate.git",
+    "directory": "dsh-svg-motion"
+  },
+  "bugs": {
+    "url": "https://github.com/1145140000000/dsh-ultimate/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "plugin",
+    "svg-animation",
+    "motion-graphics",
+    "storyboard"
+  ]
+}

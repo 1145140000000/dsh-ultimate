@@ -1,0 +1,58 @@
+name: Bug 报告
+description: 报告一个可复现的问题
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: 请勿在公开 Issue 中粘贴 API Key、Token 或私人素材。安全问题请走 SECURITY.md 的私密报告流程。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 根目录 VERSION 或 package.json 版本
+      placeholder: 3.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: 运行环境
+      options:
+        - DSH Web UI 插件
+        - DSH CLI / 终端工具
+        - dsh-studio CLI
+        - 独立测试 / 脚本
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 包含调用过的工具/命令、参数和必要输入
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果与日志
+      description: 请粘贴完整报错信息（请先脱敏）
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境信息
+      description: Node 版本、操作系统、FFmpeg / Chromium / Blender 是否可用等
+    validations:
+      required: false

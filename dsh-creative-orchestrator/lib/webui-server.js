@@ -1,0 +1,1118 @@
+import { renderFrameReviewPageHtml, buildStructuredReviewPrompt } from './frame-review-annotator.js'
+import { readdir, readFile } from 'node:fs/promises'
+import { composeHybrid3dPopoutHtml } from './hybrid-3d-compositor.js'
+import { buildGlslShaderHtml, buildOsWindowTunnelHtml, buildSplitGridHtml } from './kinetic-primitives.js'
+import { buildSequenceTimelineHtml } from './sequence-composer.js'
+import { buildGraphicDesignSpec, composeAppleMotionHtml } from './design-engineer.js'
+import { auditHtmlSceneLayout } from './pre-render-audit.js'
+import { buildComponentSceneHtml } from './remotion-style-components.js'
+import { createServer } from 'node:http'
+import { randomBytes } from 'node:crypto'
+import { createTimeline, EASINGS } from './motion-coroutine.js'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { homedir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { listRegisteredPlugins } from './plugin-registry.js'
+import { VIDEO_WORKFLOW_PRESETS, VIDEO_TOOLBOX_CATALOG } from './video-presets.js'
+import { diagnoseEnvironment } from './diagnostics.js'
+import { runStudioDoctor } from './studio-doctor.js'
+import { getEffectsShowcaseCatalog, buildEffectsShowcaseHtml } from './effects-showcase.js'
+import { MASTER_COMPONENT_TEMPLATES } from './remotion-style-components.js'
+import { AE_SMOOTH_TRANSITIONS, AE_SMOOTH_TRANSITION_IDS } from './ae-smooth-transitions.js'
+import { GRID_SHOWCASE_PRESETS } from './style-showcase-composer.js'
+import { TRANSITIONS as SVG_MOTION_TRANSITIONS } from '../../dsh-svg-motion/transitions.js'
+import { DARK_THINKING_UI_PRESETS } from '../../dsh-svg-motion/chat-ui-presets.js'
+import { buildToolsPanelHtml } from './tools-panel.js'
+import { listLearningNotes, readLearningNote, ensureSelfLearningDirs } from './self-learning-store.js'
+import { createMediaSourceRegistry, evaluateAutoMusicPolicy, classifyVideoPlatformUrl } from './media-sources.js'
+import { buildAestheticSearchGuide } from './aesthetic-search-guide.js'
+import { CINEMATIC_CAMERA_MOVES, CAMERA_PREVIS_REFERENCE_REPO, buildPrevisCameraPrompt } from './camera-previs-pill.js'
+import { buildDeepStudyReport, formatLayeredVideoMd } from '../../dsh-atomstudy/src/motion-deep-analysis.js'
+import { AGENT_RENDER_VERBS, PLATFORM_EXPORT_PRESETS, SELF_REVIEW_CHECKLIST, listFfmpegToolContracts, buildFfmpegContractArgs } from './ffmpeg-tool-contracts.js'
+import { JIANYING_ALLOWED_EDIT_OPS } from './jianying-bridge.js'
+import { createFrameReviewNote, summarizeReviewNotes, diffSegmentRenderPlan, validatePrecisionDesignSpec } from './segment-cache-and-review.js'
+import { BLENDER_LOOKDEV_RULES, validateBlenderSceneSpec, buildBlenderCameraArcAuditPlan } from './blender-scene-qa.js'
+import { WEBCHANNEL_EXIT_CODES, resolveWebChannelConfig, buildWebChannelPipelinePlan } from './multi-ai-webchannel.js'
+import { createLoopRoundPlan } from './multi-ai-loop.js'
+
+import { sendRenderWebhook } from './im-notifier.js'
+import { STUDIO_RULE_TOGGLES, RULE_PRESETS, setRuleToggle, applyRulePreset } from './rules-and-prompts.js'
+import {
+  getStudioConfig,
+  loadStudioConfig,
+  updateStudioConfig,
+  listMappedOutputFiles,
+  getToolLogs,
+  buildCliMappingSnapshot,
+  persistRuleToggle,
+} from './studio-config-store.js'
+export { STUDIO_RULE_TOGGLES }
+const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const LEGACY_ROOT = join(PLUGIN_ROOT, '..')
+const DEFAULT_UI_CANDIDATES = [join(PLUGIN_ROOT, 'ui'), join(LEGACY_ROOT, 'ui')]
+const DEFAULT_ASSET_CANDIDATES = [
+  join(PLUGIN_ROOT, 'assets', 'themes', 'nachoneko'),
+  join(LEGACY_ROOT, 'assets', 'themes', 'nachoneko'),
+]
+
+export function resolveWebUiResources({ uiCandidates = DEFAULT_UI_CANDIDATES, assetCandidates = DEFAULT_ASSET_CANDIDATES } = {}) {
+  const searchedPaths = []
+  let uiDir = null
+  for (const dir of uiCandidates) {
+    searchedPaths.push(dir)
+    if (existsSync(join(dir, 'production-dashboard.html')) && existsSync(join(dir, 'theme', 'theme-engine.js'))) {
+      uiDir = dir
+      break
+    }
+  }
+  let assetsDir = null
+  for (const dir of assetCandidates) {
+    searchedPaths.push(dir)
+    if (existsSync(join(dir, 'manifest.json'))) {
+      assetsDir = dir
+      break
+    }
+  }
+  const missingResources = []
+  if (!uiDir) missingResources.push('ui/production-dashboard.html', 'ui/theme/theme-engine.js')
+  if (!assetsDir) missingResources.push('assets/themes/nachoneko/manifest.json')
+  if (missingResources.length) {
+    const code = !uiDir && !assetsDir ? 'ui-assets-missing' : (!uiDir ? 'ui-missing' : 'theme-assets-missing')
+    return {
+      ok: false,
+      code,
+      uiDir,
+      assetsDir,
+      missingResources,
+      searchedPaths: searchedPaths.map(p => p.split('/').slice(-3).join('/')),
+      error: `WebUI resources missing (${code}): ${missingResources.join(', ')}`,
+      remediation: 'Deploy full plugin package with bundled ui/ and assets/ directories, or place ui/ and assets/ alongside plugin folder.',
+    }
+  }
+  return {
+    ok: true,
+    code: 'ready',
+    uiDir,
+    dashboardPath: join(uiDir, 'production-dashboard.html'),
+    themeDir: join(uiDir, 'theme'),
+    assetsDir,
+    missingResources: [],
+    searchedPaths: [],
+    error: null,
+    remediation: null,
+  }
+}
+const ALLOWED_NACHO_ASSETS = new Map([
+  ['characters/hero-welcome.webp', 'image/webp'],
+  ['characters/hero-welcome.jpg', 'image/jpeg'],
+  ['characters/assistant-portrait.webp', 'image/webp'],
+  ['characters/assistant-portrait.jpg', 'image/jpeg'],
+  ['characters/assistant-sleepy.webp', 'image/webp'],
+  ['characters/standee-idle.webp', 'image/webp'],
+  ['characters/cozy-frame.webp', 'image/webp'],
+  ['characters/cozy-frame.jpg', 'image/jpeg'],
+  ['stickers/box-neko.webp', 'image/webp'],
+  ['stickers/sticker-1000007482.webp', 'image/webp'],
+  ['stickers/sticker-1000007481.webp', 'image/webp'],
+  ['stickers/sticker-1000007480.webp', 'image/webp'],
+  ['stickers/sticker-1000007475.webp', 'image/webp'],
+  ['stickers/sticker-1000007474.webp', 'image/webp'],
+  ['stickers/sticker-1000007479.webp', 'image/webp'],
+  ['stickers/sticker-1000007478.webp', 'image/webp'],
+  ['videos/nacho-hero-default.mp4', 'video/mp4'],
+  ['videos/square-chibi-loop.mp4', 'video/mp4'],
+  ['videos/lemon-girl-loop.mp4', 'video/mp4'],
+  ['videos/fox-run-loop.mp4', 'video/mp4'],
+  ['videos/purple-aura-loop.mp4', 'video/mp4'],
+  ['videos/standee-loop.mp4', 'video/mp4'],
+  ['videos/assistant-live.mp4', 'video/mp4'],
+  ['decorations/empty-state-neko.svg', 'image/svg+xml; charset=utf-8'],
+  ['icons/neko-paw.svg', 'image/svg+xml; charset=utf-8'],
+  ['manifest.json', 'application/json; charset=utf-8'],
+])
+
+const ALLOWED_THEME_FILES = new Set([
+  'theme-engine.js',
+  'theme-presets.js',
+  'theme-motion.js',
+  'theme-accessibility.js',
+  'theme-assets.js',
+])
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost'])
+const MAX_URL_LENGTH = 2048
+const ACTIVE_SERVERS = new Map()
+
+function sanitizeErrorMessage(error) {
+  const raw = String(error?.message ?? error ?? 'internal error')
+  return raw
+    .replace(/(?:\/[^\s:'"]+)+/g, '[path]')
+    .replace(/[A-Za-z]:\\(?:[^\s:'"]+\\)*/g, '[path]')
+    .slice(0, 200)
+}
+
+function json(res, status, data, extraHeaders = {}) {
+  const body = JSON.stringify(data)
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    ...extraHeaders,
+  })
+  res.end(body)
+}
+
+function isAllowedHostHeader(hostHeader, boundHost) {
+  if (!hostHeader || typeof hostHeader !== 'string') return false
+  const hostOnly = hostHeader.replace(/^\[([^\]]+)\](:\d+)?$/, '$1').replace(/:\d+$/, '').toLowerCase()
+  if (LOOPBACK_HOSTS.has(hostOnly)) return true
+  return hostOnly === String(boundHost).toLowerCase()
+}
+
+function isAllowedOriginHeader(originHeader) {
+  if (!originHeader) return true
+  if (originHeader === 'null') return false // block opaque/sandboxed cross-origin CSRF
+  try {
+    const parsed = new URL(originHeader)
+    return LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())
+  } catch {
+    return false
+  }
+}
+
+function clampInt(raw, fallback, min, max) {
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return fallback
+  return Math.max(min, Math.min(max, Math.trunc(n)))
+}
+
+function buildInlinedThemeModuleScript(themeDir) {
+  const order = ['theme-presets.js', 'theme-accessibility.js', 'theme-motion.js', 'theme-assets.js', 'theme-engine.js']
+  const parts = order.map(name => {
+    const src = readFileSync(join(themeDir, name), 'utf8')
+    return src
+      .split('\n')
+      .filter(line => !/^import\s+.*from\s+['"]\.\//.test(line.trim()))
+      .map(line => line.replace(/^export\s+(?=(?:const|let|var|function|class)\b)/, ''))
+      .join('\n')
+  })
+  return parts.join('\n')
+}
+
+function loadDashboardHtml(resources, csrfToken = '') {
+  let raw = readFileSync(resources.dashboardPath, 'utf8')
+  const themeBundle = buildInlinedThemeModuleScript(resources.themeDir)
+  raw = raw.replace(
+    /import\s+\{\s*createThemeEngine\s*\}\s+from\s+'\/ui\/theme\/theme-engine\.js';\s*import\s+\{\s*renderStarfieldLayer,\s*createIdleSleepController,\s*triggerPawFeedback\s*\}\s+from\s+'\/ui\/theme\/theme-motion\.js';\s*import\s+\{\s*renderNachonekoSvg,\s*ASSISTANT_STATES\s*\}\s+from\s+'\/ui\/theme\/theme-assets\.js';/,
+    () => themeBundle
+  )
+  const bridgeScript = `<script>
+(function(){
+  if (window.DSHDashboardBridge) return;
+  const isHostProxy = location.pathname.indexOf('/api/dsh-creative-orchestrator/') !== -1;
+  window.__DSH_ASSET_URL__ = (rel) => isHostProxy
+    ? ('/api/dsh-creative-orchestrator/asset?file=' + encodeURIComponent(rel))
+    : ('/assets/themes/nachoneko/' + rel);
+  const apiUrl = (ep) => isHostProxy
+    ? ('/api/dsh-creative-orchestrator/studio-api?endpoint=' + encodeURIComponent(ep))
+    : ep;
+  const csrfToken = ${JSON.stringify(csrfToken)};
+  window.__DSH_CSRF_TOKEN__ = csrfToken;
+  const req = async (ep, opts = {}) => {
+    const headers = { ...(opts.headers || {}) };
+    if (opts.method && opts.method !== 'GET' && opts.method !== 'HEAD') {
+      headers['x-dsh-csrf-token'] = csrfToken;
+    }
+    const r = await fetch(apiUrl(ep), { cache: 'no-store', ...opts, headers });
+    if (!r.ok) {
+      let msg = 'HTTP ' + r.status;
+      try { const j = await r.json(); if (j && j.error) msg = j.error; } catch {}
+      throw new Error(msg);
+    }
+    return r.json();
+  };
+  window.DSHDashboardBridge = {
+    req,
+    post: (ep, body) => req(ep, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }),
+    csrfToken,
+    getProductionBoard: ({ limit = 100, status } = {}) => req('/api/studio/board?limit=' + encodeURIComponent(limit) + (status ? '&status=' + encodeURIComponent(status) : '')),
+    listProjects: ({ limit = 100, status } = {}) => req('/api/studio/projects?limit=' + encodeURIComponent(limit) + (status ? '&status=' + encodeURIComponent(status) : '')),
+    listRenderJobs: ({ limit = 100, projectId, status } = {}) => req('/api/studio/jobs?limit=' + encodeURIComponent(limit) + (projectId ? '&projectId=' + encodeURIComponent(projectId) : '') + (status ? '&status=' + encodeURIComponent(status) : '')),
+    getTaskEvents: ({ id, after = 0, limit = 80 } = {}) => req('/api/studio/events?id=' + encodeURIComponent(id) + '&after=' + encodeURIComponent(after) + '&limit=' + encodeURIComponent(limit)),
+    getPlugins: () => req('/api/studio/plugins'),
+    getWorkflows: () => req('/api/studio/workflows'),
+    getAudioProjects: () => req('/api/studio/audio'),
+    getDiagnostics: () => req('/api/studio/diagnostics'),
+    getDoctor: () => req('/api/studio/doctor'),
+    getHarnessTasks: () => req('/api/studio/harness-tasks'),
+    getHealth: () => req('/api/studio/health'),
+    rerenderSegment: ({ engineMode = 'component', templateId = 'KineticTitleHero', title = 'I AM A STAR', subtitle = 'KINETIC EDITION', accent = '#38BDF8' } = {}) => req('/api/studio/segment-rerender?engineMode=' + encodeURIComponent(engineMode) + '&templateId=' + encodeURIComponent(templateId) + '&title=' + encodeURIComponent(title) + '&subtitle=' + encodeURIComponent(subtitle) + '&accent=' + encodeURIComponent(accent)),
+  };
+  window.dispatchEvent(new Event('dsh-dashboard-bridge-ready'));
+})();
+</script>`
+  return raw.replace('</body>', `${bridgeScript}\n</body>`)
+}
+
+export async function startCreativeWebUiServer({
+  host = '127.0.0.1',
+  port = 0,
+  allowNonLoopback = false,
+  createDashboardBridge,
+  store = null,
+  config = null,
+  dataRoot = null,
+  uiCandidates = DEFAULT_UI_CANDIDATES,
+  assetCandidates = DEFAULT_ASSET_CANDIDATES,
+} = {}) {
+  const resolvedDataRoot = dataRoot || store?.dataRoot || config?.dataRoot || join(homedir(), '.dsh', 'creative-orchestrator')
+  const resources = resolveWebUiResources({ uiCandidates, assetCandidates })
+  const getDiagnosticsPayload = async () => diagnoseEnvironment({
+    mediaRoots: config?.mediaRoots || [],
+    ffmpegPath: config?.ffmpegPath || 'ffmpeg',
+    ffprobePath: config?.ffprobePath || 'ffprobe',
+    chromiumPath: config?.chromiumPath || 'chromium',
+  }).catch(() => ({ ok: false, error: 'diagnostics unavailable' }))
+  const safeHost = typeof host === 'string' && host.trim() ? host.trim() : '127.0.0.1'
+  if (!allowNonLoopback && !LOOPBACK_HOSTS.has(safeHost.toLowerCase())) {
+    throw new Error(`Refusing non-loopback Web UI bind (${safeHost}) without explicit allowNonLoopback=true`)
+  }
+  const safePort = Number.isInteger(Number(port)) && Number(port) >= 0 && Number(port) <= 65535 ? Number(port) : 0
+  const singletonKey = safePort > 0 ? `${safeHost}:${safePort}` : null
+  if (singletonKey && ACTIVE_SERVERS.has(singletonKey)) {
+    try { await ACTIVE_SERVERS.get(singletonKey).close() } catch {}
+    ACTIVE_SERVERS.delete(singletonKey)
+  }
+
+  const bridge = typeof createDashboardBridge === 'function' ? createDashboardBridge() : null
+  let cachedDiag = null
+  let cachedDiagAt = 0
+
+  const mediaRegistry = createMediaSourceRegistry()
+  const frameReviewNotes = []
+  loadStudioConfig(resolvedDataRoot, STUDIO_RULE_TOGGLES)
+  const csrfToken = randomBytes(24).toString('hex')
+  const MUTATING_PATHS = new Set([
+    '/api/studio/rules',
+    '/api/studio/config',
+    '/api/studio/media-roots',
+    '/api/studio/sources',
+    '/api/studio/review-notes',
+    '/api/studio/notify-webhook',
+  ])
+
+  const server = createServer(async (req, res) => {
+    try {
+      const rawUrl = String(req.url || '/')
+      if (rawUrl.length > MAX_URL_LENGTH) {
+        json(res, 414, { ok: false, error: 'URI too long' })
+        return
+      }
+      const reqMethod = req.method || 'GET'
+      const reqPathOnly = rawUrl.split('?')[0]
+      const isMutatingRoute = MUTATING_PATHS.has(reqPathOnly)
+      if (!['GET', 'HEAD'].includes(reqMethod) && !(reqMethod === 'POST' && isMutatingRoute)) {
+        json(res, 405, { ok: false, error: 'method not allowed' }, { allow: isMutatingRoute ? 'GET, HEAD, POST' : 'GET, HEAD' })
+        return
+      }
+      if (reqMethod === 'POST') {
+        const provided = String(req.headers['x-dsh-csrf-token'] || '')
+        if (provided !== csrfToken) {
+          json(res, 403, { ok: false, error: 'invalid or missing csrf token' })
+          return
+        }
+      }
+      if (!isAllowedHostHeader(req.headers.host, safeHost)) {
+        json(res, 403, { ok: false, error: 'forbidden host header' })
+        return
+      }
+      if (!isAllowedOriginHeader(req.headers.origin)) {
+        json(res, 403, { ok: false, error: 'forbidden origin' })
+        return
+      }
+
+      let url
+      try {
+        url = new URL(rawUrl, `http://${safeHost}`)
+      } catch {
+        json(res, 400, { ok: false, error: 'malformed URL' })
+        return
+      }
+      const path = url.pathname
+
+      if (path === '/' || path === '/studio' || path === '/index.html') {
+        if (!resources.ok) {
+          res.writeHead(503, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+          if (req.method === 'HEAD') { res.end(); return }
+          res.end(`<!doctype html><html><body style="font-family:sans-serif;padding:24px;background:#0f172a;color:#f8fafc"><h1>503 Studio UI Unavailable</h1><p>${resources.error}</p><p>${resources.remediation}</p></body></html>`)
+          return
+        }
+        const html = loadDashboardHtml(resources, csrfToken)
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+        })
+        if (req.method === 'HEAD') { res.end(); return }
+        res.end(html)
+        return
+      }
+
+      if (path.startsWith('/assets/themes/nachoneko/')) {
+        const rel = path.slice('/assets/themes/nachoneko/'.length)
+        const mime = ALLOWED_NACHO_ASSETS.get(rel)
+        if (!mime) {
+          json(res, 404, { ok: false, error: 'theme asset not found' })
+          return
+        }
+        if (!resources.ok || !resources.assetsDir) { json(res, 503, { ok: false, code: resources.code, error: resources.error, missingResources: resources.missingResources, remediation: resources.remediation }); return }
+        let buf
+        try {
+          buf = readFileSync(join(resources.assetsDir, rel))
+        } catch {
+          json(res, 404, { ok: false, error: 'theme asset missing on disk' })
+          return
+        }
+        const total = buf.length
+        const rangeHeader = typeof req.headers.range === 'string' ? req.headers.range : ''
+        const m = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim())
+        if (m && total > 0) {
+          const start = m[1] === '' ? Math.max(0, total - Number(m[2] || 0)) : Number(m[1])
+          const end = m[2] === '' || m[1] === '' ? total - 1 : Math.min(total - 1, Number(m[2]))
+          if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) {
+            res.writeHead(416, { 'content-range': `bytes */${total}` })
+            res.end()
+            return
+          }
+          const chunk = buf.subarray(start, end + 1)
+          res.writeHead(206, {
+            'content-type': mime,
+            'content-length': String(chunk.length),
+            'content-range': `bytes ${start}-${end}/${total}`,
+            'accept-ranges': 'bytes',
+            'cache-control': 'public, max-age=3600',
+            'x-content-type-options': 'nosniff',
+          })
+          if (req.method === 'HEAD') { res.end(); return }
+          res.end(chunk)
+          return
+        }
+        res.writeHead(200, {
+          'content-type': mime,
+          'content-length': String(total),
+          'accept-ranges': 'bytes',
+          'cache-control': 'public, max-age=3600',
+          'x-content-type-options': 'nosniff',
+        })
+        if (req.method === 'HEAD') { res.end(); return }
+        res.end(buf)
+        return
+      }
+
+      if (path.startsWith('/ui/theme/')) {
+        const fileName = path.slice('/ui/theme/'.length)
+        if (!ALLOWED_THEME_FILES.has(fileName)) {
+          json(res, 404, { ok: false, error: 'theme module not found' })
+          return
+        }
+        if (!resources.ok || !resources.themeDir) { json(res, 503, { ok: false, code: resources.code, error: resources.error, missingResources: resources.missingResources, remediation: resources.remediation }); return }
+        const js = readFileSync(join(resources.themeDir, fileName), 'utf8')
+        res.writeHead(200, {
+          'content-type': 'application/javascript; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+        })
+        if (req.method === 'HEAD') { res.end(); return }
+        res.end(js)
+        return
+      }
+
+      if (path === '/preset-showcase' || path === '/preset-showcase.html') {
+        const candidates = [
+          join(resources.uiDir || join(PLUGIN_ROOT, 'ui'), 'preset-showcase.html'),
+          join(LEGACY_ROOT, 'ui', 'preset-showcase.html'),
+        ]
+        const foundPath = candidates.find(fp => existsSync(fp))
+        if (!foundPath) {
+          json(res, 404, { ok: false, error: 'preset-showcase.html not found' })
+          return
+        }
+        const html = readFileSync(foundPath, 'utf8')
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(html)
+        return
+      }
+
+      if (path === '/api/presets-catalog') {
+        const stylesPath = join(LEGACY_ROOT, 'dsh-svg-motion', 'presets', 'styles.json')
+        const rhythmPath = join(LEGACY_ROOT, 'dsh-svg-motion', 'presets', 'rhythm.json')
+        const stylesRaw = existsSync(stylesPath) ? JSON.parse(readFileSync(stylesPath, 'utf8')) : { styles: [] }
+        const rhythmRaw = existsSync(rhythmPath) ? JSON.parse(readFileSync(rhythmPath, 'utf8')) : { presets: [], supportedFps: [24, 30, 60] }
+        json(res, 200, {
+          ok: true,
+          version: stylesRaw.version || 1,
+          styles: Array.isArray(stylesRaw.styles) ? stylesRaw.styles : [],
+          rhythms: Array.isArray(rhythmRaw.presets) ? rhythmRaw.presets : [],
+          supportedFps: Array.isArray(rhythmRaw.supportedFps) ? rhythmRaw.supportedFps : [24, 30, 60],
+          transitions: SVG_MOTION_TRANSITIONS,
+          aeSmoothTransitions: AE_SMOOTH_TRANSITIONS,
+          aeSmoothTransitionIds: AE_SMOOTH_TRANSITION_IDS,
+          aeSmoothHelpers: ['aeAnchorMatchCut', 'aeContourLineToMask', 'aeMosaicBlockShatter', 'aeFilmstripRollWithSprockets'],
+          masterTemplates: MASTER_COMPONENT_TEMPLATES,
+          gridShowcasePresets: GRID_SHOWCASE_PRESETS,
+          darkThinkingUiPresets: DARK_THINKING_UI_PRESETS,
+          behindSubjectHelper: { fn: 'buildBehindSubjectTextLayer', module: 'lib/caption-style-presets.js' },
+          pipelineModes: ['guided', 'studio'],
+          qualityProfiles: ['strict', 'production', 'previs', 'draft'],
+        })
+        return
+      }
+
+      if (path === '/api/studio/doctor') {
+        const diag = await getDiagnosticsPayload()
+        json(res, 200, { ok: true, diagnostics: diag })
+        return
+      }
+      if (path === '/api/studio/harness-tasks') {
+        json(res, 200, { ok: true, tasks: [] })
+        return
+      }
+      if (path === '/api/studio/health') {
+        const addr = server.address()
+        const boundPort = typeof addr === 'object' && addr ? addr.port : safePort
+        json(res, 200, {
+          ok: true,
+          host: safeHost,
+          port: boundPort,
+          url: `http://${safeHost}:${boundPort}/`,
+          uptimeSec: Math.round(process.uptime()),
+          memoryRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+          nodeVersion: process.version,
+        })
+        return
+      }
+
+      if (path === '/api/studio/plugins') {
+        json(res, 200, listRegisteredPlugins())
+        return
+      }
+
+      if (path === '/api/studio/workflows') {
+        json(res, 200, {
+          ok: true,
+          workflows: VIDEO_WORKFLOW_PRESETS.map(w => ({ id: w.id, name: w.name, category: w.category, style: w.style, animation: w.animation, stepCount: w.steps.length, description: w.description })),
+          toolbox: VIDEO_TOOLBOX_CATALOG,
+        })
+        return
+      }
+
+      if (path === '/api/studio/diagnostics') {
+        const now = Date.now()
+        if (!cachedDiag || now - cachedDiagAt > 30000) {
+          cachedDiag = await getDiagnosticsPayload()
+          cachedDiagAt = now
+        }
+        json(res, 200, cachedDiag)
+        return
+      }
+
+      if (path === '/api/studio/audio') {
+        const rows = store ? await store.listRecords('audio-projects').catch(() => []) : []
+        json(res, 200, {
+          ok: true,
+          projects: rows.slice(0, 50).map(p => ({
+            id: p.id,
+            title: p.title || p.id,
+            sampleRate: p.sampleRate || 48000,
+            trackCount: Array.isArray(p.tracks) ? p.tracks.length : 0,
+            durationSec: p.durationSec ?? null,
+            updatedAt: p.updatedAt || null,
+          })),
+        })
+        return
+      }
+
+      if (!bridge) {
+        json(res, 503, { ok: false, error: 'dashboard bridge unavailable' })
+        return
+      }
+
+      if (path === '/api/studio/board') {
+        const data = await bridge.getProductionBoard({
+          limit: clampInt(url.searchParams.get('limit'), 100, 1, 100),
+          status: url.searchParams.get('status')?.slice(0, 32) || undefined,
+        })
+        json(res, 200, data)
+        return
+      }
+
+      if (path === '/api/studio/projects') {
+        const data = await bridge.listProjects({
+          limit: clampInt(url.searchParams.get('limit'), 100, 1, 100),
+          status: url.searchParams.get('status')?.slice(0, 32) || undefined,
+        })
+        json(res, 200, data)
+        return
+      }
+
+      if (path === '/api/studio/jobs') {
+        const data = await bridge.listRenderJobs({
+          limit: clampInt(url.searchParams.get('limit'), 100, 1, 100),
+          projectId: url.searchParams.get('projectId')?.slice(0, 80) || undefined,
+          status: url.searchParams.get('status')?.slice(0, 32) || undefined,
+        })
+        json(res, 200, data)
+        return
+      }
+
+      if (path === '/api/studio/segment-rerender') {
+        const segmentId = String(url.searchParams.get('segmentId') || 'seg_0').slice(0, 32)
+        const style = String(url.searchParams.get('style') || 'apple-obsidian').slice(0, 48)
+        const springPreset = String(url.searchParams.get('springPreset') || 'appleKeynote').slice(0, 48)
+        const title = String(url.searchParams.get('title') || 'WORLD.EXECUTE(ME)').slice(0, 120)
+        const subtitle = String(url.searchParams.get('subtitle') || 'Segment Look-Dev Preview').slice(0, 160)
+        const engineMode = String(url.searchParams.get('engineMode') || 'apple-multiplane').slice(0, 48)
+        const templateId = String(url.searchParams.get('templateId') || 'Hypercut2DStage').slice(0, 48)
+        const variant = String(url.searchParams.get('variant') || '').slice(0, 48) || null
+        const accent = String(url.searchParams.get('accent') || '#38BDF8').slice(0, 24)
+        const entranceMode = String(url.searchParams.get('entranceMode') || 'auto').slice(0, 24)
+        const staggerMs = Math.max(40, Math.min(500, Number(url.searchParams.get('staggerMs')) || 140))
+        const spec = buildGraphicDesignSpec({ topic: title, style, springPreset, durationSec: 4, calloutCount: 2 })
+        let htmlPreview
+        if (engineMode === 'component') htmlPreview = buildComponentSceneHtml({ templateId, variant, props: { title, subtitle, accent, entranceMode, staggerMs }, width: 960, height: 540, durationSec: 4 })
+        else if (engineMode === 'hybrid-3d') htmlPreview = composeHybrid3dPopoutHtml({ width: 960, height: 540, fps: 30, durationSec: 4, title, subtitle, style, springPreset })
+        else if (engineMode === 'glsl-blackhole') htmlPreview = buildGlslShaderHtml({ preset: 'black-hole-accretion', width: 960, height: 540, durationSec: 4, title, subtitle })
+        else if (engineMode === 'os-tunnel') htmlPreview = buildOsWindowTunnelHtml({ width: 960, height: 540, durationSec: 4, title })
+        else if (engineMode === 'split-grid') htmlPreview = buildSplitGridHtml({ width: 960, height: 540, durationSec: 4 })
+        else if (engineMode === 'sequence') htmlPreview = buildSequenceTimelineHtml({ width: 960, height: 540, expressionMode: entranceMode === 'fast-cut' ? '2d-hypercut' : (entranceMode === 'staggered-3d' ? '3d-staggered' : 'auto'), staggerStepSec: staggerMs / 1000 })
+        else htmlPreview = composeAppleMotionHtml({ width: 960, height: 540, fps: 30, durationSec: 4, title, subtitle, style, springPreset })
+        const audit = auditHtmlSceneLayout({ html: htmlPreview, width: 960, height: 540, durationSec: 4, fgHex: spec.palette.ink, bgHex: spec.palette.bg })
+        json(res, 200, { ok: true, segmentId, style, springPreset, title, subtitle, audit, htmlPreview })
+        return
+      }
+
+      if (path === '/review') {
+        const htmlPage = renderFrameReviewPageHtml({
+          videoUrl: url.searchParams.get('video') || '',
+          videoLabel: url.searchParams.get('label') || 'DSH 审片标注台',
+        })
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        res.end(htmlPage)
+        return
+      }
+
+      if (path === '/api/studio/frame-review/export') {
+        if (reqMethod !== 'POST') { json(res, 405, { ok: false, error: 'frame-review export requires POST' }, { allow: 'POST' }); return }
+        let rawBody = ''
+        for await (const chunk of req) {
+          rawBody += chunk
+          if (rawBody.length > 512 * 1024) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+        }
+        let payload = {}
+        try { payload = rawBody ? JSON.parse(rawBody) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON body' }); return }
+        const built = buildStructuredReviewPrompt(payload.annotations || [], { videoLabel: payload.videoLabel || '未命名成片' })
+        json(res, 200, built)
+        return
+      }
+
+      if (path === '/api/studio/renders') {
+        const rendersDir = join(resolvedDataRoot, 'renders')
+        const manifestsDir = join(resolvedDataRoot, 'render-manifests')
+        const byName = new Map()
+        try {
+          const mfiles = await readdir(manifestsDir).catch(() => [])
+          for (const mf of mfiles) {
+            if (!mf.endsWith('.json')) continue
+            try {
+              const rawM = await readFile(join(manifestsDir, mf), 'utf8')
+              const m = JSON.parse(rawM)
+              const name = mf.slice(0, -5)
+              const segs = Array.isArray(m.segments) ? m.segments : []
+              const completed = segs.filter(s => s.status === 'completed').length
+              const running = segs.some(s => s.status === 'running')
+              const failed = segs.some(s => s.status === 'failed')
+              const totalSegs = segs.length
+              const percent = totalSegs ? Math.round((completed / totalSegs) * 100) : 0
+              const status = failed ? 'failed' : (totalSegs > 0 && completed === totalSegs ? 'completed' : (running || completed > 0 ? 'running' : 'queued'))
+              byName.set(name, {
+                outputName: name,
+                rendererId: m.rendererId || 'chromium-webgl',
+                fps: m.fps || 30,
+                durationSec: m.durationSec || 0,
+                totalFrames: m.totalFrames || 0,
+                totalSegments: totalSegs,
+                completedSegments: completed,
+                percent,
+                status,
+                segmentCount: completed,
+                files: [],
+              })
+            } catch {}
+          }
+        } catch {}
+        try {
+          const dirs = await readdir(rendersDir, { withFileTypes: true })
+          for (const d of dirs) {
+            if (!d.isDirectory()) continue
+            const files = await readdir(join(rendersDir, d.name)).catch(() => [])
+            const mp4s = files.filter(f => f.endsWith('.mp4'))
+            const prev = byName.get(d.name) || { outputName: d.name, rendererId: 'chromium-webgl', status: mp4s.length ? 'completed' : 'running', percent: mp4s.length ? 100 : 0, totalSegments: mp4s.length, completedSegments: mp4s.length }
+            byName.set(d.name, { ...prev, segmentCount: Math.max(prev.segmentCount || 0, mp4s.length), files: mp4s.slice(0, 12) })
+          }
+        } catch {}
+        const items = [...byName.values()]
+        let cliRuns = []
+        try {
+          const rawCli = await readFile(join(resolvedDataRoot, 'cli-runs.json'), 'utf8')
+          const parsed = JSON.parse(rawCli)
+          if (Array.isArray(parsed)) cliRuns = parsed.slice(0, 20)
+        } catch {}
+        json(res, 200, { ok: true, count: items.length, renders: items, cliRuns })
+        return
+      }
+
+      if (path === '/api/studio/inspect-frame') {
+        const t = Number(url.searchParams.get('t') || 0)
+        const easing = String(url.searchParams.get('easing') || 'outExpo')
+        const tl = createTimeline().stagger(0.14, [
+          { id: 'bg-grid', durationSec: 0.6, from: -400, to: 0, easing },
+          { id: 'mid-card', durationSec: 0.7, from: -180, to: 0, easing },
+          { id: 'hero-subject', durationSec: 0.8, from: 0.85, to: 1.0, easing },
+          { id: 'fg-hud', durationSec: 0.5, from: 160, to: 0, easing },
+        ])
+        json(res, 200, { ok: true, ...tl.evaluate(t), easings: Object.keys(EASINGS) }); return
+      }
+      if (path === '/api/studio/rules') {
+        const presetId = url.searchParams.get('preset')
+        if (presetId) {
+          if (reqMethod !== 'POST') { json(res, 405, { ok: false, error: 'rule preset requires POST with csrf token' }, { allow: 'POST' }); return }
+          const resPreset = applyRulePreset(presetId)
+          if (!resPreset) { json(res, 400, { ok: false, error: `unknown preset: ${presetId}` }); return }
+          updateStudioConfig({ rules: resPreset.applied }, resolvedDataRoot)
+          json(res, 200, { ok: true, preset: resPreset.presetId, presets: Object.values(RULE_PRESETS).map(p => ({ id: p.id, label: p.label, description: p.description })), rules: Object.values(STUDIO_RULE_TOGGLES) })
+          return
+        }
+        const ruleId = url.searchParams.get('id')
+        const enabledParam = url.searchParams.get('enabled')
+        if (ruleId && STUDIO_RULE_TOGGLES[ruleId] && enabledParam !== null) {
+          if (reqMethod !== 'POST') { json(res, 405, { ok: false, error: 'rule toggle requires POST with csrf token' }, { allow: 'POST' }); return }
+          const nextEnabled = enabledParam === 'true' || enabledParam === '1'
+          setRuleToggle(ruleId, nextEnabled)
+          persistRuleToggle(ruleId, nextEnabled, resolvedDataRoot)
+        }
+        json(res, 200, { ok: true, presets: Object.values(RULE_PRESETS).map(p => ({ id: p.id, label: p.label, description: p.description })), rules: Object.values(STUDIO_RULE_TOGGLES) })
+        return
+      }
+
+      if (path === '/api/studio/config') {
+        loadStudioConfig(resolvedDataRoot)
+        if (reqMethod === 'POST') {
+          let body = ''
+          for await (const chunk of req) {
+            body += chunk
+            if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+          }
+          let parsed = {}
+          try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+          try {
+            const updated = updateStudioConfig(parsed, resolvedDataRoot)
+            json(res, 200, { ok: true, config: updated })
+          } catch (err) {
+            json(res, 400, { ok: false, error: err?.message || String(err) })
+          }
+          return
+        }
+        json(res, 200, { ok: true, config: getStudioConfig() })
+        return
+      }
+
+      if (path === '/api/studio/output-files') {
+        loadStudioConfig(resolvedDataRoot)
+        const cfg = getStudioConfig()
+        json(res, 200, { ok: true, ...listMappedOutputFiles({ rootDir: cfg.outputDir }) })
+        return
+      }
+
+      if (path === '/api/studio/tool-logs') {
+        const limit = Number(url.searchParams.get('limit') || 60)
+        json(res, 200, { ok: true, logs: getToolLogs({ limit }) })
+        return
+      }
+
+      if (path === '/api/studio/logs-stream') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          'Connection': 'keep-alive',
+        })
+        const send = () => {
+          try {
+            res.write(`data: ${JSON.stringify({ ok: true, logs: getToolLogs({ limit: 40 }) })}\n\n`)
+          } catch {}
+        }
+        send()
+        const timer = setInterval(send, 2000)
+        if (typeof timer.unref === 'function') timer.unref()
+        req.on('close', () => { clearInterval(timer); try { res.end() } catch {} })
+        return
+      }
+
+      if (path === '/api/studio/cli-map') {
+        loadStudioConfig(resolvedDataRoot)
+        json(res, 200, { ok: true, ...buildCliMappingSnapshot() })
+        return
+      }
+
+      if (path === '/api/studio/setup-wizard') {
+        loadStudioConfig(resolvedDataRoot)
+        const cfg = getStudioConfig()
+        const diag = typeof runDoctor === 'function' ? await runDoctor().catch(() => null) : null
+        const steps = [
+          { id: 'env', title: '基础环境检测', status: 'ready', detail: '检测 FFmpeg / Chromium / Python / Blender / 字体' },
+          { id: 'output', title: '渲染输出目录', status: cfg.outputDir ? 'done' : 'pending', detail: cfg.outputDir || '未配置' },
+          { id: 'colab', title: 'Colab 远端渲染（可选）', status: cfg.colab?.enabled && cfg.colab?.endpoint ? 'done' : 'optional', detail: cfg.colab?.endpoint || '未配置（不影响本机渲染与本机 AE）' },
+          { id: 'rules', title: '规则与提示词开关', status: 'done', detail: `已启用 ${Object.values(STUDIO_RULE_TOGGLES).filter(r => r.enabled).length} / ${Object.keys(STUDIO_RULE_TOGGLES).length} 项` },
+        ]
+        json(res, 200, { ok: true, steps, doctor: diag, config: cfg })
+        return
+      }
+
+      if (path === '/api/studio/projects-overview') {
+        const rendersDir = join(resolvedDataRoot, 'renders')
+        let cliRuns = []
+        try {
+          const rawCli = await readFile(join(resolvedDataRoot, 'cli-runs.json'), 'utf8')
+          const parsed = JSON.parse(rawCli)
+          if (Array.isArray(parsed)) cliRuns = parsed
+        } catch {}
+        const activeRuns = cliRuns.filter(r => r.status === 'running' || r.status === 'queued').slice(0, 20)
+        const historyCli = cliRuns.filter(r => r.status !== 'running' && r.status !== 'queued').slice(0, 20)
+        const historyProjects = []
+        try {
+          const dirs = await readdir(rendersDir, { withFileTypes: true })
+          for (const d of dirs) {
+            if (!d.isDirectory()) continue
+            const pDir = join(rendersDir, d.name)
+            const files = await readdir(pDir).catch(() => [])
+            historyProjects.push({ name: d.name, folderPath: pDir, files: files.slice(0, 12) })
+          }
+        } catch {}
+        json(res, 200, { ok: true, activeRuns, historyCli, historyProjects })
+        return
+      }
+
+      if (path === '/api/studio/notify-webhook') {
+        if (reqMethod !== 'POST') { json(res, 405, { ok: false, error: 'notify-webhook requires POST with csrf token' }, { allow: 'POST' }); return }
+        const webhookUrl = url.searchParams.get('webhookUrl') || ''
+        const provider = url.searchParams.get('provider') || 'generic'
+        const title = url.searchParams.get('title') || 'DSH Ultimate 3.0 渲染完成'
+        const outputPath = url.searchParams.get('outputPath') || ''
+        const resHook = await sendRenderWebhook({ webhookUrl, provider, title, outputPath })
+        json(res, resHook.ok ? 200 : 400, resHook)
+        return
+      }
+
+      if (path === '/api/studio/open-folder') {
+        const name = String(url.searchParams.get('name') || '').replace(/[^a-zA-Z0-9._-]/g, '')
+        const targetDir = name ? join(resolvedDataRoot, 'renders', name) : join(resolvedDataRoot, 'renders')
+        json(res, 200, { ok: true, folderPath: targetDir, note: '可直接将该路径粘贴到文件管理器或终端打开' })
+        return
+      }
+
+      if (path === '/api/studio/media-roots') {
+        const rootsParam = url.searchParams.get('roots')
+        if (rootsParam !== null && typeof bridge.setMediaRoots === 'function') {
+          if (reqMethod !== 'POST') { json(res, 405, { ok: false, error: 'setMediaRoots requires POST with csrf token' }, { allow: 'POST' }); return }
+          const roots = rootsParam.split(',').map(s => s.trim()).filter(Boolean)
+          const saved = await bridge.setMediaRoots(roots)
+          json(res, 200, { ok: true, mediaRoots: saved })
+          return
+        }
+        const cur = typeof bridge.getMediaRoots === 'function' ? await bridge.getMediaRoots() : []
+        json(res, 200, { ok: true, mediaRoots: cur })
+        return
+      }
+
+      if (path === '/api/studio/events') {
+        const id = String(url.searchParams.get('id') || '').trim().slice(0, 120)
+        if (!id || !/^[a-zA-Z0-9._:-]+$/.test(id)) {
+          json(res, 400, { ok: false, error: 'valid task id is required' })
+          return
+        }
+        const data = await bridge.getTaskEvents({
+          id,
+          after: clampInt(url.searchParams.get('after'), 0, 0, 1_000_000),
+          limit: clampInt(url.searchParams.get('limit'), 50, 1, 80),
+        })
+        json(res, 200, data)
+        return
+      }
+
+      if (path === '/showcase') {
+        const html = buildEffectsShowcaseHtml()
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(html)
+        return
+      }
+
+      if (path === '/api/studio/showcase') {
+        json(res, 200, getEffectsShowcaseCatalog())
+        return
+      }
+
+      if (path === '/api/studio/learning') {
+        await ensureSelfLearningDirs(resolvedDataRoot)
+        const fileParam = url.searchParams.get('file')
+        if (fileParam) {
+          const note = await readLearningNote({ dataRoot: resolvedDataRoot, relativePath: fileParam })
+          json(res, 200, note)
+          return
+        }
+        const cat = url.searchParams.get('category') || ''
+        const listing = await listLearningNotes({ dataRoot: resolvedDataRoot, category: cat })
+        json(res, 200, listing)
+        return
+      }
+
+      if (path === '/tools') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(buildToolsPanelHtml().replace('</head>', `<script>window.__DSH_CSRF_TOKEN__=${JSON.stringify(csrfToken)};</script></head>`))
+        return
+      }
+
+      if (path === '/api/studio/sources') {
+        const action = url.searchParams.get('action') || ''
+        if (['addAudio', 'removeAudio', 'addKazumi', 'removeKazumi'].includes(action) && reqMethod !== 'POST') {
+          json(res, 405, { ok: false, error: 'source mutation requires POST with csrf token' }, { allow: 'POST' }); return
+        }
+        let actionResult = null
+        if (action === 'addAudio') {
+          actionResult = mediaRegistry.addAudioSource({
+            name: url.searchParams.get('name') || '',
+            format: url.searchParams.get('format') || 'musicfree',
+            sourceUrl: url.searchParams.get('sourceUrl') || undefined,
+          })
+        } else if (action === 'removeAudio') {
+          actionResult = mediaRegistry.removeAudioSource(url.searchParams.get('id') || '')
+        } else if (action === 'addKazumi') {
+          actionResult = mediaRegistry.addKazumiRepo({
+            id: url.searchParams.get('id') || '',
+            name: url.searchParams.get('name') || '',
+            indexUrl: url.searchParams.get('indexUrl') || '',
+          })
+        } else if (action === 'removeKazumi') {
+          actionResult = mediaRegistry.removeKazumiRepo(url.searchParams.get('id') || '')
+        }
+        const checkVideo = url.searchParams.get('classifyUrl')
+        const autoPolicy = evaluateAutoMusicPolicy({
+          autoMusicEnabled: Boolean(STUDIO_RULE_TOGGLES.autoMusicSelect?.enabled),
+          userUploadedAudio: url.searchParams.get('userUploadedAudio') === '1',
+          userSpecifiedMusic: url.searchParams.get('userSpecifiedMusic') === '1',
+        })
+        json(res, actionResult && actionResult.ok === false ? 400 : 200, {
+          ...mediaRegistry.snapshot(),
+          actionResult,
+          autoMusicPolicy: autoPolicy,
+          classifiedUrl: checkVideo ? classifyVideoPlatformUrl(checkVideo) : null,
+        })
+        return
+      }
+
+      if (path === '/api/studio/aesthetic-guide') {
+        const hasLoc = url.searchParams.get('hasLocation') === '1'
+        json(res, 200, buildAestheticSearchGuide({
+          comprehensive: Boolean(STUDIO_RULE_TOGGLES.comprehensiveWebSearch?.enabled),
+          hasRealLocation: hasLoc,
+        }))
+        return
+      }
+
+      if (path === '/api/studio/review-notes') {
+        const action = url.searchParams.get('action') || ''
+        if (['add', 'resolve', 'clear'].includes(action) && reqMethod !== 'POST') {
+          json(res, 405, { ok: false, error: 'review-notes mutation requires POST with csrf token' }, { allow: 'POST' }); return
+        }
+        if (action === 'add') {
+          const created = createFrameReviewNote({
+            frame: Number(url.searchParams.get('frame') || 0),
+            fps: Number(url.searchParams.get('fps') || 30),
+            elementSelector: url.searchParams.get('elementSelector') || '',
+            sourceHint: url.searchParams.get('sourceHint') || '',
+            severity: url.searchParams.get('severity') || 'normal',
+            comment: url.searchParams.get('comment') || '',
+          })
+          if (!created.ok) { json(res, 400, created); return }
+          frameReviewNotes.push(created.note)
+        } else if (action === 'resolve') {
+          const target = frameReviewNotes.find(n => n.id === url.searchParams.get('id'))
+          if (target) target.status = 'resolved'
+        } else if (action === 'clear') {
+          frameReviewNotes.length = 0
+        }
+        json(res, 200, {
+          ok: true,
+          summary: summarizeReviewNotes(frameReviewNotes),
+          notes: frameReviewNotes,
+        })
+        return
+      }
+
+      if (path === '/api/studio/webchannel') {
+        const cfg = resolveWebChannelConfig()
+        const maxRounds = Number(url.searchParams.get('maxRounds') ?? 2)
+        json(res, 200, {
+          ok: true,
+          policyStatus: 'integrated-webchannel-and-loop',
+          proxy: cfg.proxy,
+          channels: Object.values(cfg.channels).map(c => ({ id: c.id, label: c.label, port: c.port, host: c.host, service: c.service })),
+          exitCodes: WEBCHANNEL_EXIT_CODES,
+          pipeline: buildWebChannelPipelinePlan({ engines: ['gpt', 'gemini'], maxRounds }),
+          loopPreview: createLoopRoundPlan({ cwd: '.', roundDir: 'rounds', startRound: 1, maxRounds: Math.min(3, Math.max(1, maxRounds)), dryRun: true }),
+        })
+        return
+      }
+
+      if (path === '/api/studio/blender-qa') {
+        const arcStartDeg = Number(url.searchParams.get('arcStartDeg') ?? -20)
+        const arcEndDeg = Number(url.searchParams.get('arcEndDeg') ?? 70)
+        const views = Number(url.searchParams.get('views') ?? 5)
+        const ungrounded = url.searchParams.get('ungrounded') === '1'
+        const hasHeroFace = url.searchParams.get('hasHeroFace') !== '0'
+        const demoObjects = [
+          { name: 'hero_desk', sizeM: { x: 1.4, y: 0.7, z: 0.75 }, positionM: { x: 0, y: 0, z: 0 } },
+          { name: 'studio_lamp', sizeM: { x: 0.22, y: 0.22, z: 0.45 }, positionM: { x: 0.45, y: 0.1, z: 0.75 }, grounded: false },
+        ]
+        json(res, 200, {
+          ok: true,
+          rules: BLENDER_LOOKDEV_RULES,
+          sampleValidation: validateBlenderSceneSpec(demoObjects, { ungrounded }),
+          arcPlan: buildBlenderCameraArcAuditPlan({ arcStartDeg, arcEndDeg, views, hasHeroFace }),
+        })
+        return
+      }
+
+      if (path === '/api/studio/contracts') {
+        const contractId = url.searchParams.get('contractId') || ''
+        const platform = url.searchParams.get('platform') || 'bilibili'
+        let preview = null
+        if (contractId === 'platform-export') {
+          preview = buildFfmpegContractArgs('platform-export', { input: 'master.mp4', output: `export_${platform}.mp4`, platform })
+        } else if (contractId === 'contact-sheet') {
+          preview = buildFfmpegContractArgs('contact-sheet', { input: 'master.mp4', output: 'contact_sheet.png', cols: 4, rows: 3 })
+        } else if (contractId === 'loudnorm') {
+          preview = buildFfmpegContractArgs('loudnorm', { input: 'master.mp4', output: 'master_loudnorm.mp4' })
+        }
+        json(res, 200, {
+          ok: true,
+          verbs: AGENT_RENDER_VERBS,
+          contracts: listFfmpegToolContracts(),
+          platforms: Object.keys(PLATFORM_EXPORT_PRESETS),
+          selfReviewChecklist: SELF_REVIEW_CHECKLIST,
+          jianyingEditOps: JIANYING_ALLOWED_EDIT_OPS,
+          preview,
+        })
+        return
+      }
+
+      if (path === '/api/studio/camera-previs') {
+        const moveId = url.searchParams.get('moveId') || 'CAM06-Orbit'
+        const routeType = url.searchParams.get('route') || 'pill-video'
+        json(res, 200, {
+          ok: true,
+          referenceRepo: CAMERA_PREVIS_REFERENCE_REPO,
+          moves: CINEMATIC_CAMERA_MOVES,
+          prompt: buildPrevisCameraPrompt({ moveId, route: routeType }),
+        })
+        return
+      }
+
+      if (path === '/api/studio/atomstudy') {
+        json(res, 200, {
+          ok: true,
+          module: 'dsh-atomstudy',
+          integratedIntoMainWebUi: true,
+          separateWebUiDisabled: true,
+          capabilities: [
+            '动效公式/逻辑/参数拆解',
+            '画面模糊度与精度变化识别',
+            '快速变化动效与黑白闪烁冲击动画逻辑归因',
+            '3D 动效层次表达与转场逻辑归纳',
+            '音频要素对齐与运镜去 AI 感学习',
+          ],
+          crossEndBridgeStatus: 'integrated-webchannel-and-loop',
+          videoMdSample: url.searchParams.get('demo') === '1' && url.searchParams.get('format') === 'videomd'
+            ? formatLayeredVideoMd(buildDeepStudyReport({
+                frameStats: [{ meanLuma: 245, meanSat: 0.01 }, { meanLuma: 18, meanSat: 0.01 }, { meanLuma: 242, meanSat: 0.02 }],
+                sharpnessCurve: [100, 22, 96],
+                motionDeltas: [2, 46, 28, 12, 2],
+                fps: 30,
+                audioMeta: { bpm: 128 },
+              }), { title: 'Auto Study Demo' })
+            : null,
+          deepReportSample: url.searchParams.get('demo') === '1'
+            ? buildDeepStudyReport({
+                frameStats: [{ meanLuma: 245, meanSat: 0.01 }, { meanLuma: 18, meanSat: 0.01 }, { meanLuma: 242, meanSat: 0.02 }],
+                sharpnessCurve: [100, 22, 96],
+                motionDeltas: [2, 46, 28, 12, 2],
+                audioMeta: { bpm: 128, key: 'Am', loudnessLufs: -14.0 },
+              })
+            : null,
+        })
+        return
+      }
+
+      json(res, 404, { ok: false, error: 'not found' })
+    } catch (error) {
+      json(res, 500, { ok: false, error: sanitizeErrorMessage(error) })
+    }
+  })
+
+  server.requestTimeout = 15000
+  server.headersTimeout = 10000
+  server.keepAliveTimeout = 5000
+
+  await new Promise((resolve, reject) => {
+    const onError = (err) => { server.off('listening', onListen); reject(err) }
+    const onListen = () => { server.off('error', onError); resolve() }
+    server.once('error', onError)
+    server.once('listening', onListen)
+    server.listen(safePort, safeHost)
+  })
+  server.unref()
+
+  const addr = server.address()
+  const actualPort = typeof addr === 'object' && addr ? addr.port : safePort
+  const url = `http://${safeHost}:${actualPort}/`
+
+  const handle = {
+    host: safeHost,
+    port: actualPort,
+    url,
+    resourceStatus: resources,
+    getDiagnostics: getDiagnosticsPayload,
+    webUi: {
+      ok: resources.ok,
+      baseUrl: url,
+      dashboard: url,
+      diagnostics: `${url}api/studio/diagnostics`,
+      plugins: `${url}api/studio/plugins`,
+      workflows: `${url}api/studio/workflows`,
+      health: `${url}api/studio/health`,
+    },
+    server,
+    close: () => new Promise((resolve) => {
+      if (singletonKey && ACTIVE_SERVERS.get(singletonKey) === handle) ACTIVE_SERVERS.delete(singletonKey)
+      try {
+        server.closeAllConnections?.()
+        server.close(() => resolve())
+      } catch {
+        resolve()
+      }
+    }),
+  }
+  if (singletonKey) ACTIVE_SERVERS.set(singletonKey, handle)
+  return handle
+}
