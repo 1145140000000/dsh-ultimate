@@ -19,4 +19,4 @@
 - **不自建独立的飞书“批奏折”审批中台与 Webhook 事件总线**：当前为个人/小规模插件迭代，无需维护重型多端审批与多机常驻集群。
 - **不在无外链或本地临时场景中强制 `pack_all()` 失败报错**：`packAssets` 默认保持 `false`，显式开启时用 `try/except` 兜底。
 - **不直接覆写用户源 `.blend` 文件**：自动修改一律保留独立快照/预览工程。
-- **不在优化分支中移除 `dsh-aipj-preset/` 或既有导出符号**：如 `buildThreeJsCinemaSceneScript()`、`dsh-aipj-preset/package.json`。
+- **不移除既有公开导出符号**：如 `buildThreeJsCinemaSceneScript()`。

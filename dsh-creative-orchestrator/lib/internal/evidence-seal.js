@@ -4,7 +4,7 @@
  *
  * Threat model (explicit, honest):
  * - Enforced boundary: public API callers, MCP tool JSON payloads, and
- *   consumers importing `@local/dsh-creative-orchestrator` or
+ *   consumers importing `dsh-ultimate-creative-orchestrator` or
  *   `lib/evidence-trust.js` CANNOT call seal/register/sign helpers, CANNOT
  *   self-promote `trustLevel` / `trusted`, and CANNOT tamper with a persisted
  *   HMAC-protected ledger without detection.

@@ -7,7 +7,7 @@
  * sync files -> ask DSH's HMR service to reconcile/reload the profile plugin.
  *
  * No token is persisted. A token may be passed explicitly or via
- * DSH_ULTIMATE_GITHUB_TOKEN / GITHUB_TOKEN.
+ * DSH_ULTIMATE_GITHUB_TOKEN / GITHUB_TOKEN / GH_TOKEN.
  */
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -22,6 +22,101 @@ export const PACKAGE_SUBDIR = 'dsh-creative-orchestrator'
 export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 const API_VERSION = '2022-11-28'
 const PRESERVE = new Set(['node_modules', '.git'])
+export const DEFAULT_CACHE_TTL_MS = 10 * 60 * 1000
+const API_CACHE = new Map()
+
+export function clearGithubUpdaterCache() {
+  API_CACHE.clear()
+}
+
+function formatRateLimitReset(resetHeader) {
+  const sec = Number(resetHeader)
+  if (!Number.isFinite(sec) || sec <= 0) return '约 1 小时内'
+  const date = new Date(sec * 1000)
+  if (Number.isNaN(date.getTime())) return '约 1 小时内'
+  const pad = n => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function isRateLimitResponse(response) {
+  if (!response) return false
+  if (response.status === 429) return true
+  if (response.status === 403) {
+    const rem = response.headers?.get?.('x-ratelimit-remaining')
+    if (rem === '0') return true
+    return true
+  }
+  return false
+}
+
+function buildRateLimitError(response, url) {
+  const resetAt = formatRateLimitReset(response?.headers?.get?.('x-ratelimit-reset'))
+  const err = new Error(`GitHub API 触发限流（HTTP ${response?.status || 403}），预计 ${resetAt} 重置。建议配置可选环境变量 GITHUB_TOKEN（或 GH_TOKEN）提升额度，或稍后/切换网络出口再试。`)
+  err.code = 'GITHUB_RATE_LIMITED'
+  err.status = response?.status || 403
+  err.resetAt = resetAt
+  err.url = url
+  return err
+}
+
+function decodeXmlEntities(text) {
+  return String(text || '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+}
+
+export function parseReleasesAtom(xmlText, repo, { allowPrerelease = false } = {}) {
+  const xml = String(xmlText || '')
+  const entries = xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) || []
+  const candidates = []
+  for (const entry of entries) {
+    const linkMatch = /<link[^>]+href=["']([^"']+)["'][^>]*>/i.exec(entry)
+    const htmlUrl = linkMatch ? decodeXmlEntities(linkMatch[1]) : null
+    const idMatch = /<id>([\s\S]*?)<\/id>/i.exec(entry)
+    const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(entry)
+    const updatedMatch = /<(?:updated|published)>([\s\S]*?)<\/(?:updated|published)>/i.exec(entry)
+    const contentMatch = /<content[^>]*>([\s\S]*?)<\/content>/i.exec(entry)
+    let tag = ''
+    if (htmlUrl) {
+      const m = /\/releases\/tag\/([^/?#]+)/i.exec(htmlUrl)
+      if (m) tag = decodeURIComponent(m[1])
+    }
+    if (!tag && idMatch) {
+      const rawId = decodeXmlEntities(idMatch[1]).trim()
+      const parts = rawId.split('/')
+      tag = parts[parts.length - 1] || ''
+    }
+    if (!tag && titleMatch) tag = decodeXmlEntities(titleMatch[1]).trim()
+    const version = normalizeTagVersion(tag)
+    if (!tag || !version) continue
+    const pre = isPrerelease(version)
+    if (!allowPrerelease && pre) continue
+    const name = titleMatch ? decodeXmlEntities(titleMatch[1]).trim() : tag
+    const publishedAt = updatedMatch ? decodeXmlEntities(updatedMatch[1]).trim() : null
+    const body = contentMatch
+      ? decodeXmlEntities(contentMatch[1]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 4000)
+      : ''
+    candidates.push(normalizeRelease({
+      tag_name: tag,
+      name,
+      html_url: htmlUrl || `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`,
+      published_at: publishedAt,
+      prerelease: pre,
+      draft: false,
+      body,
+      source: 'atom-fallback',
+      assets: [],
+      tarball_url: `https://codeload.github.com/${repo}/tar.gz/refs/tags/${encodeURIComponent(tag)}`,
+      zipball_url: `https://codeload.github.com/${repo}/zip/refs/tags/${encodeURIComponent(tag)}`,
+    }, repo))
+  }
+  const semverCandidates = candidates.filter(item => parseSemver(item.version))
+  semverCandidates.sort((a, b) => compareVersions(b.version, a.version) || 0)
+  return semverCandidates[0] || candidates[0] || null
+}
 
 export function normalizeRepo(repo) {
   const value = String(repo || DEFAULT_REPO).trim()
@@ -112,7 +207,7 @@ export function apiHeaders(token, accept = 'application/vnd.github+json') {
 }
 
 function resolveToken(options = {}) {
-  return options.token || process.env.DSH_ULTIMATE_GITHUB_TOKEN || process.env.GITHUB_TOKEN || ''
+  return options.token || process.env.DSH_ULTIMATE_GITHUB_TOKEN || process.env.GITHUB_TOKEN || process.env.GH_TOKEN || ''
 }
 
 function resolveFetch(options = {}) {
@@ -123,17 +218,89 @@ function resolveFetch(options = {}) {
 
 async function githubJson(url, options = {}) {
   const fetchImpl = resolveFetch(options)
+  const token = resolveToken(options)
+  const cacheTtlMs = Number.isFinite(Number(options.cacheTtlMs)) ? Math.max(0, Number(options.cacheTtlMs)) : DEFAULT_CACHE_TTL_MS
+  const cacheKey = `${url}|auth:${token ? '1' : '0'}`
+  const useCache = !options.noCache && cacheTtlMs > 0
+  const now = Date.now()
+  const cached = useCache ? API_CACHE.get(cacheKey) : null
+  if (cached && cached.expiresAt > now) {
+    return { status: cached.status, data: cached.data, fromCache: true, cacheHit: 'ttl' }
+  }
+  const headers = apiHeaders(token)
+  if (useCache && cached?.etag) {
+    headers['if-none-match'] = cached.etag
+  }
   const response = await fetchImpl(url, {
-    headers: apiHeaders(resolveToken(options)),
+    headers,
     redirect: 'follow',
     signal: AbortSignal.timeout(options.timeoutMs || 30000),
   })
+  if (response.status === 304 && cached) {
+    cached.expiresAt = now + cacheTtlMs
+    API_CACHE.set(cacheKey, cached)
+    return { status: 304, data: cached.data, fromCache: true, cacheHit: 'etag-304' }
+  }
   if (response.status === 404) return { status: 404, data: null }
+  if (isRateLimitResponse(response)) {
+    throw buildRateLimitError(response, url)
+  }
   if (!response.ok) {
     const body = await response.text().catch(() => '')
-    throw new Error(`GitHub API ${response.status} for ${url}: ${body.slice(0, 300)}`)
+    throw new Error(`GitHub API 请求失败（HTTP ${response.status}）${body ? '：' + body.slice(0, 180) : ''}`)
   }
-  return { status: response.status, data: await response.json() }
+  const data = await response.json()
+  if (useCache) {
+    API_CACHE.set(cacheKey, {
+      status: response.status,
+      data,
+      etag: response.headers?.get?.('etag') || null,
+      expiresAt: now + cacheTtlMs,
+    })
+  }
+  return { status: response.status, data, fromCache: false }
+}
+
+async function fetchReleasesAtomFallback(repo, options = {}) {
+  const fetchImpl = resolveFetch(options)
+  const atomUrl = `https://github.com/${repo}/releases.atom`
+  const response = await fetchImpl(atomUrl, {
+    headers: { accept: 'application/atom+xml,application/xml;q=0.9,*/*;q=0.8', 'user-agent': 'dsh-ultimate-updater' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(options.timeoutMs || 20000),
+  })
+  if (!response.ok) return null
+  const xml = await response.text()
+  return parseReleasesAtom(xml, repo, { allowPrerelease: Boolean(options.allowPrerelease) })
+}
+
+async function fetchLatestRedirectFallback(repo, options = {}) {
+  const fetchImpl = resolveFetch(options)
+  const latestUrl = `https://github.com/${repo}/releases/latest`
+  const response = await fetchImpl(latestUrl, {
+    headers: { 'user-agent': 'dsh-ultimate-updater' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(options.timeoutMs || 20000),
+  })
+  const loc = response.headers?.get?.('location') || ''
+  const match = /\/releases\/tag\/([^/?#]+)/i.exec(loc)
+  if (!match) return null
+  const tag = decodeURIComponent(match[1])
+  const version = normalizeTagVersion(tag)
+  if (!version) return null
+  return normalizeRelease({
+    tag_name: tag,
+    name: tag,
+    html_url: `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`,
+    published_at: null,
+    prerelease: isPrerelease(version),
+    draft: false,
+    body: '',
+    source: 'redirect-fallback',
+    assets: [],
+    tarball_url: `https://codeload.github.com/${repo}/tar.gz/refs/tags/${encodeURIComponent(tag)}`,
+    zipball_url: `https://codeload.github.com/${repo}/zip/refs/tags/${encodeURIComponent(tag)}`,
+  }, repo)
 }
 
 function normalizeRelease(release, repo) {
@@ -165,48 +332,78 @@ function normalizeRelease(release, repo) {
 async function resolveLatestRelease(repo, options = {}) {
   const allowPrerelease = Boolean(options.allowPrerelease)
   let latestError = null
+  let rateLimited = false
   try {
     const latest = await githubJson(`https://api.github.com/repos/${repo}/releases/latest`, options)
-    if (latest.status !== 404 && latest.data) return normalizeRelease(latest.data, repo)
-  } catch (error) {
-    latestError = error
-  }
-  try {
-    const listed = await githubJson(`https://api.github.com/repos/${repo}/releases?per_page=20`, options)
-    if (listed.data && Array.isArray(listed.data)) {
-      const candidates = listed.data
-        .filter(item => item && !item.draft && (allowPrerelease || !item.prerelease))
-        .map(item => normalizeRelease(item, repo))
-      const semverCandidates = candidates.filter(item => parseSemver(item.version))
-      semverCandidates.sort((a, b) => compareVersions(b.version, a.version) || 0)
-      if (semverCandidates[0]) return semverCandidates[0]
-      if (candidates[0]) return candidates[0]
+    if (latest.status !== 404 && latest.data) {
+      const rel = normalizeRelease(latest.data, repo)
+      if (latest.fromCache) rel.cacheHit = latest.cacheHit || 'cache'
+      return rel
     }
   } catch (error) {
     latestError = error
+    if (error?.code === 'GITHUB_RATE_LIMITED') rateLimited = true
   }
-  try {
-    const tags = await githubJson(`https://api.github.com/repos/${repo}/tags?per_page=50`, options)
-    if (tags.data && Array.isArray(tags.data)) {
-      const candidates = tags.data
-        .map(item => ({ tag: item.name, version: normalizeTagVersion(item.name) }))
-        .filter(item => parseSemver(item.version) && (allowPrerelease || !isPrerelease(item.version)))
-      candidates.sort((a, b) => compareVersions(b.version, a.version) || 0)
-      if (candidates[0]) {
-        const tag = candidates[0].tag
-        return normalizeRelease({
-          tag_name: tag,
-          name: tag,
-          html_url: `https://github.com/${repo}/tree/${encodeURIComponent(tag)}`,
-          source: 'tag',
-          assets: [],
-          tarball_url: `https://api.github.com/repos/${repo}/tarball/${encodeURIComponent(tag)}`,
-          zipball_url: `https://api.github.com/repos/${repo}/zipball/${encodeURIComponent(tag)}`,
-        }, repo)
+  if (!rateLimited) {
+    try {
+      const listed = await githubJson(`https://api.github.com/repos/${repo}/releases?per_page=10`, options)
+      if (listed.data && Array.isArray(listed.data)) {
+        const candidates = listed.data
+          .filter(item => item && !item.draft && (allowPrerelease || !item.prerelease))
+          .map(item => normalizeRelease(item, repo))
+        const semverCandidates = candidates.filter(item => parseSemver(item.version))
+        semverCandidates.sort((a, b) => compareVersions(b.version, a.version) || 0)
+        if (semverCandidates[0]) return semverCandidates[0]
+        if (candidates[0]) return candidates[0]
       }
+    } catch (error) {
+      latestError = error
+      if (error?.code === 'GITHUB_RATE_LIMITED') rateLimited = true
     }
-  } catch (error) {
-    latestError = latestError || error
+  }
+  if (!rateLimited) {
+    try {
+      const tags = await githubJson(`https://api.github.com/repos/${repo}/tags?per_page=20`, options)
+      if (tags.data && Array.isArray(tags.data)) {
+        const candidates = tags.data
+          .map(item => ({ tag: item.name, version: normalizeTagVersion(item.name) }))
+          .filter(item => parseSemver(item.version) && (allowPrerelease || !isPrerelease(item.version)))
+        candidates.sort((a, b) => compareVersions(b.version, a.version) || 0)
+        if (candidates[0]) {
+          const tag = candidates[0].tag
+          return normalizeRelease({
+            tag_name: tag,
+            name: tag,
+            html_url: `https://github.com/${repo}/tree/${encodeURIComponent(tag)}`,
+            source: 'tag',
+            assets: [],
+            tarball_url: `https://api.github.com/repos/${repo}/tarball/${encodeURIComponent(tag)}`,
+            zipball_url: `https://api.github.com/repos/${repo}/zipball/${encodeURIComponent(tag)}`,
+          }, repo)
+        }
+      }
+    } catch (error) {
+      latestError = latestError || error
+      if (error?.code === 'GITHUB_RATE_LIMITED') rateLimited = true
+    }
+  }
+  if (rateLimited) {
+    try {
+      const atomRel = await fetchReleasesAtomFallback(repo, options)
+      if (atomRel) {
+        atomRel.source = 'atom-fallback'
+        atomRel.notice = 'GitHub REST API 触发限流，已自动回退至免限流 releases.atom 获取最新版本信息。'
+        return atomRel
+      }
+    } catch {}
+    try {
+      const redirRel = await fetchLatestRedirectFallback(repo, options)
+      if (redirRel) {
+        redirRel.source = 'redirect-fallback'
+        redirRel.notice = 'GitHub REST API 触发限流，已通过 /releases/latest 重定向获取最新版本信息。'
+        return redirRel
+      }
+    } catch {}
   }
   if (latestError) throw latestError
   return null
@@ -215,7 +412,24 @@ async function resolveLatestRelease(repo, options = {}) {
 export async function checkForUpdate(options = {}) {
   const repo = normalizeRepo(options.repo)
   const currentVersion = String(options.currentVersion || '').trim()
-  const release = await resolveLatestRelease(repo, options)
+  let release = null
+  try {
+    release = await resolveLatestRelease(repo, options)
+  } catch (error) {
+    if (error?.code === 'GITHUB_RATE_LIMITED') {
+      return {
+        ok: false,
+        repo,
+        currentVersion,
+        updateAvailable: false,
+        rateLimited: true,
+        resetAt: error.resetAt || null,
+        error: error.message,
+        hint: '可在环境变量中设置可选 GITHUB_TOKEN（或 GH_TOKEN）以提高 GitHub API 配额，或稍后重试。',
+      }
+    }
+    throw error
+  }
   if (!release) {
     return {
       ok: false,
@@ -236,6 +450,9 @@ export async function checkForUpdate(options = {}) {
     currentVersion,
     latestVersion: release.version,
     updateAvailable,
+    ...(release.source === 'atom-fallback' || release.source === 'redirect-fallback' ? { sourceKind: release.source, rateLimitFallback: true } : { sourceKind: release.source || 'release' }),
+    ...(release.cacheHit ? { cacheHit: release.cacheHit } : {}),
+    ...(release.notice ? { notice: release.notice } : {}),
     release: {
       tag: release.tag,
       version: release.version,
@@ -334,6 +551,22 @@ export async function extractArchive(archivePath, format, destination) {
   if (!entries.length) throw new Error('archive is empty')
   for (const entry of entries) assertSafeArchiveEntry(entry)
   await mkdir(destination, { recursive: true })
+  if (format !== 'zip') {
+    const verbose = execFileSync('tar', ['-tvzf', archivePath], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    for (const line of verbose.split(/\r?\n/)) {
+      if (!line || (!line.startsWith('l') && !line.startsWith('h'))) continue
+      const arrowIdx = line.indexOf(' -> ')
+      if (arrowIdx !== -1) {
+        const target = line.slice(arrowIdx + 4).trim()
+        assertSafeArchiveEntry(target)
+      }
+      const linkIdx = line.indexOf(' link to ')
+      if (linkIdx !== -1) {
+        const target = line.slice(linkIdx + 9).trim()
+        assertSafeArchiveEntry(target)
+      }
+    }
+  }
   try {
     if (format === 'zip') {
       execFileSync('unzip', ['-qq', '-o', archivePath, '-d', destination], { stdio: 'pipe' })
@@ -692,9 +925,13 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
 
   const rollback = async (options = {}) => {
     const backups = await listBackups(backupsRoot)
+    const resolvedBackupsRoot = resolve(backupsRoot)
     const chosen = options.backupDir
       ? { dir: resolve(options.backupDir), name: options.backupDir }
       : backups[0]
+    if (options.backupDir && chosen.dir !== resolvedBackupsRoot && !chosen.dir.startsWith(resolvedBackupsRoot + sep)) {
+      return { ok: false, error: 'backupDir must stay inside backupsRoot', backupsRoot }
+    }
     if (!chosen || !existsSync(join(chosen.dir, 'package.json'))) {
       return { ok: false, error: 'no backup available', backupsRoot, backups }
     }

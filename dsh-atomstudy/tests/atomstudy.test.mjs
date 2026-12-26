@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 
 test('dsh-atomstudy package & entrypoint export valid Cordis plugin contract', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
-  assert.equal(pkg.name, '@local/dsh-atomstudy')
+  assert.equal(pkg.name, 'dsh-ultimate-atomstudy')
   const ver = pkg.peerDependencies?.['@deepseek-ai/schemastery'] || pkg.dependencies?.['@deepseek-ai/schemastery']
   assert.ok(ver && ver !== '*', 'schemastery version must be locked')
 

@@ -19,8 +19,8 @@ node "$DIR/tools/load-test.mjs"
 
 echo
 echo "== 3/4 profile 组合检查 =="
-PATH="/home/jeson/项目/deepseek-harness/node_modules/.bin:$PATH" dsh --profile web --dump-config 2>/dev/null \
-  | grep -n -A2 "@local/dsh-svg-motion" | head -6 || echo "  ⚠ 未在 profile 组合里找到本插件（可能未安装）"
+PATH="~/deepseek-harness/node_modules/.bin:$PATH" dsh --profile web --dump-config 2>/dev/null \
+  | grep -n -A2 "dsh-ultimate-svg-motion" | head -6 || echo "  ⚠ 未在 profile 组合里找到本插件（可能未安装）"
 
 echo
 echo "== 3/3 工作流、规划与验收测试 =="

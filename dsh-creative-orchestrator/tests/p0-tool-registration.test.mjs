@@ -47,7 +47,7 @@ function createSpyCtx({ failOnTool = null, omitToolsRegister = false } = {}) {
   return ctx
 }
 
-test('P0 Full mode: four-layer toolRegistration & identity table reconcile all 265 tools with zero anomalies', async t => {
+test('P0 Full mode: four-layer toolRegistration & identity table reconcile all 269 tools with zero anomalies', async t => {
   const root = await mkdtemp(join(tmpdir(), 'dsh-p0-full-'))
   t.after(() => rm(root, { recursive: true, force: true }))
 
@@ -62,17 +62,17 @@ test('P0 Full mode: four-layer toolRegistration & identity table reconcile all 2
 
   for (const reg of [status.toolRegistration, diag.toolRegistration]) {
     assert.equal(reg.surface, 'full')
-    assert.equal(reg.expectedCount, 265)
-    assert.equal(reg.attemptedCount, 265)
-    assert.equal(reg.registeredCount, 265)
+    assert.equal(reg.expectedCount, 269)
+    assert.equal(reg.attemptedCount, 269)
+    assert.equal(reg.registeredCount, 269)
     assert.equal(reg.failedCount, 0)
     assert.equal(reg.skippedCount, 0)
     assert.equal(reg.hostRegisterAvailable, true)
     assert.equal(reg.registrationComplete, true)
-    assert.equal(reg.layers.A_definition.definedCount, 265)
-    assert.equal(reg.layers.B_pluginLifecycle.attemptedCount, 265)
-    assert.equal(reg.layers.C_hostRegister.registeredCount, 265)
-    assert.equal(reg.layers.C_hostRegister.disposerReturnedCount, 265)
+    assert.equal(reg.layers.A_definition.definedCount, 269)
+    assert.equal(reg.layers.B_pluginLifecycle.attemptedCount, 269)
+    assert.equal(reg.layers.C_hostRegister.registeredCount, 269)
+    assert.equal(reg.layers.C_hostRegister.disposerReturnedCount, 269)
     assert.equal(reg.layers.D_sessionVisibility.observed, false)
   }
 
@@ -81,7 +81,7 @@ test('P0 Full mode: four-layer toolRegistration & identity table reconcile all 2
   assert.deepEqual(anomalies.caseCollisions, [])
   assert.deepEqual(anomalies.missingFromDefinition, [])
   assert.deepEqual(anomalies.unmappedRegistryIds, [])
-  assert.equal(diag.toolRegistration.identityTable.length, 265)
+  assert.equal(diag.toolRegistration.identityTable.length, 269)
 
   for (const regId of ORCHESTRATOR_REGISTRY_IDS) {
     const row = diag.toolRegistration.identityTable.find(r => r.registryToolId === regId)

@@ -1,4 +1,4 @@
-# DSH Ultimate 2.0 — Motion Intelligence R2
+# DSH Ultimate 3.0 — Motion Intelligence
 
 ## Scope
 

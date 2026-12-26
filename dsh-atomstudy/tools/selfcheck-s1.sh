@@ -41,7 +41,7 @@ check_stream() {
   done
 }
 
-VIDEO="${1:-${ATOMSTUDY_VIDEO:-/home/jeson/下载/路辰_概念片_v1.mp4}}"
+VIDEO="${1:-${ATOMSTUDY_VIDEO:-$HOME/videos/sample.mp4}}"
 TMP="$(mktemp -d)"
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT

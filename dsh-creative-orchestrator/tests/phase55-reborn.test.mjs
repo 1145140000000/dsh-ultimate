@@ -113,9 +113,9 @@ test('phase55: unified quality-pipeline enforces all gates in guided mode and wa
   assert.ok(studio.warnings.length >= 4)
 })
 
-test('phase55: all 4 version metadata files stay aligned to 3.0.0-phase55', () => {
+test('phase55: all 4 version metadata files stay aligned to 3.0.0', () => {
   const repoRoot = resolve(new URL('../..', import.meta.url).pathname)
-  const ver = '3.0.0-phase55'
+  const ver = '3.0.0'
   assert.equal(readFileSync(resolve(repoRoot, 'VERSION'), 'utf8').trim(), ver)
   assert.equal(readFileSync(resolve(repoRoot, 'dsh-creative-orchestrator/VERSION'), 'utf8').trim(), ver)
   assert.equal(JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')).version, ver)

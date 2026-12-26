@@ -15,7 +15,7 @@
 # 改设置即时生效（槽位与工具都以函数/工厂形式注册），无需重启。
 - insert:
     - id: dsh-svg-motion
-      name: '@local/dsh-svg-motion'
+      name: 'dsh-ultimate-svg-motion'
       config:
         masterEnabled: true      # 总开关
         enableSkill: true            # 技能注入总开关

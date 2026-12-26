@@ -11,7 +11,7 @@ test('phase19 CI workflow enforces concurrency, required packages, and bpy py_co
   const ciPath = join(rootDir, '.github', 'workflows', 'ci.yml')
   const ci = readFileSync(ciPath, 'utf8')
   assert.ok(ci.includes('concurrency:'))
-  assert.ok(ci.includes('dsh-aipj-preset/package.json'))
+  assert.ok(ci.includes('dsh-creative-orchestrator/package.json'))
   assert.ok(ci.includes('python3 -m py_compile'))
   assert.ok(ci.includes('verify-release.mjs --check-only'))
 })

@@ -1,6 +1,6 @@
 (() => {
   try {
-    /* atomstudy（@local/dsh-atomstudy）客户端半边
+    /* atomstudy（dsh-ultimate-atomstudy）客户端半边
      *
      * 一处渲染：
      *   settings.section → 「设置 → atomstudy」一页，五个分项：
@@ -12,7 +12,7 @@
      * 客户端不落盘、不读密钥；深色 + 液态玻璃，全部内联样式，零外部资源。
      */
     window.__ModuleLoader__.load({
-      id: "@local/dsh-atomstudy",
+      id: "dsh-ultimate-atomstudy",
       factory: (require) => {
         var module = { exports: {} };
         var exports = module.exports;
@@ -367,7 +367,7 @@
           );
         }
 
-        exports.name = "@local/dsh-atomstudy";
+        exports.name = "dsh-ultimate-atomstudy";
         exports.inject = ["slots"];
         exports.apply = apply;
         return module.exports;

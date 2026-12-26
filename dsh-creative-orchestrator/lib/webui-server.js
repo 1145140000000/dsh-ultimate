@@ -215,9 +215,12 @@ function loadDashboardHtml(resources, csrfToken = '') {
   window.__DSH_ASSET_URL__ = (rel) => isHostProxy
     ? ('/api/dsh-creative-orchestrator/asset?file=' + encodeURIComponent(rel))
     : ('/assets/themes/nachoneko/' + rel);
-  const apiUrl = (ep) => isHostProxy
-    ? ('/api/dsh-creative-orchestrator/studio-api?endpoint=' + encodeURIComponent(ep))
-    : ep;
+  const apiUrl = (ep) => {
+    if (ep.startsWith('/api/studio/update')) return isHostProxy ? '/api/dsh-creative-orchestrator/update' : '/api/studio/update';
+    return isHostProxy
+      ? ('/api/dsh-creative-orchestrator/studio-api?endpoint=' + encodeURIComponent(ep))
+      : ep;
+  };
   const csrfToken = ${JSON.stringify(csrfToken)};
   window.__DSH_CSRF_TOKEN__ = csrfToken;
   const req = async (ep, opts = {}) => {
@@ -261,6 +264,7 @@ export async function startCreativeWebUiServer({
   port = 0,
   allowNonLoopback = false,
   createDashboardBridge,
+  updater = null,
   store = null,
   config = null,
   dataRoot = null,
@@ -301,6 +305,7 @@ export async function startCreativeWebUiServer({
     '/api/studio/sources',
     '/api/studio/review-notes',
     '/api/studio/notify-webhook',
+    '/api/studio/update',
   ])
 
   const server = createServer(async (req, res) => {
@@ -492,6 +497,33 @@ export async function startCreativeWebUiServer({
           memoryRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
           nodeVersion: process.version,
         })
+        return
+      }
+
+      if (path === '/api/studio/update') {
+        try {
+          if (reqMethod === 'POST') {
+            let body = ''
+            for await (const chunk of req) {
+              body += chunk
+              if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+            }
+            let parsed = {}
+            try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+            const action = String(parsed.action || 'check')
+            let result
+            if (action === 'apply') result = await updater?.apply?.({ includeNotes: true, dryRun: parsed.dryRun === true, force: parsed.force === true, allowPrerelease: parsed.allowPrerelease === true, timeoutMs: parsed.timeoutMs })
+            else if (action === 'rollback') result = await updater?.rollback?.({ backupDir: parsed.backupDir || undefined })
+            else if (action === 'status') result = await updater?.status?.()
+            else result = await updater?.check?.({ includeNotes: true, allowPrerelease: parsed.allowPrerelease === true, timeoutMs: parsed.timeoutMs })
+            json(res, 200, result || { ok: false, error: 'updater unavailable' })
+            return
+          }
+          const status = await updater?.status?.()
+          json(res, 200, status || { ok: false, error: 'updater unavailable' })
+        } catch (err) {
+          json(res, 500, { ok: false, error: String(err?.message || err) })
+        }
         return
       }
 
@@ -800,11 +832,8 @@ export async function startCreativeWebUiServer({
         const dedupMap = new Map()
         for (const r of filteredActive) {
           const key = `${r.command || 'cli'}|${r.stage || r.status || ''}|${r.percent ?? 0}|${r.topic || ''}|${r.outPath || ''}`
-          if (dedupMap.has(key)) {
-            dedupMap.get(key).repeatCount += 1
-          } else {
-            dedupMap.set(key, { ...r, repeatCount: 1 })
-          }
+          if (dedupMap.has(key)) dedupMap.get(key).repeatCount += 1
+          else dedupMap.set(key, { ...r, repeatCount: 1 })
         }
         const activeRuns = [...dedupMap.values()].slice(0, 20)
         const hiddenProbeRunsCount = rawActive.length - rawActive.filter(r => !isProbeName(r.topic || r.outPath || r.id || '')).length

@@ -1,4 +1,4 @@
-# DSH Ultimate 3.0（`3.0.0-phase55`）唯一当前架构说明
+# DSH Ultimate 3.0（`3.0.0`）唯一当前架构说明
 
 这是当前唯一权威的架构文档（取代分散在早期 `DIFF-FROM-*.txt` 与各阶段备忘中的过期说明）。
 
@@ -8,7 +8,7 @@
 
 | 维度 | `guided`（严格流水线 · 默认） | `studio`（自由工作站 · 显式切换） |
 | --- | --- | --- |
-| 宿主物理注册工具数 | **9 个核心入口**（Orchestrator `8` + AtomStudy `1`） | 全量 150+ 工具 |
+| 宿主物理注册工具数 | **9 个核心入口**（Orchestrator `8` + AtomStudy `1`） | 全量 265 工具 |
 | 绕行入口 `creative_tool_invoke` | 物理移除，禁止绕过 | 保留 |
 | 质量门控策略 | `errors` 物理阻断渲染 | 降级为 `warnings`，允许实验 |
 | 适用场景 | DeepSeek / 长任务 / 商业宣传片 | 高阶用户实验特效 / 非标定制 |
@@ -27,4 +27,4 @@
   - 工具注册层：`dsh-creative-orchestrator/index.js`（8） + `dsh-atomstudy/index.js`（1）
   - 渲染执行层：`dsh-creative-orchestrator/lib/render-executor.js`
   - 浏览器渲染层：`dsh-creative-orchestrator/lib/chromium-webgl-renderer.js`
-- **版本一致性**：根 `VERSION`、根 `package.json`、`dsh-creative-orchestrator/VERSION`、`dsh-creative-orchestrator/package.json` 全部对齐为 `3.0.0-phase55`。
+- **版本一致性**：根 `VERSION`、根 `package.json`、`dsh-creative-orchestrator/VERSION`、`dsh-creative-orchestrator/package.json` 全部对齐为 `3.0.0`。

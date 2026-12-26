@@ -16,7 +16,7 @@
 # 技能段与 8 个工具一起消失。
 - insert:
     - id: dsh-atomstudy
-      name: '@local/dsh-atomstudy'
+      name: 'dsh-ultimate-atomstudy'
       config:
         masterEnabled: true          # 总开关
         enableSkill: true            # 技能注入

@@ -1,4 +1,4 @@
-# DSH Ultimate 2.0 架构说明
+# DSH Ultimate 3.0 架构说明
 
 ## 1. 宿主集成（DeepSeek Harness）
 - **工具与提示词注入**：`dsh-creative-orchestrator/index.js` 导出 `inject = { required: ['tools'], optional: ['systemPrompt', 'connection'] }`，通过 `ctx.systemPrompt.section` 与 `ctx.systemPrompt.context` 向 DeepSeek 模型暴露插件目录、组合链路与实时渲染器状态。

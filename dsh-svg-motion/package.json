@@ -1,8 +1,8 @@
 {
-  "name": "@local/dsh-svg-motion",
+  "name": "dsh-ultimate-svg-motion",
   "version": "1.4.0",
   "private": true,
-  "description": "SVG Motion & Aesthetic Workflow — visual art-direction framework, task-aware toolchains and style workbench.",
+  "description": "DSH Ultimate SVG motion studio — skill injection, style presets, storyboard, transitions and aesthetic gate tools.",
   "type": "module",
   "main": "./index.js",
   "icon": "./icon.svg",
@@ -75,12 +75,31 @@
     "selfcheck": "bash tools/selfcheck.sh"
   },
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "node": ">=20"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "*",
     "@deepseek-ai/schemastery": ">=3.19.0 <4.0.0",
     "@deepseek-ai/dsh-tools": "*",
     "@deepseek-ai/dsh-system-prompt": "*"
-  }
+  },
+  "license": "LicenseRef-MITNC-1.1",
+  "author": "DSH Ultimate Contributors",
+  "homepage": "https://github.com/1145140000000/dsh-ultimate/tree/main/dsh-svg-motion#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1145140000000/dsh-ultimate.git",
+    "directory": "dsh-svg-motion"
+  },
+  "bugs": {
+    "url": "https://github.com/1145140000000/dsh-ultimate/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "plugin",
+    "svg-animation",
+    "motion-graphics",
+    "storyboard"
+  ]
 }

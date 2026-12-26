@@ -1,7 +1,7 @@
 # Insert this row into the active profile's existing Cordis bundle patch.
 - insert:
     - id: dsh-creative-orchestrator
-      name: '@local/dsh-creative-orchestrator'
+      name: 'dsh-ultimate-creative-orchestrator'
       config:
         enableWebUI: true
         webUiHost: '127.0.0.1'

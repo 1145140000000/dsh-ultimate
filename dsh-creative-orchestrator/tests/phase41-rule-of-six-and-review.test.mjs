@@ -20,8 +20,8 @@ import {
 test('phase41 [1]: VERSION bumped to 3.0.0-phase48 and Rule of Six weights sum to 1.00', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const ver = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim()
-  assert.match(pkg.version, /^3\.0\.0-phase\d+$/)
-  assert.match(ver, /^3\.0\.0-phase\d+$/)
+  assert.match(pkg.version, /^3\.0\.0(?:-phase\d+)?$/)
+  assert.match(ver, /^3\.0\.0(?:-phase\d+)?$/)
   assert.equal(RULE_OF_SIX_CATALOG.length, 6)
   const sum = Object.values(RULE_OF_SIX_WEIGHTS).reduce((a, b) => a + b, 0)
   assert.ok(Math.abs(sum - 1.0) < 1e-9)

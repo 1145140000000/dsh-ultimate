@@ -208,10 +208,10 @@
 
 ### 资料索引（本条）
 
-- 联系表（3 张）：[01](/workspace/dense_review/Video_1795777539282_974_dense_01.jpg)、[02](/workspace/dense_review/Video_1795777539282_974_dense_02.jpg)、[03](/workspace/dense_review/Video_1795777539282_974_dense_03.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/Video_1795777539282_974_multimodal_audio_visual.txt)
+- 联系表（3 张）：01、02、03
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -431,11 +431,11 @@
 
 ### 资料索引（本条）
 
-- 联系表（3 张）：[01](/workspace/dense_review/1000010487_dense_01.jpg)、[02](/workspace/dense_review/1000010487_dense_02.jpg)、[03](/workspace/dense_review/1000010487_dense_03.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010487_multimodal_audio_visual.txt)
-- DSH 插件规划参考：[插件构建提示](/workspace/gemini_dsh_aesthetic_plugin_build_prompt.md)
+- 联系表（3 张）：01、02、03
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
+- DSH 插件规划参考：插件构建提示
 
 ---
 
@@ -520,10 +520,10 @@
 
 ### 资料索引（本条）
 
-- 联系表（4 张）：[01](/workspace/dense_review/1000010481_dense_01.jpg)、[02](/workspace/dense_review/1000010481_dense_02.jpg)、[03](/workspace/dense_review/1000010481_dense_03.jpg)、[04](/workspace/dense_review/1000010481_dense_04.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010481_multimodal_audio_visual.txt)
+- 联系表（4 张）：01、02、03、04
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -673,10 +673,10 @@
 
 ### 资料索引（本条）
 
-- 联系表（1 张）：[01](/workspace/dense_review/1000010474_dense_01.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010474_multimodal_audio_visual.txt)
+- 联系表（1 张）：01
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -822,10 +822,10 @@
 
 ### 资料索引（本条）
 
-- 联系表（2 张）：[01](/workspace/dense_review/1000010475_dense_01.jpg)、[02](/workspace/dense_review/1000010475_dense_02.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010475_multimodal_audio_visual.txt)
+- 联系表（2 张）：01、02
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -937,10 +937,10 @@
 
 ### 资料索引（本条）
 
-- 联系表（8 张）：[01](/workspace/dense_review/1000010483_dense_01.jpg)、[02](/workspace/dense_review/1000010483_dense_02.jpg)、[03](/workspace/dense_review/1000010483_dense_03.jpg)、[04](/workspace/dense_review/1000010483_dense_04.jpg)、[05](/workspace/dense_review/1000010483_dense_05.jpg)、[06](/workspace/dense_review/1000010483_dense_06.jpg)、[07](/workspace/dense_review/1000010483_dense_07.jpg)、[08](/workspace/dense_review/1000010483_dense_08.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010483_multimodal_audio_visual.txt)
+- 联系表（8 张）：01、02、03、04、05、06、07、08
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -1093,10 +1093,10 @@
 
 ### 资料索引（本条）
 
-- 联系表（11 张）：[01](/workspace/dense_review/1000010484_dense_01.jpg)、[02](/workspace/dense_review/1000010484_dense_02.jpg)、[03](/workspace/dense_review/1000010484_dense_03.jpg)、[04](/workspace/dense_review/1000010484_dense_04.jpg)、[05](/workspace/dense_review/1000010484_dense_05.jpg)、[06](/workspace/dense_review/1000010484_dense_06.jpg)、[07](/workspace/dense_review/1000010484_dense_07.jpg)、[08](/workspace/dense_review/1000010484_dense_08.jpg)、[09](/workspace/dense_review/1000010484_dense_09.jpg)、[10](/workspace/dense_review/1000010484_dense_10.jpg)、[11](/workspace/dense_review/1000010484_dense_11.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010484_multimodal_audio_visual.txt)
+- 联系表（11 张）：01、02、03、04、05、06、07、08、09、10、11
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -1244,10 +1244,10 @@
 
 ### 资料索引（本条）
 
-- 联系表（5 张）：[01](/workspace/dense_review/1000010482_dense_01.jpg)、[02](/workspace/dense_review/1000010482_dense_02.jpg)、[03](/workspace/dense_review/1000010482_dense_03.jpg)、[04](/workspace/dense_review/1000010482_dense_04.jpg)、[05](/workspace/dense_review/1000010482_dense_05.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010482_multimodal_audio_visual.txt)
+- 联系表（5 张）：01、02、03、04、05
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -1374,10 +1374,10 @@
 
 ### 资料索引（本条）
 
-- 联系表（5 张）：[01](/workspace/dense_review/1000010480_dense_01.jpg)、[02](/workspace/dense_review/1000010480_dense_02.jpg)、[03](/workspace/dense_review/1000010480_dense_03.jpg)、[04](/workspace/dense_review/1000010480_dense_04.jpg)、[05](/workspace/dense_review/1000010480_dense_05.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010480_multimodal_audio_visual.txt)
+- 联系表（5 张）：01、02、03、04、05
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -1527,10 +1527,10 @@
 
 ### 资料索引（本条）
 
-- 联系表（2 张）：[01](/workspace/dense_review/1000010478_dense_01.jpg)、[02](/workspace/dense_review/1000010478_dense_02.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010478_multimodal_audio_visual.txt)
+- 联系表（2 张）：01、02
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -1674,10 +1674,10 @@ AE 属性单位按像素、百分比、度、帧表示；30 fps 下 `3f≈0.10s`
 
 ### 资料索引（本条）
 
-- 联系表（2 张）：[01](/workspace/dense_review/1000010479_dense_01.jpg)、[02](/workspace/dense_review/1000010479_dense_02.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010479_multimodal_audio_visual.txt)
+- 联系表（2 张）：01、02
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -1846,10 +1846,10 @@ AE 中将源音轨作为参考，实际监听前不基于报告安排节拍动�
 
 ### 资料索引（本条）
 
-- 联系表（3 张）：[01](/workspace/dense_review/1000010476_dense_01.jpg)、[02](/workspace/dense_review/1000010476_dense_02.jpg)、[03](/workspace/dense_review/1000010476_dense_03.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010476_multimodal_audio_visual.txt)
+- 联系表（3 张）：01、02、03
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录
 
 ---
 
@@ -2007,7 +2007,7 @@ AE 中将源音轨作为参考，实际监听前不基于报告安排节拍动�
 
 ### 资料索引（本条）
 
-- 联系表（3 张）：[01](/workspace/dense_review/1000010477_dense_01.jpg)、[02](/workspace/dense_review/1000010477_dense_02.jpg)、[03](/workspace/dense_review/1000010477_dense_03.jpg)
-- 逐片规格、密集样点、变化候选及音频信号记录：[逐片审计 JSON](/workspace/dense_review/dense_audio_visual_audit.json)
-- 风格依据：[风格蒸馏笔记](/workspace/style_distillation.md)；[结构化风格档案](/workspace/style_profile.json)
-- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：[分析记录](/workspace/dense_review/1000010477_multimodal_audio_visual.txt)
+- 联系表（3 张）：01、02、03
+- 逐片规格、密集样点、变化候选及音频信号记录：逐片审计 JSON
+- 风格依据：风格蒸馏笔记；结构化风格档案
+- AI 辅助多模态文本（仅未验证线索，不作为已核实事实）：分析记录

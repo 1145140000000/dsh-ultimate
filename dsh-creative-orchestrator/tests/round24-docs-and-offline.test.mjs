@@ -14,7 +14,7 @@ test('R24-1: README.md and docs/QUICKSTART.md are complete and accurate', async 
   const readme = await fs.readFile(path.join(repoRoot, 'README.md'), 'utf8');
   const quickstart = await fs.readFile(path.join(repoRoot, 'docs', 'QUICKSTART.md'), 'utf8');
   assert.ok(readme.split('\n').length >= 60, 'README.md should be concise yet comprehensive');
-  assert.match(readme, /265/);
+  assert.match(readme, /269/);
   assert.match(readme, /26 种视觉风格/);
   assert.match(readme, /threeBundled=false/);
   assert.match(readme, /installed-package/);

@@ -9,7 +9,7 @@ import { runStudioDoctor } from '../lib/studio-doctor.js';
 import { auditVideoFileFrames, PIXEL_AUDIT_ERRORS } from '../lib/frame-pixel-audit.js';
 import { runPreflightQualityPipeline } from '../lib/quality-pipeline.js';
 
-function createFakeInstalledLayout({ rootVersion = null, orchVersion = '3.0.0-phase55', svgVersion = '3.0.0-phase55' } = {}) {
+function createFakeInstalledLayout({ rootVersion = null, orchVersion = '3.0.0', svgVersion = '3.0.0' } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r16-layout-'));
   const localRoot = path.join(base, 'node_modules', '@local');
   const orchDir = path.join(localRoot, 'dsh-creative-orchestrator');
@@ -22,8 +22,8 @@ function createFakeInstalledLayout({ rootVersion = null, orchVersion = '3.0.0-ph
   if (rootVersion !== null) {
     fs.writeFileSync(path.join(localRoot, 'VERSION'), `${rootVersion}\n`, 'utf8');
   }
-  fs.writeFileSync(path.join(orchDir, 'package.json'), JSON.stringify({ name: '@local/dsh-creative-orchestrator', version: orchVersion }), 'utf8');
-  fs.writeFileSync(path.join(svgDir, 'package.json'), JSON.stringify({ name: '@local/dsh-svg-motion', version: svgVersion }), 'utf8');
+  fs.writeFileSync(path.join(orchDir, 'package.json'), JSON.stringify({ name: 'dsh-ultimate-creative-orchestrator', version: orchVersion }), 'utf8');
+  fs.writeFileSync(path.join(svgDir, 'package.json'), JSON.stringify({ name: 'dsh-ultimate-svg-motion', version: svgVersion }), 'utf8');
 
   for (const rel of [
     'quality-gate.js',
@@ -50,7 +50,7 @@ test('R16-1: creative_studio_doctor handles installed-package layout without roo
     });
     assert.equal(docInstalled.versionInfo.deploymentLayout, 'installed-package');
     assert.equal(docInstalled.versionInfo.rootVersion, null);
-    assert.equal(docInstalled.versionInfo.orchestratorVersion, '3.0.0-phase55');
+    assert.equal(docInstalled.versionInfo.orchestratorVersion, '3.0.0');
     assert.equal(docInstalled.versionInfo.aligned, true);
     assert.equal(docInstalled.allSiblingsPresent, true);
 
@@ -213,7 +213,7 @@ test('R16-4: production-dashboard.html handles full, empty, null payloads and ta
     listRenderJobs: async () => bridgeMode === 'full'
       ? { jobs: [{ id: 'j1', status: 'running', rendererId: 'chromium-webgl', progress: { completedFrames: 10, totalFrames: 60 } }] }
       : (bridgeMode === 'null' ? null : {}),
-    getPlugins: async () => bridgeMode === 'full' ? { plugins: [{ pluginId: 'dsh-creative-orchestrator', version: '3.0.0-phase55', role: 'core', toolIds: ['a'] }] } : {},
+    getPlugins: async () => bridgeMode === 'full' ? { plugins: [{ pluginId: 'dsh-creative-orchestrator', version: '3.0.0', role: 'core', toolIds: ['a'] }] } : {},
     getWorkflows: async () => bridgeMode === 'full' ? { workflows: [{ name: 'WF1', category: 'video', description: 'desc', stepCount: 3 }] } : {},
     getAudioProjects: async () => bridgeMode === 'full' ? { projects: [{ title: 'Track 1', sampleRate: 48000, trackCount: 2, durationSec: 12 }] } : {},
     getDiagnostics: async () => bridgeMode === 'full' ? { binaries: { ffmpeg: { available: true, version: '6.1' } } } : null,

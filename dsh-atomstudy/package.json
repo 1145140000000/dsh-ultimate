@@ -1,8 +1,8 @@
 {
-  "name": "@local/dsh-atomstudy",
+  "name": "dsh-ultimate-atomstudy",
   "version": "0.1.1",
   "private": true,
-  "description": "atomstudy — 视频风格/动效手法学习、开源项目学习、内网穿透与凭证授权可视化的 DSH 插件（工具 + 统一设置页 + 独立 web UI）。",
+  "description": "DSH Ultimate AtomStudy — reference video style distillation, shot sampling and 14-dimension review tools.",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -42,12 +42,31 @@
     }
   },
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "node": ">=20"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "*",
     "@deepseek-ai/schemastery": ">=3.19.0 <4.0.0",
     "@deepseek-ai/dsh-tools": "*",
     "@deepseek-ai/dsh-system-prompt": "*"
-  }
+  },
+  "license": "LicenseRef-MITNC-1.1",
+  "author": "DSH Ultimate Contributors",
+  "homepage": "https://github.com/1145140000000/dsh-ultimate/tree/main/dsh-atomstudy#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1145140000000/dsh-ultimate.git",
+    "directory": "dsh-atomstudy"
+  },
+  "bugs": {
+    "url": "https://github.com/1145140000000/dsh-ultimate/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "plugin",
+    "video-analysis",
+    "style-distillation",
+    "review"
+  ]
 }

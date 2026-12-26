@@ -8,7 +8,7 @@
  *
  * 用法：
  *   node tools/analyze-cli.mjs <视频路径> [选项]
- *   node tools/analyze-cli.mjs "/home/jeson/下载/路辰_概念片_v1.mp4" --json
+ *   node tools/analyze-cli.mjs "~/videos/sample.mp4" --json
  *
  * 选项：
  *   --json                 只打 JSON

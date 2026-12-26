@@ -17,9 +17,9 @@ test('phase31 [1]: VERSION, package.json, and index.js <= 120KB', () => {
   const v = readFileSync(join(pkgRoot, 'VERSION'), 'utf8').trim()
   const rootPkg = JSON.parse(readFileSync(join(pkgRoot, '..', 'package.json'), 'utf8'))
   const pkg = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8'))
-  assert.match(v, /^3\.0\.0-phase\d+$/)
-  assert.match(rootPkg.version, /^3\.0\.0-phase\d+$/)
-  assert.match(pkg.version, /^3\.0\.0-phase\d+$/)
+  assert.match(v, /^3\.0\.0(?:-phase\d+)?$/)
+  assert.match(rootPkg.version, /^3\.0\.0(?:-phase\d+)?$/)
+  assert.match(pkg.version, /^3\.0\.0(?:-phase\d+)?$/)
   const indexBytes = statSync(join(pkgRoot, 'index.js')).size
   assert.ok(indexBytes <= 120 * 1024, `index.js must be <= 122880 bytes, got ${indexBytes}`)
 })

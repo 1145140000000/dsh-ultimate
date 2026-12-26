@@ -20,8 +20,8 @@ test('phase25 [1&8]: VERSION and package.json match 3.0.0-phase25', async () => 
   const root = join(import.meta.dirname || new URL('.', import.meta.url).pathname, '..')
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   const ver = (await readFile(join(root, 'VERSION'), 'utf8')).trim()
-  assert.ok(/^3\.0\.0-phase(2[5-9]|[3-9][0-9])/.test(pkg.version))
-  assert.match(ver, /^3\.0\.0-phase\d+$/)
+  assert.ok(/^3\.0\.0(?:-phase\d+)?/.test(pkg.version))
+  assert.match(ver, /^3\.0\.0(?:-phase\d+)?$/)
 })
 
 test('phase25 [2]: buildOverlapContactSheetFilter builds real FFmpeg select+tile filter and renders PNG contact sheet', async t => {
