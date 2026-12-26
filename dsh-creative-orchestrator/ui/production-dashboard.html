@@ -927,6 +927,7 @@ function renderAll() {
     ...cliRunsList.map(c => ({
       id: c.id || 'cli',
       probeKey: c.topic || c.outPath || c.id || '',
+      repeatCount: Math.max(1, Number(c.repeatCount) || 1),
       title: `CLI ${c.command || 'run'}${c.topic ? ' · ' + c.topic : ''}`,
       status: c.status || 'running',
       progress: {
@@ -950,6 +951,7 @@ function renderAll() {
       status: c.status || 'completed',
       revision: c.command || 'cli',
       assetCount: c.status === 'completed' ? 1 : 0,
+      repeatCount: Math.max(1, Number(c.repeatCount) || 1),
     })),
   ];
   const isProbeName = (val) => {
@@ -977,21 +979,48 @@ function renderAll() {
   animateMetric($('mApproval'), counts.awaitingApproval ?? 0);
   animateMetric($('mRender'), jobsList.filter(j => ['queued', 'running', 'checkpointed'].includes(j.status)).length + visRenders.filter(r => r.status === 'running').length);
 
-  $('dashProjects').innerHTML = visMergedProjects.length
-    ? visMergedProjects.slice(0, 6).map((p, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(p.title || p.id)}</b><span class="badge">${esc(p.status || 'draft')}</span></div><div class="muted">${esc(String(p.revision || 1))} · ${p.assetCount || 0} 分段/素材</div></div>`).join('')
+  const dedupProjects = [];
+  const projDedupMap = new Map();
+  for (const p of visMergedProjects) {
+    const k = `${String(p.title || p.id || '').trim().toLowerCase()}|${p.status || 'draft'}|${p.revision || 1}`;
+    if (projDedupMap.has(k)) {
+      projDedupMap.get(k).repeatCount += Math.max(1, Number(p.repeatCount) || 1);
+    } else {
+      const entry = { ...p, repeatCount: Math.max(1, Number(p.repeatCount) || 1) };
+      projDedupMap.set(k, entry);
+      dedupProjects.push(entry);
+    }
+  }
+  const dedupTasks = [];
+  const taskDedupMap = new Map();
+  for (const t of visTasks) {
+    const k = `${String(t.title || t.id || '').trim().toLowerCase()}|${t.status || 'running'}|${Number(t.progress?.percent) || 0}`;
+    if (taskDedupMap.has(k)) {
+      taskDedupMap.get(k).repeatCount += Math.max(1, Number(t.repeatCount) || 1);
+    } else {
+      const entry = { ...t, repeatCount: Math.max(1, Number(t.repeatCount) || 1) };
+      taskDedupMap.set(k, entry);
+      dedupTasks.push(entry);
+    }
+  }
+
+  $('dashProjects').innerHTML = dedupProjects.length
+    ? dedupProjects.slice(0, 6).map((p, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between;gap:6px;align-items:center"><b>${esc(p.title || p.id)}${p.repeatCount > 1 ? ` <span class="badge">×${p.repeatCount}</span>` : ''}</b><span class="badge">${esc(p.status || 'draft')}</span></div><div class="muted">${esc(String(p.revision || 1))} · ${p.assetCount || 0} 分段/素材</div></div>`).join('')
     : emptyCard(hiddenProbeProjCount > 0 ? `暂无真实项目记录（已默认隐藏 ${hiddenProbeProjCount} 个测试探针）` : '暂无项目数据 · 可在「06 生产监控」配置工作目录或开始渲染');
 
-  $('dashTasks').innerHTML = visTasks.length
-    ? visTasks.slice(0, 6).map((t, i) => `<div class="card interactive stagger-item" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}</b><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
+  $('dashTasks').innerHTML = dedupTasks.length
+    ? dedupTasks.slice(0, 6).map((t, i) => `<div class="card interactive stagger-item" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between;gap:6px;align-items:center"><b>${esc(t.title || t.id)}${t.repeatCount > 1 ? ` <span class="badge">×${t.repeatCount}</span>` : ''}</b><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
     : emptyCard(hiddenProbeTaskCount > 0 ? `暂无真实任务记录（已默认隐藏 ${hiddenProbeTaskCount} 个测试探针）` : '暂无任务记录');
 
+  const visJobsList = showProbes ? jobsList : jobsList.filter(j => !isProbeName(j.id || j.outputName || ''));
   const mergedJobs = [
-    ...jobsList.map(j => ({ id: j.id, status: j.status, rendererId: j.rendererId || 'renderer', meta: `${j.progress?.completedFrames ?? 0}/${j.progress?.totalFrames ?? '—'} 帧` })),
-    ...rendersList.map(r => ({ id: r.outputName, status: r.status || 'completed', rendererId: r.rendererId || 'chromium-webgl', meta: `${r.completedSegments ?? 0}/${r.totalSegments ?? 0} 段 · ${r.percent ?? 100}%` })),
+    ...visJobsList.map(j => ({ id: j.id, status: j.status, rendererId: j.rendererId || 'renderer', meta: `${j.progress?.completedFrames ?? 0}/${j.progress?.totalFrames ?? '—'} 帧` })),
+    ...visRenders.map(r => ({ id: r.outputName, status: r.status || 'completed', rendererId: r.rendererId || 'chromium-webgl', meta: `${r.completedSegments ?? 0}/${r.totalSegments ?? 0} 段 · ${r.percent ?? 100}%` })),
   ];
+  const hiddenProbeJobCount = (jobsList.length - visJobsList.length) + (rendersList.length - visRenders.length);
   $('dashJobs').innerHTML = mergedJobs.length
     ? mergedJobs.slice(0, 6).map((j, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(j.id)}</b><span class="badge ${esc(j.status)}">${esc(j.status)}</span></div><div class="muted">${esc(j.rendererId)} · ${esc(j.meta)}</div></div>`).join('')
-    : '<div class="empty">暂无渲染 Job</div>';
+    : `<div class="empty">${hiddenProbeJobCount > 0 && !showProbes ? `暂无真实渲染 Job（已默认隐藏 ${hiddenProbeJobCount} 个测试探针）` : '暂无渲染 Job'}</div>`;
 
   const h = state.health;
   $('dashHealth').innerHTML = h

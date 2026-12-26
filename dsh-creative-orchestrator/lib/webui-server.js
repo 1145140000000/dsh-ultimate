@@ -702,12 +702,27 @@ export async function startCreativeWebUiServer({
         } catch {}
         const items = [...byName.values()]
         let cliRuns = []
+        let rawCliRunCount = 0
         try {
           const rawCli = await readFile(join(resolvedDataRoot, 'cli-runs.json'), 'utf8')
           const parsed = JSON.parse(rawCli)
-          if (Array.isArray(parsed)) cliRuns = parsed.slice(0, 20)
+          if (Array.isArray(parsed)) {
+            rawCliRunCount = parsed.length
+            const dedupMap = new Map()
+            for (const r of parsed) {
+              if (!r || typeof r !== 'object') continue
+              const key = `${r.command || 'cli'}|${r.topic || ''}|${r.outPath || ''}|${r.status || ''}|${r.stage || ''}|${r.percent ?? ''}`
+              if (dedupMap.has(key)) {
+                const prev = dedupMap.get(key)
+                prev.repeatCount += 1
+              } else {
+                dedupMap.set(key, { ...r, repeatCount: Math.max(1, Number(r.repeatCount) || 1) })
+              }
+            }
+            cliRuns = [...dedupMap.values()].slice(0, 20)
+          }
         } catch {}
-        json(res, 200, { ok: true, count: items.length, renders: items, cliRuns })
+        json(res, 200, { ok: true, count: items.length, renders: items, cliRuns, rawCliRunCount })
         return
       }
 
