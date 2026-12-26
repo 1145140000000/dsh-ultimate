@@ -50,7 +50,7 @@
     "@deepseek-ai/dsh-tools": "*",
     "@deepseek-ai/dsh-system-prompt": "*"
   },
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.1",
   "author": "DSH Ultimate Contributors",
   "homepage": "https://github.com/1145140000000/dsh-ultimate/tree/main/dsh-atomstudy#readme",
   "repository": {

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "DSH Ultimate 3.0 — DeepSeek Harness Native AI Video & Audio Production Plugin Ecosystem",
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.1",
   "author": "DSH Ultimate Contributors",
   "homepage": "https://github.com/1145140000000/dsh-ultimate#readme",
   "repository": {

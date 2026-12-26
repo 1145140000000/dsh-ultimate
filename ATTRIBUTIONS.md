@@ -27,7 +27,7 @@ DSH Ultimate 3.0.0 draws architectural inspiration from and integrates with the 
 
 - **`dsh-creative-orchestrator/assets/props/*.png`**：来自 Shouzhuo03/Shouzhuo-Video-Projects 的 12 个像素道具素材，许可证 **CC BY 4.0**（详见上表）。
 - **`dsh-svg-motion/presets/svg-characters/`**：社区绘制的 AI 产品/角色示意 SVG（如 Claude / Gemini / Grok / Qwen / GLM / AI-Squad），相关名称与标识归各自权利人所有，仅作示例用途；如权利人要求可提交 Issue 移除。
-- **`nachoneko` 主题（`assets/themes/nachoneko/` 与 `dsh-creative-orchestrator/assets/themes/nachoneko/`）**：仓库**不包含**任何 Nachoneko 官方插画、视频帧或贴纸文件；仅保留主题清单与可替换插槽定义。如需启用该主题，请自行准备已获授权的素材并通过 `customReplacementSlot` 配置。
+- **`nachoneko` 主题（`assets/themes/nachoneko/` 与 `dsh-creative-orchestrator/assets/themes/nachoneko/`）**：包含 Nachoneko 主题角色立绘、贴纸、装饰图标、预览图与循环视频（`characters/`、`stickers/`、`decorations/`、`icons/`、`previews/`、`videos/`）。相关角色与素材版权归原权利人所有，随本仓库按 MITNC-1.1 协议分发；如权利人要求移除，请提交 Issue 或按 [SECURITY.md](./SECURITY.md) 联系维护者。
 - **字体**：运行时字体来自系统或用户环境；`@fontsource/inter` 与 `@fontsource/noto-sans-sc` 作为可选 npm 依赖由各自许可证（SIL Open Font License 1.1）约束。
 
 如你发现本仓库包含未正确署名或不应分发的资源，请提交 Issue 或按 [SECURITY.md](./SECURITY.md) 联系维护者，我们会及时处理。

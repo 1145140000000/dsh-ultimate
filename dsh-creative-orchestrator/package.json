@@ -146,7 +146,7 @@
     "dsh-studio": "./bin/dsh-studio.mjs",
     "dsh-mcp-server": "./bin/dsh-mcp-server.mjs"
   },
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.1",
   "author": "DSH Ultimate Contributors",
   "homepage": "https://github.com/1145140000000/dsh-ultimate/tree/main/dsh-creative-orchestrator#readme",
   "repository": {

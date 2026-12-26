@@ -1,18 +1,18 @@
 # DSH Ultimate 3.0
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-orange.svg)](./LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](https://nodejs.org/)
 [![CI](https://github.com/1145140000000/dsh-ultimate/actions/workflows/ci.yml/badge.svg)](https://github.com/1145140000000/dsh-ultimate/actions/workflows/ci.yml)
 
 面向 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/dsh) 的**代码驱动动效、视频与音频编排插件套件**。纯 Node.js ESM，默认零强制构建；Codex 风格的质量门禁让 AI 生成的视频从「能出片」走向「可验收」。
 
-> 本仓库为开源适配版，包名统一为 `dsh-ultimate-*`，版本 `3.0.0`，许可证 MIT。第三方素材与设计参考见 [ATTRIBUTIONS.md](./ATTRIBUTIONS.md)。
+> 本仓库为开源适配版，包名统一为 `dsh-ultimate-*`，版本 `3.0.0`，许可证 MITNC-1.1（Source-Available，含 No-Capture 条款，非 OSI 开源）。第三方素材与设计参考见 [ATTRIBUTIONS.md](./ATTRIBUTIONS.md)。
 
 ## 内容一览
 
 | 包 | 作用 | 规模 |
 | --- | --- | --- |
-| `dsh-creative-orchestrator` | 任务/时间线/渲染/音频/质检总控层与 Web 工作台、`dsh-studio` CLI | 265 个已注册工具（`studio` 模式），`guided` 模式暴露精简入口 |
+| `dsh-creative-orchestrator` | 任务/时间线/渲染/音频/质检总控层与 Web 工作台、`dsh-studio` CLI | 269 个已注册工具（`studio` 模式），`guided` 模式暴露精简入口 |
 | `dsh-svg-motion` | 设计与动效技能注入、分镜/风格/转场/评审工具、风格预设库 | 26 种视觉风格 · 13 转场 · 4 节奏；6 类聊天 UI 主题 |
 | `dsh-atomstudy` | 参考视频风格蒸馏、14 维评审、抽帧与隧道状态 | 关联视频节奏/色板实测 |
 | `engine/dsh-audio-engine` | 音频节拍与特征分析引擎（WAV 等） | 独立 Node 包 |
@@ -66,6 +66,18 @@ dsh plugin --profile web add "file:/abs/path/dsh-ultimate/dsh-atomstudy"
 
 详细步骤、依赖项（`@deepseek-ai/schemastery`）与回滚方法见 [docs/INSTALL.md](./docs/INSTALL.md)。
 
+### GitHub 热更新
+
+插件内置 GitHub Release 热更新器（`dsh-creative-orchestrator/lib/github-updater.js`）：
+
+- 在 DSH「设置 → Creative Studio」或工作台主页面点击 **检查更新**，会读取 GitHub Release 的最新版本、更新说明与是否有新版本。
+- 点击 **立即更新** 会下载 Release 归档（`dsh-ultimate-<tag>.tar.gz`）、校验 GitHub 提供的 SHA-256 / `*.sha256` 校验文件、备份当前安装、覆盖 `dsh-creative-orchestrator/`，随后请求 DSH HMR 服务重载插件；HMR 不可用时回退为“需要重启”。
+- 每次更新前自动保留备份，可一键 **回滚**；已安装的 `node_modules` 与 `.git` 不会被覆盖。
+- 智能体侧对应工具：`creative_update_status`、`creative_update_check`、`creative_update_apply`、`creative_update_rollback`。
+- 默认更新源为 `1145140000000/dsh-ultimate`（可在配置中用 `updaterRepo` 覆盖）；token 只在单次请求中可选传入（或使用 `DSH_ULTIMATE_GITHUB_TOKEN` / `GITHUB_TOKEN`），不会写入磁盘。
+
+发布新版本：更新 `dsh-creative-orchestrator/package.json` 的 `version`，推送匹配的 `vX.Y.Z` tag，`.github/workflows/release.yml` 会自动生成归档与校验文件并创建 Release。
+
 ## 快速开始
 
 ```bash
@@ -89,7 +101,7 @@ node examples/quickstart-check.mjs
 3. 使用 `creative_studio_audio_mix` 分析与混合音频；
 4. 使用 `creative_studio_render_hub` 预检并渲染，最终用 `auditVideoFileFrames` 全时长验收。
 
-所有 265 个工具在 `studio` 模式下可见；在 `guided` 模式下仅保留 9 个核心入口以减少上下文开销。
+所有 269 个工具在 `studio` 模式下可见；在 `guided` 模式下仅保留 9 个核心入口以减少上下文开销。
 
 ## 离线与 Three.js 策略
 
@@ -143,8 +155,8 @@ CI（`.github/workflows/ci.yml`）在 Node 20 上运行语法/清单校验、Ble
 
 ## 许可证
 
-本项目以 [MIT License](./LICENSE) 发布。第三方参考项目、素材与设计灵感见 [ATTRIBUTIONS.md](./ATTRIBUTIONS.md)；`assets/props/*.png` 为 CC BY 4.0 素材，`engine/dsh-audio-engine` 为 MIT。
+本项目以 [MIT + No Capture License (MITNC-1.1)](./LICENSE) 发布。该协议属于 Source-Available License（非 OSI 开源），在 MIT 授权基础上附加了第 2 节 No-Capture 限制：禁止被列入 Excluded Party 的实体抓取、训练、蒸馏或使用本项目内容。使用、分发或二次开发前请阅读完整条款。第三方参考项目、素材与设计灵感见 [ATTRIBUTIONS.md](./ATTRIBUTIONS.md)；`assets/props/*.png` 为 CC BY 4.0 素材，`engine/dsh-audio-engine` 与本项目采用同一 MITNC-1.1 协议。
 
 ---
 
-> **说明**：开源版不包含任何私有人物/插画素材。`nachoneko` 主题仅保留资源清单与可替换插槽定义，相关图片/视频需由用户自行提供并遵守原作者许可。
+> **说明**：仓库已包含 `nachoneko` 主题所用的插画、贴纸与视频素材（见 `assets/themes/nachoneko/` 与 `dsh-creative-orchestrator/assets/themes/nachoneko/`），随本仓库一并受 MITNC-1.1 协议约束；相关角色与素材版权归原权利人所有，详见 [ATTRIBUTIONS.md](./ATTRIBUTIONS.md)。

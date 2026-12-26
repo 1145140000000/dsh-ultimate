@@ -53,7 +53,8 @@ test('creative-orchestrator starts Web UI on startup, logs port to terminal logg
   assert.equal(boardRes.status, 200)
 
   // Verify host connection bridge routes for Settings match deepseek-harness Connection.fetch.register contract
-  assert.equal(registeredRoutes.length, 7)
+  assert.equal(registeredRoutes.length, 8)
+  assert.ok(registeredRoutes.some(r => r.path === '/api/dsh-creative-orchestrator/update'))
   for (const r of registeredRoutes) {
     assert.ok(r.path.startsWith('/api/'), `route path must start with /api/: ${r.path}`)
     assert.ok(Array.isArray(r.methods) && r.methods.length > 0, `route must declare methods: ${r.path}`)

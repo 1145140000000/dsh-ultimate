@@ -17,8 +17,7 @@
       "usedIn": [
         "ui/production-dashboard.html#heroCharacterImg"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "hero-welcome-jpg",
@@ -29,8 +28,7 @@
       "usedIn": [
         "ui/production-dashboard.html#heroCharacterImg (onerror fallback)"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "assistant-portrait-webp",
@@ -41,8 +39,7 @@
       "usedIn": [
         "ui/production-dashboard.html#nekoAvatarImg"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "assistant-portrait-jpg",
@@ -53,8 +50,7 @@
       "usedIn": [
         "ui/production-dashboard.html#nekoAvatarImg (onerror fallback)"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "assistant-sleepy-webp",
@@ -65,8 +61,7 @@
       "usedIn": [
         "ui/production-dashboard.html (sleepy state)"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "standee-idle-webp",
@@ -77,8 +72,7 @@
       "usedIn": [
         "ui/production-dashboard.html (standee preview)"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "box-neko-webp",
@@ -89,8 +83,7 @@
       "usedIn": [
         "ui/production-dashboard.html (empty states & success)"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "error-neko-webp",
@@ -101,8 +94,7 @@
       "usedIn": [
         "ui/production-dashboard.html (error state)"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "neko-paw-icon",
@@ -113,8 +105,7 @@
       "usedIn": [
         "ui/production-dashboard.html (brand badge)"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "cozy-frame-webp",
@@ -125,8 +116,7 @@
       "usedIn": [
         "ui/production-dashboard.html (cozy-neko theme assistant portrait)"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "cozy-frame-jpg",
@@ -137,8 +127,7 @@
       "usedIn": [
         "ui/production-dashboard.html (cozy-neko onerror fallback)"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "standee-loop-mp4",
@@ -150,8 +139,7 @@
         "ui/production-dashboard.html#heroStandeeVideo",
         "ui/production-dashboard.html#themeStandeeVideo"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     },
     {
       "id": "assistant-live-mp4",
@@ -163,8 +151,7 @@
         "ui/production-dashboard.html#nekoAvatarVideo",
         "ui/production-dashboard.html#themeAssistantVideo"
       ],
-      "exists": false,
-      "status": "missing-external-asset"
+      "exists": true
     }
   ]
 }

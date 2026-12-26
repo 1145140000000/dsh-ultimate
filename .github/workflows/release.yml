@@ -1,0 +1,42 @@
+name: Release DSH Ultimate
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Validate tag matches package version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(node -p "require('./dsh-creative-orchestrator/package.json').version")
+          if [ "$TAG" != "$PKG" ]; then
+            echo "Tag v$TAG does not match dsh-creative-orchestrator/package.json version $PKG"
+            exit 1
+          fi
+      - name: Build hot-update archive
+        run: |
+          tar --exclude='node_modules' --exclude='.git' --exclude='*.log' \
+            -czf "dsh-ultimate-${GITHUB_REF_NAME}.tar.gz" \
+            package.json README.md LICENSE ATTRIBUTIONS.md \
+            dsh-creative-orchestrator dsh-svg-motion dsh-atomstudy engine
+          sha256sum "dsh-ultimate-${GITHUB_REF_NAME}.tar.gz" > "dsh-ultimate-${GITHUB_REF_NAME}.tar.gz.sha256"
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "dsh-ultimate-${GITHUB_REF_NAME}.tar.gz" \
+            "dsh-ultimate-${GITHUB_REF_NAME}.tar.gz.sha256" \
+            --title "DSH Ultimate ${GITHUB_REF_NAME}" \
+            --generate-notes

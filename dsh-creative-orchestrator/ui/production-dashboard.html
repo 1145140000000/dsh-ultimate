@@ -352,6 +352,22 @@ select option { background-color: #0d1422; color: #f4f8ff; }
           </div>
         </div>
 
+        <div class="panel glass stagger-item" id="updatePanel" style="margin:16px 0">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">插件更新 · GitHub Hot Update</div>
+              <div class="panel-sub">当前版本 <b id="updateVersion">—</b> · 状态 <b id="updateState">未检查</b> · <span id="updateRepo">—</span></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="updateCheckBtn" type="button">检查更新</button>
+              <button id="updateApplyBtn" type="button" class="primary" disabled>立即更新</button>
+              <button id="updateRollbackBtn" type="button" disabled>回滚上次版本</button>
+            </div>
+          </div>
+          <div id="updateNotes" class="muted">点击“检查更新”从 GitHub 获取最新版本与更新内容。</div>
+          <div id="updateMeta" class="muted" style="margin-top:8px;font-size:12px"></div>
+        </div>
+
         <div class="metrics">
           <div class="metric stagger-item" style="--stagger:0"><div class="metric-label">Total Tasks</div><div class="metric-val" id="mTotal">—</div><div class="metric-foot">持久化工作流</div></div>
           <div class="metric stagger-item" style="--stagger:1"><div class="metric-label">Active Jobs</div><div class="metric-val" id="mRunning">—</div><div class="metric-foot">执行中作业</div></div>
@@ -661,7 +677,7 @@ const fmtTime = v => { const d = new Date(v); return Number.isNaN(d.getTime()) ?
 
 const state = {
   board: null, projects: [], jobs: [], renders: [], cliRuns: [], plugins: [], workflows: [], audio: [], diagnostics: null, doctor: null, harnessTasks: [], health: null,
-  selectedTask: null, eventCursor: 0, eventHasMore: false, projPage: 1, sleeping: false, heroMode: 0,
+  selectedTask: null, eventCursor: 0, eventHasMore: false, projPage: 1, sleeping: false, heroMode: 0, update: null,
 };
 
 const themeEngine = createThemeEngine();
@@ -1043,6 +1059,68 @@ async function selectTask(id) {
   }
 }
 
+function renderUpdate(u) {
+  state.update = u || null;
+  if (!u) return;
+  const cur = u.currentVersion || '—';
+  const latest = u.latestVersion || u.release?.version || u.lastCheck?.latestVersion || null;
+  const available = Boolean(u.updateAvailable ?? u.lastCheck?.updateAvailable);
+  $('updateVersion').textContent = 'v' + cur;
+  $('updateRepo').textContent = u.repo || '—';
+  const stateEl = $('updateState');
+  if (u.error && !u.ok) { stateEl.textContent = '检查失败'; stateEl.style.color = 'var(--danger)'; }
+  else if (available) { stateEl.textContent = '发现新版本 v' + (latest || '?'); stateEl.style.color = 'var(--warn)'; }
+  else if (latest) { stateEl.textContent = '已是最新'; stateEl.style.color = 'var(--ok)'; }
+  else { stateEl.textContent = u.lastCheck?.ok ? '已是最新' : '未检查/无发布'; stateEl.style.color = 'var(--ink2)'; }
+  const body = u.release?.body || u.body || '';
+  const htmlUrl = u.release?.htmlUrl || u.release?.html_url || '';
+  const tag = u.release?.tag || u.release?.tag_name || '';
+  const parts = [];
+  if (u.error) parts.push(`<div style="color:var(--danger)">${esc(u.error)}</div>`);
+  if (tag) parts.push(`<div style="margin-bottom:6px">最新发布：<b>${esc(tag)}</b>${htmlUrl ? ` · <a href="${esc(htmlUrl)}" target="_blank" rel="noreferrer">在 GitHub 查看</a>` : ''}</div>`);
+  if (body) parts.push(`<pre style="white-space:pre-wrap;font:inherit;margin:0;max-height:180px;overflow:auto;background:rgba(255,255,255,.03);padding:10px;border-radius:10px">${esc(body)}</pre>`);
+  else if (!u.error && !available) parts.push('<span class="muted">暂无更新说明（仓库尚未发布 Release 或已是最新版本）。</span>');
+  $('updateNotes').innerHTML = parts.join('') || '<span class="muted">暂无更新说明。</span>';
+  $('updateApplyBtn').disabled = !available;
+  $('updateRollbackBtn').disabled = !(Array.isArray(u.backups) && u.backups.length > 0);
+  const meta = [];
+  if (u.lastCheck?.at) meta.push('上次检查 ' + fmtTime(u.lastCheck.at));
+  if (u.hmrAvailable === false) meta.push('HMR 不可用：更新后需手动重启');
+  if (u.lastUpdate?.at) meta.push(`上次更新 ${fmtTime(u.lastUpdate.at)} → v${u.lastUpdate.toVersion || '?'}`);
+  if (u.lastReload?.status) meta.push('重载状态 ' + u.lastReload.status);
+  if (u.backups?.length) meta.push(`本地备份 ${u.backups.length} 个`);
+  $('updateMeta').textContent = meta.join(' · ');
+}
+
+async function loadUpdate() {
+  const api = window.DSHDashboardBridge;
+  if (!api) return;
+  try {
+    const u = await api.req('/api/studio/update');
+    renderUpdate(u);
+  } catch (err) {
+    $('updateState').textContent = '检查失败';
+    $('updateNotes').innerHTML = `<span style="color:var(--danger)">${esc(err.message || err)}</span>`;
+  }
+}
+
+async function postUpdate(action, extra = {}) {
+  const api = window.DSHDashboardBridge;
+  if (!api) { toast('未连接桥接，无法执行更新操作'); return; }
+  try {
+    const result = await api.post('/api/studio/update', { action, ...extra });
+    if (result?.ok === false) { toast(result.error || result.stage || '操作失败'); }
+    else if (action === 'check') toast(result.updateAvailable ? `发现新版本 v${result.latestVersion}` : `已是最新 v${result.currentVersion}`);
+    else if (action === 'apply') toast(result.applied ? `已更新到 v${result.toVersion}，正在请求热重载…` : '已是最新，无需更新');
+    else if (action === 'rollback') toast(`已回滚到 v${result.toVersion || '?'}，正在请求热重载…`);
+    if (result && !result.error) renderUpdate({ ...state.update, ...result, currentVersion: result.toVersion || state.update?.currentVersion || result.currentVersion, release: result.release || state.update?.release });
+    setTimeout(loadUpdate, 800);
+    if (action === 'apply' && result?.applied && result?.reload?.scheduled) setTimeout(() => location.reload(), 2200);
+  } catch (err) {
+    toast('更新操作失败：' + (err.message || err));
+  }
+}
+
 async function refresh() {
   const toArr = (v) => (Array.isArray(v) ? v : []);
   const api = window.DSHDashboardBridge;
@@ -1082,6 +1160,7 @@ async function refresh() {
     if ($('connText')) $('connText').textContent = healthRes?.port ? `已连接 · :${healthRes.port}` : '已连接';
     $('errorBoundary')?.classList.remove('show');
     renderAll();
+    loadUpdate();
   } catch (err) {
     $('connDot').classList.remove('live');
     $('connText').textContent = '同步失败';
@@ -1181,6 +1260,9 @@ $('resetCustomCharBtn').addEventListener('click', () => {
 });
 
 $('refreshBtn').addEventListener('click', refresh);
+$('updateCheckBtn')?.addEventListener('click', () => postUpdate('check'));
+$('updateApplyBtn')?.addEventListener('click', () => { if (!confirm('确定从 GitHub 下载并热更新插件？当前版本会自动备份，失败可回滚。')) return; postUpdate('apply'); });
+$('updateRollbackBtn')?.addEventListener('click', () => { if (!confirm('确定回滚到上一个备份版本？')) return; postUpdate('rollback'); });
 $('retryBtn').addEventListener('click', () => { $('errorBoundary').classList.remove('show'); refresh(); });
 $('dismissErrBtn').addEventListener('click', () => $('errorBoundary').classList.remove('show'));
 window.addEventListener('scroll', () => {

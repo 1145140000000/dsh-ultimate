@@ -1,0 +1,732 @@
+/**
+ * GitHub hot-updater for DSH Ultimate.
+ *
+ * Flow: check GitHub release/tag -> download release archive (or source tarball)
+ * -> verify SHA-256 when GitHub provides an asset digest or expectedSha256 is
+ * supplied -> extract & validate package -> backup installed package -> atomically
+ * sync files -> ask DSH's HMR service to reconcile/reload the profile plugin.
+ *
+ * No token is persisted. A token may be passed explicitly or via
+ * DSH_ULTIMATE_GITHUB_TOKEN / GITHUB_TOKEN.
+ */
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, readdirSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve, sep } from 'node:path'
+import { Readable } from 'node:stream'
+
+export const DEFAULT_REPO = '1145140000000/dsh-ultimate'
+export const PACKAGE_SUBDIR = 'dsh-creative-orchestrator'
+export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
+const API_VERSION = '2022-11-28'
+const PRESERVE = new Set(['node_modules', '.git'])
+
+export function normalizeRepo(repo) {
+  const value = String(repo || DEFAULT_REPO).trim()
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) {
+    throw new Error(`invalid GitHub repository: ${value} (expected owner/name)`)
+  }
+  return value
+}
+
+export function normalizeTagVersion(tag) {
+  return String(tag || '').trim().replace(/^v/i, '')
+}
+
+export function parseSemver(version) {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(version || '').trim())
+  if (!match) return null
+  return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]), prerelease: match[4] || null }
+}
+
+export function compareVersions(a, b) {
+  const left = parseSemver(a)
+  const right = parseSemver(b)
+  if (!left || !right) return null
+  for (const key of ['major', 'minor', 'patch']) {
+    if (left[key] !== right[key]) return left[key] > right[key] ? 1 : -1
+  }
+  if (left.prerelease === right.prerelease) return 0
+  if (left.prerelease === null) return 1
+  if (right.prerelease === null) return -1
+  return left.prerelease > right.prerelease ? 1 : -1
+}
+
+export function isPrerelease(version) {
+  const parsed = parseSemver(version)
+  return Boolean(parsed?.prerelease)
+}
+
+export function pickUpdateAsset(assets = []) {
+  const list = Array.isArray(assets) ? assets : []
+  const archives = list.filter(asset => asset && typeof asset.name === 'string' && /\.(?:tar\.gz|tgz|zip)$/i.test(asset.name) && !/sum/i.test(asset.name))
+  const score = asset => {
+    let value = 0
+    if (/\.tar\.gz$/i.test(asset.name)) value += 30
+    else if (/\.tgz$/i.test(asset.name)) value += 20
+    else if (/\.zip$/i.test(asset.name)) value += 10
+    if (/dsh[-_]ultimate/i.test(asset.name)) value += 5
+    return value
+  }
+  archives.sort((a, b) => score(b) - score(a) || String(a.name).localeCompare(String(b.name)))
+  const chosen = archives[0] || null
+  if (!chosen) return null
+  return {
+    name: chosen.name,
+    size: Number(chosen.size) || 0,
+    url: chosen.browser_download_url || chosen.url || null,
+    apiUrl: chosen.url || null,
+    digest: chosen.digest || null,
+    format: /\.zip$/i.test(chosen.name) ? 'zip' : 'tar.gz',
+  }
+}
+
+export function parseChecksums(text) {
+  const map = {}
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const match = /^([a-fA-F0-9]{64})\s+\*?(.+?)\s*$/.exec(line.trim())
+    if (match) map[match[2].replace(/^\.\//, '')] = match[1].toLowerCase()
+  }
+  return map
+}
+
+export function assertSafeArchiveEntry(entry) {
+  const raw = String(entry || '')
+  if (!raw || raw.includes('\0')) throw new Error(`unsafe archive entry: ${JSON.stringify(raw)}`)
+  const normalized = raw.replace(/\\/g, '/')
+  if (normalized.startsWith('/') || /^[A-Za-z]:\//.test(normalized)) throw new Error(`absolute archive entry rejected: ${raw}`)
+  if (normalized.split('/').includes('..')) throw new Error(`path traversal archive entry rejected: ${raw}`)
+  return normalized
+}
+
+export function apiHeaders(token, accept = 'application/vnd.github+json') {
+  const headers = {
+    accept,
+    'user-agent': 'dsh-ultimate-updater',
+    'x-github-api-version': API_VERSION,
+  }
+  if (token) headers.authorization = `Bearer ${token}`
+  return headers
+}
+
+function resolveToken(options = {}) {
+  return options.token || process.env.DSH_ULTIMATE_GITHUB_TOKEN || process.env.GITHUB_TOKEN || ''
+}
+
+function resolveFetch(options = {}) {
+  const impl = options.fetchImpl || globalThis.fetch
+  if (typeof impl !== 'function') throw new Error('fetch implementation unavailable (Node.js >= 20 required)')
+  return impl
+}
+
+async function githubJson(url, options = {}) {
+  const fetchImpl = resolveFetch(options)
+  const response = await fetchImpl(url, {
+    headers: apiHeaders(resolveToken(options)),
+    redirect: 'follow',
+    signal: AbortSignal.timeout(options.timeoutMs || 30000),
+  })
+  if (response.status === 404) return { status: 404, data: null }
+  if (!response.ok) {
+    const body = await response.text().catch(() => '')
+    throw new Error(`GitHub API ${response.status} for ${url}: ${body.slice(0, 300)}`)
+  }
+  return { status: response.status, data: await response.json() }
+}
+
+function normalizeRelease(release, repo) {
+  const tag = release.tag_name || release.name || ''
+  const version = normalizeTagVersion(tag)
+  const base = `https://github.com/${repo}/releases`
+  return {
+    source: release.asset_upload_url || release.html_url === base ? 'release' : (release.source || 'release'),
+    tag,
+    version,
+    name: release.name || tag,
+    htmlUrl: release.html_url || `${base}/tag/${encodeURIComponent(tag)}`,
+    publishedAt: release.published_at || null,
+    prerelease: Boolean(release.prerelease),
+    draft: Boolean(release.draft),
+    body: release.body || '',
+    assets: (release.assets || []).map(asset => ({
+      name: asset.name,
+      size: Number(asset.size) || 0,
+      url: asset.url || null,
+      browser_download_url: asset.browser_download_url || null,
+      digest: asset.digest || null,
+    })),
+    tarballUrl: release.tarball_url || null,
+    zipballUrl: release.zipball_url || null,
+  }
+}
+
+async function resolveLatestRelease(repo, options = {}) {
+  const allowPrerelease = Boolean(options.allowPrerelease)
+  let latestError = null
+  try {
+    const latest = await githubJson(`https://api.github.com/repos/${repo}/releases/latest`, options)
+    if (latest.status !== 404 && latest.data) return normalizeRelease(latest.data, repo)
+  } catch (error) {
+    latestError = error
+  }
+  try {
+    const listed = await githubJson(`https://api.github.com/repos/${repo}/releases?per_page=20`, options)
+    if (listed.data && Array.isArray(listed.data)) {
+      const candidates = listed.data
+        .filter(item => item && !item.draft && (allowPrerelease || !item.prerelease))
+        .map(item => normalizeRelease(item, repo))
+      const semverCandidates = candidates.filter(item => parseSemver(item.version))
+      semverCandidates.sort((a, b) => compareVersions(b.version, a.version) || 0)
+      if (semverCandidates[0]) return semverCandidates[0]
+      if (candidates[0]) return candidates[0]
+    }
+  } catch (error) {
+    latestError = error
+  }
+  try {
+    const tags = await githubJson(`https://api.github.com/repos/${repo}/tags?per_page=50`, options)
+    if (tags.data && Array.isArray(tags.data)) {
+      const candidates = tags.data
+        .map(item => ({ tag: item.name, version: normalizeTagVersion(item.name) }))
+        .filter(item => parseSemver(item.version) && (allowPrerelease || !isPrerelease(item.version)))
+      candidates.sort((a, b) => compareVersions(b.version, a.version) || 0)
+      if (candidates[0]) {
+        const tag = candidates[0].tag
+        return normalizeRelease({
+          tag_name: tag,
+          name: tag,
+          html_url: `https://github.com/${repo}/tree/${encodeURIComponent(tag)}`,
+          source: 'tag',
+          assets: [],
+          tarball_url: `https://api.github.com/repos/${repo}/tarball/${encodeURIComponent(tag)}`,
+          zipball_url: `https://api.github.com/repos/${repo}/zipball/${encodeURIComponent(tag)}`,
+        }, repo)
+      }
+    }
+  } catch (error) {
+    latestError = latestError || error
+  }
+  if (latestError) throw latestError
+  return null
+}
+
+export async function checkForUpdate(options = {}) {
+  const repo = normalizeRepo(options.repo)
+  const currentVersion = String(options.currentVersion || '').trim()
+  const release = await resolveLatestRelease(repo, options)
+  if (!release) {
+    return {
+      ok: false,
+      repo,
+      currentVersion,
+      updateAvailable: false,
+      error: 'no GitHub release or semver tag found',
+      hint: 'Create a GitHub Release or push a tag such as v3.0.0 first.',
+    }
+  }
+  const cmp = compareVersions(release.version, currentVersion)
+  const updateAvailable = cmp !== null ? cmp > 0 : Boolean(release.version && release.version !== currentVersion)
+  const asset = pickUpdateAsset(release.assets)
+  const checksumsAsset = (release.assets || []).find(item => /^SHA256SUMS(?:\.txt)?$/i.test(item.name || '')) || null
+  return {
+    ok: true,
+    repo,
+    currentVersion,
+    latestVersion: release.version,
+    updateAvailable,
+    release: {
+      tag: release.tag,
+      version: release.version,
+      name: release.name,
+      htmlUrl: release.htmlUrl,
+      publishedAt: release.publishedAt,
+      prerelease: release.prerelease,
+      body: options.includeNotes === false ? undefined : String(release.body || '').slice(0, 4000),
+      assets: release.assets,
+    },
+    source: {
+      kind: asset ? 'release-asset' : 'source-archive',
+      asset: asset || null,
+      format: asset ? asset.format : 'tar.gz',
+      url: asset?.url || release.tarballUrl || release.zipballUrl || null,
+      checksumsAsset: checksumsAsset ? { name: checksumsAsset.name, url: checksumsAsset.browser_download_url || checksumsAsset.url } : null,
+    },
+  }
+}
+
+function hashPath(filePath) {
+  const hash = createHash('sha256')
+  hash.update(readFileSync(filePath))
+  return hash.digest('hex')
+}
+
+async function downloadToFile(url, destination, options = {}) {
+  if (!/^https:\/\//i.test(String(url || ''))) throw new Error('update download URL must use HTTPS')
+  const fetchImpl = resolveFetch(options)
+  const maxBytes = Number(options.maxBytes) || MAX_ARCHIVE_BYTES
+  const response = await fetchImpl(url, {
+    headers: apiHeaders(resolveToken(options), 'application/octet-stream'),
+    redirect: 'follow',
+    signal: AbortSignal.timeout(options.timeoutMs || 120000),
+  })
+  if (!response.ok) throw new Error(`download failed: HTTP ${response.status} for ${url}`)
+  const declared = Number(response.headers?.get?.('content-length') || 0)
+  if (declared > maxBytes) throw new Error(`archive too large: ${declared} bytes > ${maxBytes}`)
+  await mkdir(dirname(destination), { recursive: true })
+  const hash = createHash('sha256')
+  let total = 0
+  const chunks = []
+  if (response.body && typeof response.body[Symbol.asyncIterator] === 'function') {
+    for await (const value of response.body) {
+      const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value)
+      total += chunk.length
+      if (total > maxBytes) throw new Error(`archive too large: exceeded ${maxBytes} bytes`)
+      hash.update(chunk)
+      chunks.push(chunk)
+    }
+  } else if (response.body && typeof response.body.getReader === 'function') {
+    for await (const value of Readable.fromWeb(response.body)) {
+      const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value)
+      total += chunk.length
+      if (total > maxBytes) throw new Error(`archive too large: exceeded ${maxBytes} bytes`)
+      hash.update(chunk)
+      chunks.push(chunk)
+    }
+  } else {
+    const buffer = Buffer.from(await response.arrayBuffer())
+    total = buffer.length
+    if (total > maxBytes) throw new Error(`archive too large: exceeded ${maxBytes} bytes`)
+    hash.update(buffer)
+    chunks.push(buffer)
+  }
+  await writeFile(destination, Buffer.concat(chunks))
+  return { bytes: total, sha256: hash.digest('hex'), path: destination }
+}
+
+async function fetchText(url, options = {}) {
+  if (!/^https:\/\//i.test(String(url || ''))) throw new Error('checksum URL must use HTTPS')
+  const fetchImpl = resolveFetch(options)
+  const response = await fetchImpl(url, {
+    headers: apiHeaders(resolveToken(options), 'application/octet-stream'),
+    redirect: 'follow',
+    signal: AbortSignal.timeout(options.timeoutMs || 30000),
+  })
+  if (!response.ok) throw new Error(`checksum download failed: HTTP ${response.status}`)
+  return await response.text()
+}
+
+function listArchiveEntries(archivePath, format) {
+  if (format === 'zip') {
+    return execFileSync('unzip', ['-Z1', archivePath], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split(/\r?\n/).filter(Boolean)
+  }
+  try {
+    return execFileSync('tar', ['-tzf', archivePath], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split(/\r?\n/).filter(Boolean)
+  } catch (error) {
+    if (error?.code === 'ENOENT') throw new Error('tar command not found; install tar to apply updates')
+    throw new Error(`failed to inspect archive: ${error?.message || error}`)
+  }
+}
+
+export async function extractArchive(archivePath, format, destination) {
+  const entries = listArchiveEntries(archivePath, format)
+  if (!entries.length) throw new Error('archive is empty')
+  for (const entry of entries) assertSafeArchiveEntry(entry)
+  await mkdir(destination, { recursive: true })
+  try {
+    if (format === 'zip') {
+      execFileSync('unzip', ['-qq', '-o', archivePath, '-d', destination], { stdio: 'pipe' })
+    } else {
+      execFileSync('tar', ['-xzf', archivePath, '-C', destination, '--no-same-owner', '--no-same-permissions'], { stdio: 'pipe' })
+    }
+  } catch (error) {
+    if (error?.code === 'ENOENT') throw new Error(`${format === 'zip' ? 'unzip' : 'tar'} command not found; install it to apply updates`)
+    throw new Error(`archive extraction failed: ${error?.stderr?.toString?.() || error?.message || error}`)
+  }
+  return entries
+}
+
+export function findPackageRoot(rootDir, subdir = PACKAGE_SUBDIR) {
+  const direct = [join(rootDir, subdir), rootDir]
+  for (const candidate of direct) {
+    if (existsSync(join(candidate, 'package.json'))) return candidate
+  }
+  const queue = [{ dir: rootDir, depth: 0 }]
+  const seen = new Set()
+  while (queue.length) {
+    const { dir, depth } = queue.shift()
+    if (depth > 3 || seen.has(dir)) continue
+    seen.add(dir)
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name === '.git') continue
+      const child = join(dir, entry.name)
+      if (existsSync(join(child, subdir, 'package.json'))) return join(child, subdir)
+      if (existsSync(join(child, 'package.json')) && entry.name === subdir) return child
+      queue.push({ dir: child, depth: depth + 1 })
+    }
+  }
+  return null
+}
+
+export async function readPackageVersion(dir) {
+  try {
+    const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))
+    return { name: pkg.name || null, version: pkg.version || null, license: pkg.license || null }
+  } catch {
+    return null
+  }
+}
+
+async function replaceDirectoryContents(srcDir, destDir, options = {}) {
+  const preserve = new Set(options.preserve || PRESERVE)
+  await mkdir(destDir, { recursive: true })
+  const oldEntries = await readdir(destDir)
+  const trash = await mkdtemp(join(tmpdir(), 'dsh-ultimate-update-old-'))
+  const movedOld = []
+  const copiedNew = []
+  try {
+    for (const name of oldEntries) {
+      if (preserve.has(name)) continue
+      await rename(join(destDir, name), join(trash, name))
+      movedOld.push(name)
+    }
+    const newEntries = await readdir(srcDir)
+    for (const name of newEntries) {
+      if (preserve.has(name) && existsSync(join(destDir, name))) continue
+      await cp(join(srcDir, name), join(destDir, name), { recursive: true, force: true })
+      copiedNew.push(name)
+    }
+    await rm(trash, { recursive: true, force: true })
+  } catch (error) {
+    for (const name of copiedNew) await rm(join(destDir, name), { recursive: true, force: true }).catch(() => {})
+    for (const name of movedOld) await rename(join(trash, name), join(destDir, name)).catch(() => {})
+    await rm(trash, { recursive: true, force: true }).catch(() => {})
+    throw error
+  }
+}
+
+async function backupPackage(packageRoot, backupsRoot, fromVersion) {
+  await mkdir(backupsRoot, { recursive: true })
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const destination = join(backupsRoot, `${stamp}-${String(fromVersion || 'unknown').replace(/[^0-9A-Za-z._-]/g, '_')}`)
+  await mkdir(destination, { recursive: true })
+  for (const entry of await readdir(packageRoot, { withFileTypes: true })) {
+    if (PRESERVE.has(entry.name)) continue
+    await cp(join(packageRoot, entry.name), join(destination, entry.name), { recursive: true, force: true })
+  }
+  const backups = await listBackups(backupsRoot)
+  for (const stale of backups.slice(5)) {
+    await rm(stale.dir, { recursive: true, force: true }).catch(() => {})
+  }
+  return destination
+}
+
+export async function listBackups(backupsRoot) {
+  if (!existsSync(backupsRoot)) return []
+  const entries = await readdir(backupsRoot, { withFileTypes: true }).catch(() => [])
+  return entries
+    .filter(entry => entry.isDirectory())
+    .map(entry => ({ name: entry.name, dir: join(backupsRoot, entry.name), created: statSync(join(backupsRoot, entry.name)).mtimeMs }))
+    .sort((a, b) => b.created - a.created)
+    .map(item => ({ name: item.name, dir: item.dir, createdAt: new Date(item.created).toISOString() }))
+}
+
+function resolveHmrService(ctx) {
+  if (!ctx) return null
+  const candidates = []
+  try { candidates.push(ctx.get?.('hmr')) } catch {}
+  try { candidates.push(ctx.root?.get?.('hmr')) } catch {}
+  try { candidates.push(ctx.hmr) } catch {}
+  return candidates.find(service => service && typeof service.runReload === 'function' && typeof service.reconcileProfile === 'function') || null
+}
+
+export async function performHotReload(ctx) {
+  const hmr = resolveHmrService(ctx)
+  if (!hmr) {
+    return {
+      status: 'restart-required',
+      hotReloaded: false,
+      reason: 'DSH HMR service unavailable; restart DSH web to load the updated plugin',
+    }
+  }
+  try {
+    const result = await hmr.runReload(() => hmr.reconcileProfile([]))
+    const pending = Array.isArray(result?.pending) ? result.pending : []
+    const restartReason = result?.restartReason || null
+    const hotReloaded = !restartReason && pending.length === 0
+    return {
+      status: hotReloaded ? 'hot-reloaded' : 'restart-required',
+      hotReloaded,
+      ...(restartReason ? { restartReason } : {}),
+      pending,
+      warnings: result?.warnings || [],
+    }
+  } catch (error) {
+    return {
+      status: 'restart-required',
+      hotReloaded: false,
+      reason: String(error?.message || error),
+    }
+  }
+}
+
+export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT_REPO, currentVersion = null, preserve = null } = {}) {
+  if (!dataRoot) throw new Error('createGithubUpdater requires dataRoot')
+  if (!packageRoot) throw new Error('createGithubUpdater requires packageRoot')
+  const stateDir = join(dataRoot, 'updater')
+  const stagingRoot = join(stateDir, 'staging')
+  const backupsRoot = join(stateDir, 'backups')
+  const stateFile = join(stateDir, 'state.json')
+
+  const getVersion = async () => {
+    if (currentVersion) return String(currentVersion)
+    const info = await readPackageVersion(packageRoot)
+    return info?.version || '0.0.0'
+  }
+
+  const readState = async () => {
+    try { return JSON.parse(await readFile(stateFile, 'utf8')) } catch { return { lastCheck: null, lastUpdate: null, lastReload: null, history: [] } }
+  }
+  const writeState = async (state) => {
+    await mkdir(stateDir, { recursive: true })
+    await writeFile(stateFile, JSON.stringify(state, null, 2))
+  }
+  const updateState = async (mutator) => {
+    const state = await readState()
+    mutator(state)
+    await writeState(state)
+    return state
+  }
+
+  const hotReload = () => performHotReload(ctx)
+
+  const scheduleReload = (done) => {
+    const delayMs = 300
+    const timer = setTimeout(async () => {
+      const reload = await hotReload()
+      try {
+        await updateState(state => {
+          state.lastReload = { ...reload, at: new Date().toISOString() }
+        })
+      } catch {}
+      try { done?.(reload) } catch {}
+    }, delayMs)
+    timer.unref?.()
+    return { scheduled: true, delayMs }
+  }
+
+  const status = async () => {
+    const version = await getVersion()
+    const pkg = await readPackageVersion(packageRoot)
+    const state = await readState()
+    const backups = await listBackups(backupsRoot)
+    return {
+      ok: true,
+      repo,
+      currentVersion: version,
+      packageName: pkg?.name || null,
+      packageRoot,
+      stateDir,
+      backupsDir: backupsRoot,
+      hmrAvailable: Boolean(resolveHmrService(ctx)),
+      lastCheck: state.lastCheck || null,
+      lastUpdate: state.lastUpdate || null,
+      lastReload: state.lastReload || null,
+      backups: backups.map(item => ({ name: item.name, dir: item.dir, createdAt: item.createdAt })),
+      tokenConfigured: Boolean(resolveToken({})),
+      security: { tokenPersisted: false, backupExcluded: ['node_modules', '.git'] },
+    }
+  }
+
+  const check = async (options = {}) => {
+    const result = await checkForUpdate({
+      repo: options.repo || repo,
+      currentVersion: await getVersion(),
+      allowPrerelease: options.allowPrerelease,
+      includeNotes: options.includeNotes,
+      token: options.token,
+      timeoutMs: options.timeoutMs,
+      fetchImpl: options.fetchImpl,
+    })
+    await updateState(state => {
+      state.lastCheck = {
+        at: new Date().toISOString(),
+        ok: Boolean(result.ok),
+        repo: result.repo,
+        currentVersion: result.currentVersion,
+        latestVersion: result.latestVersion || null,
+        updateAvailable: Boolean(result.updateAvailable),
+        ...(result.error ? { error: result.error } : {}),
+      }
+    }).catch(() => {})
+    return result
+  }
+
+  const apply = async (options = {}) => {
+    const fromVersion = await getVersion()
+    const targetRepo = normalizeRepo(options.repo || repo)
+    const checked = await check({
+      repo: targetRepo,
+      allowPrerelease: options.allowPrerelease,
+      includeNotes: options.includeNotes,
+      token: options.token,
+      timeoutMs: options.timeoutMs,
+      fetchImpl: options.fetchImpl,
+    })
+    if (!checked.ok) return { ok: false, stage: 'check', ...checked }
+    if (!checked.updateAvailable && options.force !== true) {
+      return { ok: true, upToDate: true, currentVersion: fromVersion, latestVersion: checked.latestVersion, release: checked.release }
+    }
+    const source = checked.source
+    if (!source?.url) return { ok: false, stage: 'resolve-asset', error: 'no downloadable release asset or source archive found', release: checked.release }
+    await mkdir(stagingRoot, { recursive: true })
+    const staging = await mkdtemp(join(stagingRoot, 'update-'))
+    const archiveName = source.asset?.name || (source.format === 'zip' ? 'source.zip' : 'source.tar.gz')
+    const archivePath = join(staging, archiveName.replace(/[^0-9A-Za-z._-]/g, '_'))
+    const extractDir = join(staging, 'extracted')
+    let backupDir = null
+    try {
+      const download = await downloadToFile(source.url, archivePath, {
+        token: options.token,
+        maxBytes: options.maxBytes,
+        timeoutMs: options.timeoutMs,
+        fetchImpl: options.fetchImpl,
+      })
+      let expectedSha = options.expectedSha256 ? String(options.expectedSha256).toLowerCase() : null
+      if (!expectedSha && source.asset?.digest && /^sha256:[a-f0-9]{64}$/i.test(source.asset.digest)) {
+        expectedSha = source.asset.digest.slice(7).toLowerCase()
+      }
+      if (!expectedSha && source.checksumsAsset?.url) {
+        const checksumText = await fetchText(source.checksumsAsset.url, {
+          token: options.token,
+          timeoutMs: options.timeoutMs,
+          fetchImpl: options.fetchImpl,
+        })
+        const map = parseChecksums(checksumText)
+        expectedSha = map[archiveName] || map[source.asset?.name] || null
+      }
+      if (expectedSha && download.sha256 !== expectedSha) {
+        throw new Error(`SHA-256 mismatch: expected ${expectedSha}, got ${download.sha256}`)
+      }
+      await extractArchive(archivePath, source.format, extractDir)
+      const sourcePkg = findPackageRoot(extractDir, PACKAGE_SUBDIR)
+      if (!sourcePkg) throw new Error(`archive does not contain ${PACKAGE_SUBDIR}/package.json`)
+      const sourceInfo = await readPackageVersion(sourcePkg)
+      if (!sourceInfo?.version) throw new Error('downloaded package.json has no version')
+      if (parseSemver(checked.latestVersion) && parseSemver(sourceInfo.version) && compareVersions(sourceInfo.version, checked.latestVersion) !== 0) {
+        throw new Error(`downloaded package version ${sourceInfo.version} does not match release ${checked.latestVersion}`)
+      }
+      const plan = {
+        ok: true,
+        repo: targetRepo,
+        fromVersion,
+        toVersion: sourceInfo.version,
+        packageName: sourceInfo.name,
+        packageRoot,
+        asset: archiveName,
+        bytes: download.bytes,
+        sha256: download.sha256,
+        digestVerified: Boolean(expectedSha),
+        release: checked.release,
+        dryRun: Boolean(options.dryRun),
+      }
+      if (options.dryRun) {
+        return { ...plan, applied: false, message: 'dryRun: archive validated, installed plugin untouched' }
+      }
+      if (!existsSync(join(packageRoot, 'package.json'))) throw new Error(`installed package root not found: ${packageRoot}`)
+      backupDir = await backupPackage(packageRoot, backupsRoot, fromVersion)
+      await replaceDirectoryContents(sourcePkg, packageRoot, { preserve: preserve || PRESERVE })
+      const installedInfo = await readPackageVersion(packageRoot)
+      if (installedInfo?.version !== sourceInfo.version) {
+        await replaceDirectoryContents(backupDir, packageRoot, { preserve: preserve || PRESERVE })
+        throw new Error('post-copy version check failed; previous files restored')
+      }
+      let reload = null
+      if (options.reload === false) {
+        reload = { status: 'not-requested', hotReloaded: false }
+      } else {
+        reload = scheduleReload()
+      }
+      await updateState(state => {
+        const entry = {
+          at: new Date().toISOString(),
+          fromVersion,
+          toVersion: sourceInfo.version,
+          from: fromVersion,
+          to: sourceInfo.version,
+          backupDir,
+          sha256: download.sha256,
+          digestVerified: Boolean(expectedSha),
+          releaseTag: checked.release?.tag || null,
+        }
+        state.lastUpdate = entry
+        state.history = [...(state.history || []), entry].slice(-20)
+      })
+      return {
+        ...plan,
+        applied: true,
+        backupDir,
+        reload,
+        message: reload?.scheduled
+          ? 'Plugin files updated; HMR hot reload scheduled. Re-check status in a few seconds.'
+          : 'Plugin files updated; reload DSH to load the new code.',
+      }
+    } catch (error) {
+      if (backupDir && existsSync(backupDir)) {
+        try { await replaceDirectoryContents(backupDir, packageRoot, { preserve: preserve || PRESERVE }) } catch {}
+      }
+      return {
+        ok: false,
+        stage: 'apply',
+        error: String(error?.message || error),
+        fromVersion,
+        latestVersion: checked.latestVersion,
+        backupDir,
+        restored: Boolean(backupDir),
+      }
+    } finally {
+      await rm(staging, { recursive: true, force: true }).catch(() => {})
+    }
+  }
+
+  const rollback = async (options = {}) => {
+    const backups = await listBackups(backupsRoot)
+    const chosen = options.backupDir
+      ? { dir: resolve(options.backupDir), name: options.backupDir }
+      : backups[0]
+    if (!chosen || !existsSync(join(chosen.dir, 'package.json'))) {
+      return { ok: false, error: 'no backup available', backupsRoot, backups }
+    }
+    const currentVersion = await getVersion()
+    const backupInfo = await readPackageVersion(chosen.dir)
+    try {
+      await replaceDirectoryContents(chosen.dir, packageRoot, { preserve: preserve || PRESERVE })
+      const reload = options.reload === false ? { status: 'not-requested', hotReloaded: false } : scheduleReload()
+      await updateState(state => {
+        state.lastUpdate = {
+          at: new Date().toISOString(),
+          fromVersion: currentVersion,
+          toVersion: backupInfo?.version || 'unknown',
+          from: currentVersion,
+          to: backupInfo?.version || 'unknown',
+          backupDir: chosen.dir,
+          action: 'rollback',
+        }
+      })
+      return {
+        ok: true,
+        rolledBack: true,
+        fromVersion: currentVersion,
+        toVersion: backupInfo?.version || null,
+        backupDir: chosen.dir,
+        reload,
+        message: 'Backup restored; HMR reload scheduled.',
+      }
+    } catch (error) {
+      return { ok: false, error: String(error?.message || error), backupDir: chosen.dir }
+    }
+  }
+
+  return { repo, packageRoot, stateDir, backupsRoot, getVersion, status, check, apply, rollback, hotReload, scheduleReload }
+}
