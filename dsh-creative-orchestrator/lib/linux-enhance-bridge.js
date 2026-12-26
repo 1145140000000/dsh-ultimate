@@ -15,6 +15,7 @@
 
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { probeSeeThrough } from './see-through-bridge.js'
 import { accessSync, constants } from 'node:fs'
 import { delimiter, dirname, isAbsolute, join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
@@ -536,6 +537,9 @@ export function probeLinuxEnhanceTools({ overrides = {} } = {}) {
     tools,
     availableCount: Object.values(tools).filter(t => t.available).length,
     totalCount: Object.keys(tools).length,
+    optionalCapabilities: {
+      seeThrough: probeSeeThrough(overrides?.seeThrough || {}),
+    },
   }
 }
 
