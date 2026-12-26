@@ -1,0 +1,50 @@
+DSH Ultimate 2.0 — R7.7 Validation Report
+========================================
+
+Release scope
+-------------
+- Focus: native media-production capabilities.
+- New model/provider integrations: 0.
+- Public orchestrator tools: 130 total (R7.6: 118; R7.7 adds 12).
+- New third-party Node runtime dependencies: 0.
+
+Orchestrator
+------------
+Command: cd dsh-creative-orchestrator && npm test
+Result: 261 tests passed; 0 failed; 0 skipped.
+Includes a real FFmpeg/FFprobe integration test that generates media fixtures and exercises:
+- FFprobe metadata inspection
+- sampled signalstats analysis
+- blackdetect/freezedetect analysis, including an intentional black lead and frozen tail
+- contact sheet generation and timestamp frame extraction
+- two-pass EBU R128 loudness normalization
+- H.264 transcode and output verification
+- audio extraction and embedded subtitle extraction
+- bounded media-library scan and SHA-256 inventory
+
+Sibling project regression
+--------------------------
+- dsh-svg-motion: 4/4 tests passed; selfcheck passed. Host Schemastery runtime smoke test skipped because the host package is not installed in this sandbox; profile composition check skipped because the target profile is absent.
+- dsh-aipj-preset: verify.sh reports 37 passed / 0 failed, including 24 scoring examples. Installation/profile consistency and live web checks skipped because the target profile is absent and dsh web did not respond on port 3081.
+- dsh-atomstudy: selfcheck reports 106 passed / 0 failed. Host Schemastery runtime import was skipped because the host package is not installed; static config/patch parity checks passed.
+- engine/dsh-audio-engine: 11/11 tests passed, including a real FFmpeg WAV render integration test.
+
+Static checks
+-------------
+- node --check passed for 144 JavaScript/MJS files across the source tree.
+- ui/production-dashboard.html inline JavaScript passed node --check.
+- The production dashboard was not browser-E2E-tested against a live DSH host in this sandbox.
+
+External executable versions
+----------------------------
+- FFmpeg: 7.1.5
+- FFprobe: 7.1.5
+
+Known limitations / deployment checks
+-------------------------------------
+- This validation is source-level and isolated integration testing, not proof of a live Cordis/DSH installation.
+- Configure mediaRoots with the exact folders the plugin may read/write, and configure ffmpegPath/ffprobePath if binaries are not on PATH.
+- H.265/VP9 encoder availability depends on the deployed FFmpeg build; the integration suite exercises H.264.
+- Black/freeze and scene detections are threshold-based technical evidence, not semantic or aesthetic judgments. Deliberate black shots and intentional holds require human review.
+- Embedded subtitle extraction is not transcription or subtitle authoring.
+- No additional models or model providers were connected in R7.7.

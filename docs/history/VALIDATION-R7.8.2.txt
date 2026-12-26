@@ -1,0 +1,100 @@
+DSH Ultimate 2.0 — R7.8.2 validation report
+===========================================
+
+Baseline / provenance
+---------------------
+- R7.7 archive found and inspected: DSH-Ultimate-2.0-round7-r7.7-native-media-capabilities.zip
+- R7.8.1 archive found and inspected: DSH-Ultimate-2.0-round7-r7.8.1-cordis-compat.zip
+- Worktree continues the actual R7.7 → R7.8 → R7.8.1 lineage from the latest R7.8.1 source tree, preserving the already-delivered R7.8 editing implementation and R7.8.1 Cordis compatibility patch.
+- The original R7.7 and R7.8.1 archives were not modified.
+- No model, model provider, remote service, host patch or third-party npm dependency was added.
+
+Runtime
+-------
+- Node: v22.16.0
+- FFmpeg: 7.1.5-0+deb13u1
+- FFprobe: 7.1.5-0+deb13u1
+- Chromium: 144.0.7559.96
+
+Creative Orchestrator
+---------------------
+Command: `cd dsh-creative-orchestrator && npm test`
+Result: 292 pass / 0 fail / 0 skip.
+
+The 16 tests added since the R7.8.1 baseline cover:
+- Bounded color-grade schema and rejection of unknown fields.
+- Master/RGB curve endpoint and monotonic-X validation.
+- `.cube` 3D LUT size, domain and exact RGB row count validation.
+- Deterministic FFmpeg filter compilation and safe LUT-path staging.
+- Read-only shot-match suggestion bounds and human-review disclaimer.
+- Strict boolean validation for imported timeline track controls.
+- Per-clip color grade persistence, EDL inclusion, revision checks and undo/redo.
+- Tool-layer grade set/clear persistence and compiled EDL output.
+- Real FFmpeg signalstats shot-match tool integration.
+- LUT inspection, symlink/out-of-root/malformed LUT rejection.
+- Preview and final render use the same canonical filter template/hash.
+- Failed color-grade overwrite preserves the previous output and cleans temporary files.
+- Exclusive per-output locks serialize concurrent color-grade writers, release after completion, and leave interrupted/stale locks fail-closed for manual recovery.
+- Real FFmpeg LUT + curves + exposure + temperature + saturation preview/render integration.
+- Color-match workflow manual review gate and approval-gated preview/render.
+- Compact tool catalog count follows the actual full inventory instead of a hard-coded value.
+
+Real media integration: passed. A generated H.264 source video and generated 2×2×2 `.cube` LUT were used; FFmpeg produced a PNG preview and H.264 MP4, FFprobe verified the output video stream, and the output SHA-256 was calculated. The test deliberately used a path containing spaces, quote and colon characters to exercise the private LUT staging path.
+
+Tool surface / schema
+---------------------
+- Creative Orchestrator tools: 154 / 154 unique (R7.8.1 baseline 148; six added; zero removed).
+- Total plugin inventory: 176 names / 176 unique (Creative 154 + SVG Motion 12 + Atomstudy 8 + AIPJ 2).
+- Built-in workflows: 20.
+- Video toolbox catalog entries: 79.
+- Local supported JSON Schema subset check: 154 tools inspected; 0 unsupported schema keywords.
+- `npm pack --dry-run`: 103 package files; `lib/color-grade.js` included.
+- Package version: 2.0.0 → 2.0.1; dependencies and devDependencies remain empty/unchanged.
+
+Sibling regression
+------------------
+- SVG Motion: `npm test` 4 pass / 0 fail; `npm run selfcheck` passed. Host Schemastery import skipped because the host package is not installed; plugin is not installed in a target profile.
+- Atomstudy: `npm run selfcheck` 106 pass / 0 fail. Host Schemastery runtime import skipped because the host package is not installed.
+- AIPJ Preset: `bash verify.sh` 37 pass / 0 fail. Target profile installation, host Schemastery apply smoke, installed-copy parity and live web response checks were skipped because the target profile is absent and `dsh web` is not responding on port 3081.
+- Standalone audio engine: `npm test` 11 pass / 0 fail; real FFmpeg render integration ran.
+- Source comparison confirms `dsh-svg-motion`, `dsh-atomstudy`, `dsh-aipj-preset` and `engine/dsh-audio-engine` are byte-for-byte unchanged from the R7.8.1 source tree.
+
+Static validation
+-----------------
+- Repository JavaScript-family syntax: 151 files checked by `node --check`; 0 failures.
+- All repository `package.json` files parse successfully.
+- Production Studio dashboard: one inline script extracted and passed `node --check`.
+- Tool-name inventory comparison: baseline 148, current 154, missing 0, added 6; all 176 plugin tool names unique.
+- Prompt payloads and provider implementation files were not changed.
+
+Host / E2E limitations
+----------------------
+- No target DSH profile at `/home/oai/.dsh/profiles/web`.
+- `@deepseek-ai/schemastery` is not installed in this sandbox.
+- `dsh web` did not respond on port 3081.
+- Therefore no live Cordis activation, target profile installation, browser settings-page E2E or host-level `assertSupportedJsonSchema` pass is claimed. Chromium is installed and existing renderer/media integration tests ran, but that is not a substitute for a live DSH host.
+
+Known product limitations
+-------------------------
+- Per-clip grade metadata is stored in the timeline and EDL, but the existing renderer-neutral multi-track compositor does not yet consume every clip's grade during whole-timeline composition. The actual FFmpeg preview/render path in this increment operates on a single source video.
+- Shot matching compares sampled median luma and mean saturation only. It does not perform white-balance, color-primary, transfer-function, skin-tone or semantic matching; it is a review-only starting point.
+- Only 3D `.cube` LUTs are supported (2–65 size, max 32 MiB). 1D and mixed LUTs are unsupported.
+- No HDR/10-bit/ACES color-management pipeline, scopes UI or browser grading panel is claimed.
+- Grade render outputs H.264/yuv420p and AAC audio when present; embedded subtitle streams are not preserved.
+
+Archive verification
+--------------------
+- Final ZIP CRC and UTF-8 entry-name flag checks are performed after packaging.
+- Internal `SHA256SUMS.txt` is regenerated from the exact archived payload.
+- External ZIP SHA-256 is written to `SHA256-R7.8.2.txt` beside the archive.
+- Patch application check and archive entry counts are recorded in the final packaging section below.
+- Unified patch is generated against the R7.8.1 source tree; `git apply --check` passed. Patch summary: 19 files changed, 1,124 insertions(+), 33 deletions(-).
+
+Archive packaging measurements
+------------------------------
+- ZIP entries: 825 (including directory entries and generated SHA256SUMS.txt).
+- Internal payload checksums: 774 / 774 verified; 0 failed.
+- ZIP CRC test: passed; non-ASCII entry names without UTF-8 flag: 0.
+- Duplicate nested project root: none.
+- Original R7.7 archive SHA-256: 047095d78d10398b3037ea5adf17e902647d06b897625cd6045c647430d0898c.
+- Original R7.8.1 archive SHA-256: 843ffa581feb0dba0022ef2363ab89a3c6defeda410083b79aea05fd3d34d202.

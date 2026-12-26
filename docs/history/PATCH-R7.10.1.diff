@@ -1,0 +1,166 @@
+--- R7.10/project/dsh-creative-orchestrator/lib/director.js
++++ R7.10.1/project/dsh-creative-orchestrator/lib/director.js
+@@ -3,6 +3,17 @@
+ const cap = (value, max = 5000) => String(value ?? '').slice(0, max)
+ const finite = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback
+ const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
++
++const VISUAL_GRAMMAR = [
++  { mode: 'hero-typography', composition: 'asymmetric-type-led', backgroundFamily: 'graphic-field', subjectTreatment: 'type-as-subject', paletteRole: 'high-contrast-editorial', scale: 'wide-to-tight' },
++  { mode: 'macro-object', composition: 'off-center-macro', backgroundFamily: 'photographic-texture', subjectTreatment: 'single-tactile-object', paletteRole: 'material-color', scale: 'extreme-close-up' },
++  { mode: 'spatial-diagram', composition: 'structured-spatial-map', backgroundFamily: 'diagram-space', subjectTreatment: 'relationship-and-geometry', paletteRole: 'limited-functional-color', scale: 'wide' },
++  { mode: 'full-bleed-footage', composition: 'cinematic-full-frame', backgroundFamily: 'location-footage', subjectTreatment: 'environment-and-human-scale', paletteRole: 'natural-scene-color', scale: 'establishing' },
++  { mode: 'split-screen', composition: 'comparative-panels', backgroundFamily: 'paired-image-fields', subjectTreatment: 'contrast-or-before-after', paletteRole: 'two-state-contrast', scale: 'medium' },
++  { mode: 'negative-space', composition: 'quiet-off-center', backgroundFamily: 'tonal-atmosphere', subjectTreatment: 'single-emotional-anchor', paletteRole: 'restrained-monochrome', scale: 'wide' },
++  { mode: 'data-visualization', composition: 'editorial-data-layout', backgroundFamily: 'information-space', subjectTreatment: 'measurable-evidence', paletteRole: 'semantic-data-color', scale: 'medium-to-wide' },
++  { mode: 'kinetic-montage', composition: 'rhythmic-multi-plane', backgroundFamily: 'multi-source-footage', subjectTreatment: 'progressive-detail-sequence', paletteRole: 'motivated-color-shifts', scale: 'varied' },
++]
+ 
+ const DEFAULT_BEATS = [
+   { name: '引入', ratio: 0.14, job: '建立情绪与问题' },
+@@ -21,6 +32,15 @@
+     metaphor: cap(beat?.metaphor || '以尺度/形状/运动表达信息', 160),
+     cameraMove: cap(beat?.cameraMove || '仅在改变注意力或空间关系时运动', 160),
+     transition: cap(beat?.transition || '按场景关系选择，不机械轮换', 100),
++    visualGrammar: (() => {
++      const base = VISUAL_GRAMMAR[index % VISUAL_GRAMMAR.length]
++      const supplied = beat?.visualGrammar && typeof beat.visualGrammar === 'object' ? beat.visualGrammar : {}
++      return Object.fromEntries(Object.keys(base).map(key => [key, cap(supplied[key] || base[key], 80)]))
++    })(),
++    visualTask: cap(beat?.visualTask || beat?.job || '为本段叙事提供独立的视觉证据', 240),
++    visualChangePlan: Array.isArray(beat?.visualChangePlan) && beat.visualChangePlan.length
++      ? beat.visualChangePlan.slice(0, 6).map((event, eventIndex) => ({ atRatio: clamp(finite(event?.atRatio, (eventIndex + 1) / 3), 0.05, 0.95), action: cap(event?.action || '改变主体尺度或构图关系', 120), reason: cap(event?.reason || '重新分配观众注意力', 160) }))
++      : [{ atRatio: 0.28, action: '建立主体与空间关系', reason: '让观众识别本镜头的视觉对象' }, { atRatio: 0.68, action: '改变尺度、信息层级或运动方向', reason: '避免长时间停留在同一视觉状态' }],
+   })).filter(beat => beat.ratio > 0)
+   if (!beats.length) beats.push({ ...DEFAULT_BEATS[0], ratio: 1 })
+   if (beats.length > totalFrames) beats.length = totalFrames
+@@ -145,6 +165,9 @@
+       visualMetaphor: beat.metaphor,
+       cameraMove: beat.cameraMove,
+       transition: beat.transition,
++      visualGrammar: beat.visualGrammar,
++      visualTask: beat.visualTask,
++      visualChangePlan: beat.visualChangePlan,
+       narrativeReason: cap(input.narrativeReasons?.[index] || beat.job, 240),
+       audioCue: cap(input.audioCues?.[index] || '未指定；需在分镜确认前决定', 240),
+       deliverable: '确定性 SVG/HTML 场景与可测关键帧',
+@@ -223,6 +246,47 @@
+   }
+ }
+ 
++/** Deterministic storyboard audit. This validates the planned grammar, not rendered pixels. */
++export function auditDirectorVisualDiversity(shots = [], options = {}) {
++  if (!Array.isArray(shots)) throw new TypeError('shots must be an array')
++  const minDistinctModes = Math.max(1, Math.min(8, Number(options.minDistinctModes) || Math.min(4, shots.length)))
++  const maxConsecutiveSameMode = Math.max(1, Math.min(8, Number(options.maxConsecutiveSameMode) || 1))
++  const issues = []
++  const sequenceFor = key => shots.map(shot => String(shot?.visualGrammar?.[key] || '').trim()).filter(Boolean)
++  const modes = sequenceFor('mode')
++  const backgrounds = sequenceFor('backgroundFamily')
++  const compositions = sequenceFor('composition')
++  const distinctModes = new Set(modes)
++  const longestConsecutiveRun = values => {
++    let longest = 0, run = 0, previous = null
++    for (const value of values) {
++      run = value === previous ? run + 1 : 1
++      longest = Math.max(longest, run)
++      previous = value
++    }
++    return longest
++  }
++  const longestRun = longestConsecutiveRun(modes)
++  const longestBackgroundRun = longestConsecutiveRun(backgrounds)
++  const longestCompositionRun = longestConsecutiveRun(compositions)
++  const missing = shots.filter(shot => !shot?.visualTask || !shot?.visualGrammar?.mode || !shot?.visualChangePlan?.length).map(shot => shot?.id || 'unknown')
++  if (shots.length >= 4 && distinctModes.size < minDistinctModes) issues.push({ code: 'VISUAL_MODE_VARIETY_LOW', severity: 'high', actual: distinctModes.size, required: minDistinctModes, repair: '为相邻段落更换主体处理、构图或媒介，不得只更换文字' })
++  if (longestRun > maxConsecutiveSameMode) issues.push({ code: 'VISUAL_MODE_REPEAT_RUN', severity: 'high', actual: longestRun, allowed: maxConsecutiveSameMode, repair: '拆分连续同类镜头并改变视觉语法' })
++  if (backgrounds.length >= 3 && longestBackgroundRun > 2) issues.push({ code: 'BACKGROUND_FAMILY_REPEAT_RUN', severity: 'high', actual: longestBackgroundRun, allowed: 2, repair: '更换真实场景、主体素材或信息空间；仅换文字和粒子颜色不算背景变化' })
++  if (compositions.length >= 3 && longestCompositionRun > 2) issues.push({ code: 'COMPOSITION_REPEAT_RUN', severity: 'review', actual: longestCompositionRun, allowed: 2, repair: '改变主体位置、画面分区或观看尺度' })
++  if (missing.length) issues.push({ code: 'VISUAL_TASK_INCOMPLETE', severity: 'high', shotIds: missing, repair: '为每镜补充视觉任务、视觉语法和镜内变化节点' })
++  const durations = shots.map(shot => Math.max(0, Number(shot?.endSec) - Number(shot?.startSec))).filter(Number.isFinite)
++  const longShotsWithoutChanges = shots.filter(shot => Number(shot?.endSec) - Number(shot?.startSec) > 12 && (shot?.visualChangePlan?.length || 0) < 2).map(shot => shot.id)
++  if (longShotsWithoutChanges.length) issues.push({ code: 'LONG_SHOT_WITHOUT_INTERNAL_CHANGE', severity: 'review', shotIds: longShotsWithoutChanges, repair: '为超过 12 秒的镜头设计至少两个有叙事动机的内部视觉变化' })
++  return {
++    schemaVersion: 1, scope: 'storyboard-metadata-only', shotCount: shots.length,
++    distinctVisualModes: [...distinctModes], distinctVisualModeCount: distinctModes.size,
++    longestConsecutiveModeRun: longestRun, longestConsecutiveBackgroundRun: longestBackgroundRun, longestConsecutiveCompositionRun: longestCompositionRun, averageShotDurationSec: durations.length ? Number((durations.reduce((a, b) => a + b, 0) / durations.length).toFixed(2)) : 0,
++    issues, verdict: issues.some(item => item.severity === 'high') ? 'fail' : issues.length ? 'review' : 'pass',
++    claims: { renderedPixelsInspected: false, assetsViewed: false, humanAestheticReview: false },
++  }
++}
++
+ function directorTokens(value) {
+   return [...new Set(String(value || '').toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [])]
+ }
+@@ -254,13 +318,16 @@
+   const matching = matchDirectorShotsToAssets(plan, assets)
+   const unresolved = matching.matches.filter(item => item.candidates.length === 0).map(item => item.shotId)
+   const pendingSelection = matching.matches.filter(item => item.candidates.length > 0).map(item => item.shotId)
++  const visualDiversity = auditDirectorVisualDiversity(plan.shots)
+   return {
+-    schemaVersion: 1, planTitle: plan.title, rendererContract: plan.rendererContract,
++    schemaVersion: 2, planTitle: plan.title, rendererContract: plan.rendererContract,
+     shotCards: plan.shots.map(shot => ({ ...shot, assetCandidates: matching.matches.find(row => row.shotId === shot.id)?.candidates || [], assetBinding: null, status: 'awaiting-asset-selection' })),
++    visualDiversity,
++    renderDirectives: { consumePerShotVisualGrammar: true, enforceVisualChangePlan: true, rejectUnreviewedRepeatedBackground: true, note: '这些是制作约束；当前包不声称已对渲染像素执行视觉检查。' },
+     audioPlan: plan.audioPlan, musicSections: plan.musicSections, workSegments: plan.workSegments,
+     gates: plan.productionGates?.gates || [],
+-    readiness: { totalShots: plan.shots.length, candidatesAvailable: pendingSelection.length, noMetadataMatch: unresolved.length, readyForTimelineAssembly: false, reason: 'all-shot-assets-require-explicit-selection-and-license-review' },
+-    nextActions: [...(unresolved.length ? ['为无元数据匹配的镜头补充素材或人工指定素材'] : []), ...(pendingSelection.length ? ['人工选择每个镜头素材并核对授权、时长和入出点'] : []), '制作首镜样片并绑定渲染版本，等待用户明确批准后再量产'],
++    readiness: { totalShots: plan.shots.length, candidatesAvailable: pendingSelection.length, noMetadataMatch: unresolved.length, visualDiversityVerdict: visualDiversity.verdict, readyForTimelineAssembly: false, reason: visualDiversity.verdict === 'fail' ? 'visual-diversity-gate-failed' : 'all-shot-assets-require-explicit-selection-and-license-review' },
++    nextActions: [...(visualDiversity.issues.length ? ['先修复视觉多样性门禁：' + visualDiversity.issues.map(item => item.code).join(', ')] : []), ...(unresolved.length ? ['为无元数据匹配的镜头补充素材或人工指定素材'] : []), ...(pendingSelection.length ? ['人工选择每个镜头素材并核对授权、时长和入出点'] : []), '制作首镜样片并绑定渲染版本，等待用户明确批准后再量产'],
+     claims: { assetsViewed: false, licenseApproved: false, timelineAssembled: false, renderExecuted: false },
+   }
+ }
+
+--- R7.10/project/dsh-creative-orchestrator/tests/director-production-packet.test.mjs
++++ R7.10.1/project/dsh-creative-orchestrator/tests/director-production-packet.test.mjs
+@@ -20,3 +20,47 @@
+   assert.ok(packet.shotCards.every(shot => shot.assetBinding === null && shot.status === 'awaiting-asset-selection'))
+   assert.equal(packet.claims.timelineAssembled, false)
+ })
++
++test('director assigns deterministic non-repeating visual grammar and internal change beats', () => {
++  const input = { topic: 'visual story', durationSec: 100, fps: 30 }
++  const a = buildDirectorPlan(input)
++  const b = buildDirectorPlan(input)
++  assert.deepEqual(a.shots.map(shot => shot.visualGrammar), b.shots.map(shot => shot.visualGrammar))
++  assert.equal(new Set(a.shots.map(shot => shot.visualGrammar.mode)).size, a.shots.length)
++  assert.ok(a.shots.every(shot => shot.visualTask && shot.visualChangePlan.length >= 2))
++  assert.ok(a.shots.some(shot => shot.visualGrammar.mode === 'full-bleed-footage'))
++})
++
++test('production packet exposes visual directives and keeps diversity audit separate from rendered-pixel claims', () => {
++  const plan = buildDirectorPlan({ topic: 'varied', durationSec: 60, fps: 30 })
++  const packet = buildDirectorProductionPacket(plan, [])
++  assert.equal(packet.schemaVersion, 2)
++  assert.equal(packet.visualDiversity.verdict, 'pass')
++  assert.equal(packet.renderDirectives.consumePerShotVisualGrammar, true)
++  assert.equal(packet.visualDiversity.claims.renderedPixelsInspected, false)
++})
++
++test('visual diversity audit blocks repetitive custom shot grammar', async () => {
++  const { auditDirectorVisualDiversity } = await import('../lib/director.js')
++  const repeated = Array.from({ length: 5 }, (_, index) => ({
++    id: `S${index + 1}`, startSec: index * 15, endSec: (index + 1) * 15,
++    visualTask: 'show the idea', visualChangePlan: [{ atRatio: 0.3, action: 'text fades' }, { atRatio: 0.7, action: 'text scales' }],
++    visualGrammar: { mode: 'hero-typography' },
++  }))
++  const audit = auditDirectorVisualDiversity(repeated)
++  assert.equal(audit.verdict, 'fail')
++  assert.ok(audit.issues.some(issue => issue.code === 'VISUAL_MODE_VARIETY_LOW'))
++  assert.ok(audit.issues.some(issue => issue.code === 'VISUAL_MODE_REPEAT_RUN'))
++  assert.equal(audit.claims.renderedPixelsInspected, false)
++})
++
++test('visual diversity audit catches a reused background even when the named visual modes differ', async () => {
++  const { auditDirectorVisualDiversity } = await import('../lib/director.js')
++  const plan = buildDirectorPlan({ durationSec: 90, fps: 30 })
++  const repeatedBackground = plan.shots.map((shot, index) => ({
++    ...shot,
++    visualGrammar: { ...shot.visualGrammar, backgroundFamily: 'same-particle-background', composition: `layout-${index}` },
++  }))
++  const audit = auditDirectorVisualDiversity(repeatedBackground)
++  assert.ok(audit.issues.some(issue => issue.code === 'BACKGROUND_FAMILY_REPEAT_RUN'))
++})
+

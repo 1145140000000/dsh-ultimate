@@ -1,0 +1,9 @@
+R7.10.4 validation report
+
+Feature: bounded director shot color-grade execution in FFmpeg timeline renderer.
+Focused tests: node --test tests/video-timeline-renderer.test.mjs
+Result: 15 passed, 0 failed, 0 skipped (includes actual FFmpeg render).
+
+Full Orchestrator suite: 358 passed, 0 failed, 0 skipped.
+Real FFmpeg render: passed in focused director-grade integration test.
+Host DSH/Cordis end-to-end validation: not run in this environment.

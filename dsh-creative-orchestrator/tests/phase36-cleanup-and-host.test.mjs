@@ -18,8 +18,8 @@ const chromiumBin = process.env.DSH_CHROMIUM_TEST === '0' ? null : resolveChromi
 test('phase36 [1]: VERSION, package.json host:check script, and dead CLI smoke removal', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const ver = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim()
-  assert.match(pkg.version, /^3\.0\.0(?:-phase\d+)?$/)
-  assert.match(ver, /^3\.0\.0(?:-phase\d+)?$/)
+  assert.match(pkg.version, /^3\.0\.0-phase\d+$/)
+  assert.match(ver, /^3\.0\.0-phase\d+$/)
   assert.equal(pkg.scripts?.['host:check'], 'node scripts/host-acceptance-check.mjs')
   assert.equal('runKineticPrimitiveSmoke' in kineticMod, false, 'legacy CLI runKineticPrimitiveSmoke must be removed')
   assert.equal(typeof kineticMod.runKineticPrimitiveSmokeCdp, 'function')

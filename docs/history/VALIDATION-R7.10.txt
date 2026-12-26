@@ -1,0 +1,22 @@
+DSH Ultimate 2.0 — R7.10 Validation Report
+
+Environment
+- Node.js: v18.20.4 (target upstream: Node.js 24.9+)
+- Host packages (@deepseek-ai/schemastery, DSH Host, browser E2E endpoint): NOT installed in sandbox
+
+Test Classification & Results (Strictly Distinguished)
+
+1. Unit Tests (PASSED)
+- dsh-creative-orchestrator/tests/dynamic-config-lifecycle.test.mjs: 10/10 passed
+- dsh-creative-orchestrator/tests/apply.test.mjs: 10/10 passed
+- engine/dsh-audio-engine/test/*.test.js: 11/11 passed
+
+2. Simulated Host Tests (PASSED — NOT Real Host)
+- tests/simulated-host-plugins.test.mjs (via tests/helpers/mock-schemastery-loader.mjs + mock Cordis ctx): 4/4 passed
+- dsh-svg-motion/tools/selfcheck.sh: 16/16 passed; syntax & style consistency passed; host Schemastery load-test skipped.
+- dsh-aipj-preset/verify.sh: 37/37 passed; target profile smoke test skipped.
+- dsh-atomstudy/tools/selfcheck.sh: 51 pass / 3 fail (same 3 pre-existing missing target profile checks as baseline).
+
+3. Real Schemastery Tests: NOT EXECUTED (@deepseek-ai/schemastery not installed in sandbox)
+4. Real DSH Host Tests: NOT EXECUTED (DSH Host runtime not available in sandbox)
+5. Real Browser E2E Tests: NOT EXECUTED (DSH Web & browser profile not available in sandbox)

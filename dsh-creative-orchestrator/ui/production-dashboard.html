@@ -352,22 +352,6 @@ select option { background-color: #0d1422; color: #f4f8ff; }
           </div>
         </div>
 
-        <div class="panel glass stagger-item" id="updatePanel" style="margin:16px 0">
-          <div class="panel-head">
-            <div>
-              <div class="panel-title">插件更新 · GitHub Hot Update</div>
-              <div class="panel-sub">当前版本 <b id="updateVersion">—</b> · 状态 <b id="updateState">未检查</b> · <span id="updateRepo">—</span></div>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button id="updateCheckBtn" type="button">检查更新</button>
-              <button id="updateApplyBtn" type="button" class="primary" disabled>立即更新</button>
-              <button id="updateRollbackBtn" type="button" disabled>回滚上次版本</button>
-            </div>
-          </div>
-          <div id="updateNotes" class="muted">点击“检查更新”从 GitHub 获取最新版本与更新内容。</div>
-          <div id="updateMeta" class="muted" style="margin-top:8px;font-size:12px"></div>
-        </div>
-
         <div class="metrics">
           <div class="metric stagger-item" style="--stagger:0"><div class="metric-label">Total Tasks</div><div class="metric-val" id="mTotal">—</div><div class="metric-foot">持久化工作流</div></div>
           <div class="metric stagger-item" style="--stagger:1"><div class="metric-label">Active Jobs</div><div class="metric-val" id="mRunning">—</div><div class="metric-foot">执行中作业</div></div>
@@ -442,6 +426,7 @@ select option { background-color: #0d1422; color: #f4f8ff; }
                 <option value="running">执行中</option><option value="paused">已暂停</option><option value="awaiting_approval">等待审批</option>
                 <option value="resuming">恢复中</option><option value="completed">成功</option><option value="failed">失败</option><option value="cancelled">已取消</option>
               </select>
+              <label class="muted" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;padding:0 6px"><input id="showProbesToggle" type="checkbox">显示测试探针</label>
             </div>
           </div>
           <div id="taskList" style="display:grid;gap:10px"><div class="empty">暂无任务</div></div>
@@ -476,7 +461,7 @@ select option { background-color: #0d1422; color: #f4f8ff; }
             <button id="reDiagnoseBtn" type="button" class="btn-liquid">重新检测环境</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
-            <input id="mediaRootsInput" class="field" style="flex:1;min-width:260px" placeholder="输入允许访问的媒体目录，多个用英文逗号分隔 (例如 /path/to/media)">
+            <input id="mediaRootsInput" class="field" style="flex:1;min-width:260px" placeholder="输入允许访问的媒体目录，多个用英文逗号分隔 (例如 /path/to/your/projects)">
             <button id="saveMediaRootsBtn" type="button" class="btn-liquid">保存 mediaRoots</button>
           </div>
           <div id="liveRendersBox" style="margin-bottom:14px"></div>
@@ -516,7 +501,8 @@ select option { background-color: #0d1422; color: #f4f8ff; }
               <div class="muted" style="font-size:11px;line-height:1.45">内置 k0 屏幕字号反推、Expo Out 弹性缓动与 1px 极简边框规范。</div>
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;align-items:center">
-              <iframe id="previewFrame" style="width:100%;height:320px;border:1px solid rgba(255,255,255,0.12);border-radius:12px;background:#05070d" sandbox="allow-scripts allow-same-origin"></iframe>
+              <iframe id="previewFrame" title="Visual Component Preview" style="width:100%;aspect-ratio:16/9;min-height:220px;border:1px solid rgba(255,255,255,0.12);border-radius:12px;background:#07090F" sandbox="allow-scripts allow-same-origin"></iframe>
+              <div id="previewStatusBadge" class="muted" style="font-size:11px;width:100%;text-align:left">正在初始化实时画布…</div>
               <div style="display:flex;gap:10px;align-items:center;width:100%">
                 <button id="playPreviewBtn" type="button" class="btn">播放 / 暂停</button>
                 <input id="timelineScrubber" type="range" min="0" max="4" step="0.033" value="0" style="flex:1">
@@ -545,7 +531,7 @@ select option { background-color: #0d1422; color: #f4f8ff; }
         <div class="panel glass" style="backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,0.14)">
           <div class="panel-head">
             <div><div class="panel-title">项目分区（进行中 vs 历史项目）与规则模块开关</div><div class="panel-sub">CLI 任务实时映射 · 一键定位输出目录 · 关闭规则后将改为向你提问确认</div></div>
-            <button id="refreshOverviewBtn" type="button" class="btn">刷新分区与规则</button>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="muted" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input id="overviewShowProbes" type="checkbox">显示测试探针</label><button id="refreshOverviewBtn" type="button" class="btn">刷新分区与规则</button></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
             <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:12px">
@@ -677,7 +663,7 @@ const fmtTime = v => { const d = new Date(v); return Number.isNaN(d.getTime()) ?
 
 const state = {
   board: null, projects: [], jobs: [], renders: [], cliRuns: [], plugins: [], workflows: [], audio: [], diagnostics: null, doctor: null, harnessTasks: [], health: null,
-  selectedTask: null, eventCursor: 0, eventHasMore: false, projPage: 1, sleeping: false, heroMode: 0, update: null,
+  selectedTask: null, eventCursor: 0, eventHasMore: false, projPage: 1, sleeping: false, heroMode: 0,
 };
 
 const themeEngine = createThemeEngine();
@@ -864,6 +850,7 @@ function toast(msg) {
 
 function switchView(name) {
   document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  if (name === 'monitor') window.dispatchEvent(new CustomEvent('dsh-monitor-view-active'));
   const target = $(`view-${name}`);
   if (!target) return;
   const animOn = Boolean(themeEngine.getState().a11y?.animationsEnabled);
@@ -911,15 +898,25 @@ function renderAll() {
     ...boardTasks,
     ...rendersList.map(r => ({
       id: 'render:' + r.outputName,
+      probeKey: r.outputName,
       title: '渲染 ' + r.outputName + (r.totalSegments ? ` (${r.completedSegments}/${r.totalSegments} 段)` : ''),
       status: r.status || 'running',
-      progress: { percent: r.percent ?? (r.status === 'completed' ? 100 : 0) },
+      progress: {
+        percent: r.percent ?? (r.status === 'completed' ? 100 : 0),
+        unit: r.totalSegments ? 'seg' : 'pct',
+        segDone: r.completedSegments ?? 0,
+        segTotal: r.totalSegments ?? 0,
+      },
     })),
     ...cliRunsList.map(c => ({
       id: c.id || 'cli',
+      probeKey: c.topic || c.outPath || c.id || '',
       title: `CLI ${c.command || 'run'}${c.topic ? ' · ' + c.topic : ''}`,
       status: c.status || 'running',
-      progress: { percent: Number.isFinite(c.percent) ? c.percent : (c.status === 'completed' ? 100 : 35) },
+      progress: {
+        percent: Number.isFinite(c.percent) ? c.percent : (c.status === 'completed' ? 100 : 35),
+        unit: 'pct',
+      },
     })),
   ];
   const mergedProjects = [
@@ -939,18 +936,38 @@ function renderAll() {
       assetCount: c.status === 'completed' ? 1 : 0,
     })),
   ];
-  animateMetric($('mTotal'), (counts.total ?? 0) + rendersList.length + cliRunsList.length);
-  animateMetric($('mRunning'), (counts.running ?? 0) + rendersList.filter(r => r.status === 'running').length + cliRunsList.filter(c => c.status === 'running').length);
+  const isProbeName = (val) => {
+    const s = String(val || '').trim().toLowerCase();
+    if (!s) return false;
+    const base = s.split(/[\\/]/).pop() || s;
+    return base === 'probe' || /^probe[-_.]/.test(base) || /[-_.]probe(?:[-_.0-9a-z]*)$/.test(base);
+  };
+  const fmtTaskProgress = (p) => {
+    const pct = Math.max(0, Math.min(100, Number(p?.percent) || 0));
+    if (Number(p?.total) > 0) return `${Number(p.completed) || 0}/${Number(p.total)} 步 (${pct}%)`;
+    if (p?.unit === 'seg' && Number(p?.segTotal) > 0) return `${Number(p.segDone) || 0}/${Number(p.segTotal)} 段 (${pct}%)`;
+    return `${pct}%`;
+  };
+  const showProbes = Boolean($('showProbesToggle')?.checked);
+  const visRenders = showProbes ? rendersList : rendersList.filter(r => !isProbeName(r.outputName));
+  const visCliRuns = showProbes ? cliRunsList : cliRunsList.filter(r => !isProbeName(r.topic || r.outPath || r.id || ''));
+  const visTasks = showProbes ? liveTasks : liveTasks.filter(t => !isProbeName(t.probeKey || t.title || t.id || ''));
+  const hiddenProbeTaskCount = liveTasks.length - visTasks.length;
+  const visMergedProjects = showProbes ? mergedProjects : mergedProjects.filter(p => !isProbeName(p.title || p.id || ''));
+  const hiddenProbeProjCount = mergedProjects.length - visMergedProjects.length;
+
+  animateMetric($('mTotal'), (counts.total ?? 0) + visRenders.length + visCliRuns.length);
+  animateMetric($('mRunning'), (counts.running ?? 0) + visRenders.filter(r => r.status === 'running').length + visCliRuns.filter(c => c.status === 'running').length);
   animateMetric($('mApproval'), counts.awaitingApproval ?? 0);
-  animateMetric($('mRender'), jobsList.filter(j => ['queued', 'running', 'checkpointed'].includes(j.status)).length + rendersList.filter(r => r.status === 'running').length);
+  animateMetric($('mRender'), jobsList.filter(j => ['queued', 'running', 'checkpointed'].includes(j.status)).length + visRenders.filter(r => r.status === 'running').length);
 
-  $('dashProjects').innerHTML = mergedProjects.length
-    ? mergedProjects.slice(0, 6).map((p, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(p.title || p.id)}</b><span class="badge">${esc(p.status || 'draft')}</span></div><div class="muted">${esc(String(p.revision || 1))} · ${p.assetCount || 0} 分段/素材</div></div>`).join('')
-    : emptyCard('暂无项目数据');
+  $('dashProjects').innerHTML = visMergedProjects.length
+    ? visMergedProjects.slice(0, 6).map((p, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(p.title || p.id)}</b><span class="badge">${esc(p.status || 'draft')}</span></div><div class="muted">${esc(String(p.revision || 1))} · ${p.assetCount || 0} 分段/素材</div></div>`).join('')
+    : emptyCard(hiddenProbeProjCount > 0 ? `暂无真实项目记录（已默认隐藏 ${hiddenProbeProjCount} 个测试探针）` : '暂无项目数据 · 可在「06 生产监控」配置工作目录或开始渲染');
 
-  $('dashTasks').innerHTML = liveTasks.length
-    ? liveTasks.slice(0, 6).map((t, i) => `<div class="card interactive stagger-item" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}</b><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
-    : emptyCard('暂无任务记录');
+  $('dashTasks').innerHTML = visTasks.length
+    ? visTasks.slice(0, 6).map((t, i) => `<div class="card interactive stagger-item" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}</b><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
+    : emptyCard(hiddenProbeTaskCount > 0 ? `暂无真实任务记录（已默认隐藏 ${hiddenProbeTaskCount} 个测试探针）` : '暂无任务记录');
 
   const mergedJobs = [
     ...jobsList.map(j => ({ id: j.id, status: j.status, rendererId: j.rendererId || 'renderer', meta: `${j.progress?.completedFrames ?? 0}/${j.progress?.totalFrames ?? '—'} 帧` })),
@@ -981,10 +998,10 @@ function renderAll() {
 
   const tq = String($('taskSearch')?.value || '').trim().toLowerCase();
   const tf = $('taskFilter')?.value || 'all';
-  const filteredTasks = liveTasks.filter(t => (tf === 'all' || t.status === tf) && (!tq || `${t.title} ${t.id}`.toLowerCase().includes(tq)));
+  const filteredTasks = visTasks.filter(t => (tf === 'all' || t.status === tf) && (!tq || `${t.title} ${t.id}`.toLowerCase().includes(tq)));
   $('taskList').innerHTML = filteredTasks.length
-    ? filteredTasks.map((t, i) => `<div class="card interactive stagger-item ${state.selectedTask === t.id ? 'selected' : ''}" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}</b><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div><div class="muted">${esc(t.id)} · ${t.progress?.completed || 0}/${t.progress?.total || 0} 步 (${t.progress?.percent || 0}%)</div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
-    : '<div class="empty">没有匹配的任务</div>';
+    ? filteredTasks.map((t, i) => `<div class="card interactive stagger-item ${state.selectedTask === t.id ? 'selected' : ''}" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}</b><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div><div class="muted">${esc(t.id)} · ${esc(fmtTaskProgress(t.progress))}</div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
+    : `<div class="empty">${hiddenProbeTaskCount > 0 && !showProbes ? `暂无真实任务记录（已默认隐藏 ${hiddenProbeTaskCount} 个测试探针，可勾选右上角「显示测试探针」查看）` : '没有匹配的任务'}</div>`;
 
   $('audioList').innerHTML = audioList.length
     ? audioList.map((a, i) => `<div class="card stagger-item" style="--stagger:${i}"><b>${esc(a.title)}</b><div class="muted">${a.sampleRate} Hz · ${a.trackCount} 轨 · 时长 ${a.durationSec ?? '未知'}s</div></div>`).join('')
@@ -1059,68 +1076,6 @@ async function selectTask(id) {
   }
 }
 
-function renderUpdate(u) {
-  state.update = u || null;
-  if (!u) return;
-  const cur = u.currentVersion || '—';
-  const latest = u.latestVersion || u.release?.version || u.lastCheck?.latestVersion || null;
-  const available = Boolean(u.updateAvailable ?? u.lastCheck?.updateAvailable);
-  $('updateVersion').textContent = 'v' + cur;
-  $('updateRepo').textContent = u.repo || '—';
-  const stateEl = $('updateState');
-  if (u.error && !u.ok) { stateEl.textContent = '检查失败'; stateEl.style.color = 'var(--danger)'; }
-  else if (available) { stateEl.textContent = '发现新版本 v' + (latest || '?'); stateEl.style.color = 'var(--warn)'; }
-  else if (latest) { stateEl.textContent = '已是最新'; stateEl.style.color = 'var(--ok)'; }
-  else { stateEl.textContent = u.lastCheck?.ok ? '已是最新' : '未检查/无发布'; stateEl.style.color = 'var(--ink2)'; }
-  const body = u.release?.body || u.body || '';
-  const htmlUrl = u.release?.htmlUrl || u.release?.html_url || '';
-  const tag = u.release?.tag || u.release?.tag_name || '';
-  const parts = [];
-  if (u.error) parts.push(`<div style="color:var(--danger)">${esc(u.error)}</div>`);
-  if (tag) parts.push(`<div style="margin-bottom:6px">最新发布：<b>${esc(tag)}</b>${htmlUrl ? ` · <a href="${esc(htmlUrl)}" target="_blank" rel="noreferrer">在 GitHub 查看</a>` : ''}</div>`);
-  if (body) parts.push(`<pre style="white-space:pre-wrap;font:inherit;margin:0;max-height:180px;overflow:auto;background:rgba(255,255,255,.03);padding:10px;border-radius:10px">${esc(body)}</pre>`);
-  else if (!u.error && !available) parts.push('<span class="muted">暂无更新说明（仓库尚未发布 Release 或已是最新版本）。</span>');
-  $('updateNotes').innerHTML = parts.join('') || '<span class="muted">暂无更新说明。</span>';
-  $('updateApplyBtn').disabled = !available;
-  $('updateRollbackBtn').disabled = !(Array.isArray(u.backups) && u.backups.length > 0);
-  const meta = [];
-  if (u.lastCheck?.at) meta.push('上次检查 ' + fmtTime(u.lastCheck.at));
-  if (u.hmrAvailable === false) meta.push('HMR 不可用：更新后需手动重启');
-  if (u.lastUpdate?.at) meta.push(`上次更新 ${fmtTime(u.lastUpdate.at)} → v${u.lastUpdate.toVersion || '?'}`);
-  if (u.lastReload?.status) meta.push('重载状态 ' + u.lastReload.status);
-  if (u.backups?.length) meta.push(`本地备份 ${u.backups.length} 个`);
-  $('updateMeta').textContent = meta.join(' · ');
-}
-
-async function loadUpdate() {
-  const api = window.DSHDashboardBridge;
-  if (!api) return;
-  try {
-    const u = await api.req('/api/studio/update');
-    renderUpdate(u);
-  } catch (err) {
-    $('updateState').textContent = '检查失败';
-    $('updateNotes').innerHTML = `<span style="color:var(--danger)">${esc(err.message || err)}</span>`;
-  }
-}
-
-async function postUpdate(action, extra = {}) {
-  const api = window.DSHDashboardBridge;
-  if (!api) { toast('未连接桥接，无法执行更新操作'); return; }
-  try {
-    const result = await api.post('/api/studio/update', { action, ...extra });
-    if (result?.ok === false) { toast(result.error || result.stage || '操作失败'); }
-    else if (action === 'check') toast(result.updateAvailable ? `发现新版本 v${result.latestVersion}` : `已是最新 v${result.currentVersion}`);
-    else if (action === 'apply') toast(result.applied ? `已更新到 v${result.toVersion}，正在请求热重载…` : '已是最新，无需更新');
-    else if (action === 'rollback') toast(`已回滚到 v${result.toVersion || '?'}，正在请求热重载…`);
-    if (result && !result.error) renderUpdate({ ...state.update, ...result, currentVersion: result.toVersion || state.update?.currentVersion || result.currentVersion, release: result.release || state.update?.release });
-    setTimeout(loadUpdate, 800);
-    if (action === 'apply' && result?.applied && result?.reload?.scheduled) setTimeout(() => location.reload(), 2200);
-  } catch (err) {
-    toast('更新操作失败：' + (err.message || err));
-  }
-}
-
 async function refresh() {
   const toArr = (v) => (Array.isArray(v) ? v : []);
   const api = window.DSHDashboardBridge;
@@ -1160,7 +1115,6 @@ async function refresh() {
     if ($('connText')) $('connText').textContent = healthRes?.port ? `已连接 · :${healthRes.port}` : '已连接';
     $('errorBoundary')?.classList.remove('show');
     renderAll();
-    loadUpdate();
   } catch (err) {
     $('connDot').classList.remove('live');
     $('connText').textContent = '同步失败';
@@ -1218,6 +1172,7 @@ $('projPrev').addEventListener('click', () => { if (state.projPage > 1) { state.
 $('projNext').addEventListener('click', () => { state.projPage++; renderAll(); });
 $('taskSearch').addEventListener('input', renderAll);
 $('taskFilter').addEventListener('change', renderAll);
+$('showProbesToggle')?.addEventListener('change', renderAll);
 $('fullscreenBtn').addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); });
 
 $('collapseNekoBtn').addEventListener('click', () => {
@@ -1260,9 +1215,6 @@ $('resetCustomCharBtn').addEventListener('click', () => {
 });
 
 $('refreshBtn').addEventListener('click', refresh);
-$('updateCheckBtn')?.addEventListener('click', () => postUpdate('check'));
-$('updateApplyBtn')?.addEventListener('click', () => { if (!confirm('确定从 GitHub 下载并热更新插件？当前版本会自动备份，失败可回滚。')) return; postUpdate('apply'); });
-$('updateRollbackBtn')?.addEventListener('click', () => { if (!confirm('确定回滚到上一个备份版本？')) return; postUpdate('rollback'); });
 $('retryBtn').addEventListener('click', () => { $('errorBoundary').classList.remove('show'); refresh(); });
 $('dismissErrBtn').addEventListener('click', () => $('errorBoundary').classList.remove('show'));
 window.addEventListener('scroll', () => {
@@ -1376,12 +1328,50 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
   let playing = false;
   let rafId = null;
   let curT = 0;
+  const statusBadge = $('previewStatusBadge');
+  let debounceTimer = null;
+  let loadedOnce = false;
+  function setPreviewStatus(msg) { if (statusBadge) statusBadge.textContent = msg; }
   function pushTime(t) {
     curT = Number(t) || 0;
     scrub.value = String(curT);
     label.textContent = 't=' + curT.toFixed(2) + 's';
     try { frame.contentWindow?.renderFrame?.(curT); } catch {}
   }
+  function injectResponsiveFit(html) {
+    if (!html || typeof html !== 'string') return html;
+    const fitStyle = '<style id="dsh-preview-fit">html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#07090F!important;display:flex!important;align-items:center!important;justify-content:center!important}#stage,.stage{transform-origin:center center!important;}</style>';
+    const fitScript = '<script>(function(){function fit(){var s=document.getElementById("stage")||document.querySelector(".stage");if(!s)return;var sw=s.scrollWidth||960,sh=s.scrollHeight||540;if(sw<300)sw=960;if(sh<200)sh=540;var scale=Math.min(window.innerWidth/sw,window.innerHeight/sh);if(!isFinite(scale)||scale<=0)scale=1;s.style.width=sw+"px";s.style.height=sh+"px";s.style.flex="0 0 auto";s.style.transform="scale("+Math.min(scale,2).toFixed(4)+")";}window.addEventListener("resize",fit);window.addEventListener("DOMContentLoaded",fit);setTimeout(fit,16);setTimeout(fit,120);})();<\/script>';
+    if (html.includes('</head>')) html = html.replace('</head>', fitStyle + '</head>');
+    else html = fitStyle + html;
+    if (html.includes('</body>')) html = html.replace('</body>', fitScript + '</body>');
+    else html = html + fitScript;
+    return html;
+  }
+  function buildLocalFallbackPreviewHtml({ templateId, variant, title, subtitle, accent, entranceMode, staggerMs }) {
+    const cfg = JSON.stringify({ templateId, variant, title, subtitle, accent, entranceMode, staggerMs });
+    return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>'
+      + '*{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;overflow:hidden;background:#07090F;color:#F8FAFC;font-family:Inter,"PingFang SC","Noto Sans SC",sans-serif;display:flex;align-items:center;justify-content:center}'
+      + '.stage{position:relative;width:100%;height:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;perspective:900px;background:radial-gradient(circle at 50% 42%,rgba(56,189,248,0.22),transparent 64%),linear-gradient(160deg,#0f172a 0%,#07090f 100%)}'
+      + '.ring{position:absolute;border:2px solid #38BDF8;border-radius:50%;pointer-events:none;opacity:.5}'
+      + '.pill{position:absolute;top:14px;right:16px;font-family:monospace;font-size:11px;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(15,23,42,.8);color:#e2e8f0}'
+      + '.hero{font-size:clamp(28px,6.4vw,56px);font-weight:900;letter-spacing:-.04em;text-align:center;line-height:1.05;z-index:2;padding:0 24px}'
+      + '.sub{font-size:clamp(11px,1.9vw,16px);font-family:monospace;letter-spacing:.2em;margin-top:10px;z-index:2}'
+      + '.micro{position:absolute;left:16px;bottom:12px;font-family:monospace;font-size:11px;color:#94a3b8;z-index:3}'
+      + '.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:78%;height:68%;z-index:2}'
+      + '.cell{border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}'
+      + '</style></head><body><div class="stage" id="stage"></div><script>'
+      + 'const CFG=' + cfg + ';'
+      + 'function expoOut(x){return x>=1?1:1-Math.pow(2,-10*Math.max(0,x));}'
+      + 'window.renderFrame=function(t){const s=document.getElementById("stage");const acc=CFG.accent||"#38BDF8";const is3d=CFG.entranceMode==="staggered-3d"||CFG.templateId==="Staggered3DStage";const e=expoOut(Math.min(1,t/(is3d?0.65:0.28)));const pulse=1+0.03*Math.sin(t*3.14);'
+      + 'const pill="<div class=\"pill\">"+CFG.templateId+" / "+(CFG.variant||"default")+"</div>";'
+      + 'const micro="<div class=\"micro\">"+(CFG.entranceMode==="staggered-3d"?"3D STAGGERED":"2D FAST-CUT")+" · stagger="+CFG.staggerMs+"ms · t="+t.toFixed(2)+"s</div>";'
+      + 'if(CFG.variant==="split-grid"||CFG.templateId==="EditorialCardStage"){const act=Math.floor(t/0.45)%4;const labels=["01","02","03","04"];s.innerHTML=pill+"<div class=\"grid\">"+labels.map(function(lb,i){const on=i===act;return "<div class=\"cell\" style=\"border-color:"+(on?acc:"rgba(255,255,255,.16)")+";background:"+(on?acc:"rgba(255,255,255,.06)")+";color:"+(on?"#09090b":"#f8fafc")+";transform:scale("+(on?1.03:0.97)+")\">"+lb+(i===0?" · "+(CFG.title||"").slice(0,10):"")+"</div>";}).join("")+"</div>"+micro;return;}'
+      + 'const rings=[0,1,2].map(function(i){const sz=(180+i*90)*(0.95+0.05*Math.sin(t*2+i));return "<div class=\"ring\" style=\"border-color:"+acc+";width:"+sz+"px;height:"+sz+"px;opacity:"+(0.48-i*0.1).toFixed(2)+";transform:rotateX("+(is3d?62:18)+"deg) rotateZ("+(t*(28+i*14)).toFixed(1)+"deg)\"></div>";}).join("");'
+      + 's.innerHTML=pill+rings+"<div class=\"hero\" style=\"opacity:"+(0.35+0.65*e).toFixed(3)+";transform:translateY("+((1-e)*26).toFixed(1)+"px) scale("+(0.88+0.12*e*pulse).toFixed(3)+")\">"+(CFG.title||"I AM A STAR")+"</div><div class=\"sub\" style=\"color:"+acc+";opacity:"+(0.35+0.65*e).toFixed(3)+"\">"+(CFG.subtitle||"KINETIC EDITION")+"</div>"+micro;};'
+      + 'window.renderFrame(0);<\/script></body></html>';
+  }
+  frame.addEventListener('load', () => { pushTime(curT); });
   const MASTER_VARIANTS = {
     Hypercut2DStage: [['kinetic-hero','动力学主标题'],['split-grid','2×2 分镜切割'],['marquee-wall','双向跑马灯字墙'],['beat-badge','等宽微标签弧环'],['bw-impact-flash','黑白帧闪动冲击'],['liquid-gooey','液态粘连融字'],['echo-trail','多层残影拖尾'],['pixel-smear','赛博像素拉丝'],['crt-vhs','CRT + VHS 撕裂'],['alpha-stencil','文字 Alpha 镂空'],['material-wipe','多材质滑杆擦除'],['magazine-rip','撕纸 + 相机 + CD 卡'],['vibe-collage','热成像 + 墨圈 + 贴纸环绕'],['tokyo-fisheye','2.5D 街景 + 鱼眼反色'],['ascii-telemetry','ASCII点阵 + 追踪框 + CRT关机']],
     Staggered3DStage: [['orbital-rings','3D 轨道景深舞台'],['liquid-glass','液态玻璃流星'],['text-cylinder','3D 环形文字柱'],['venetian-fold','3D 百叶窗翻折'],['particle-dissolve','3D 粒子聚散'],['prism-caustics','棱镜焦散扫光'],['calligraphy-voxel','3D稿纸涟漪 + 活字墙 + 沙漏熔心']],
@@ -1396,23 +1386,53 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
     const opts = MASTER_VARIANTS[key] || [['default','默认模式']];
     vSel.innerHTML = opts.map(([id, lb]) => '<option value="' + id + '">' + lb + '</option>').join('');
   });
-  loadBtn.addEventListener('click', async () => {
-    const val = $('previewModeSelect').value || 'component:KineticTitleHero';
+  async function renderTweakerPreview(useFallbackIfNoBridge = true) {
+    const val = $('previewModeSelect')?.value || 'component:Hypercut2DStage';
     const [mode, tpl] = val.startsWith('component:') ? ['component', val.slice(10)] : [val, 'Hypercut2DStage'];
     const variant = $('previewVariantSelect')?.value || '';
-    const title = $('previewTitleInput').value || 'I AM A STAR';
+    const title = $('previewTitleInput')?.value || 'I AM A STAR';
     const subtitle = $('previewSubtitleInput')?.value || 'KINETIC EDITION';
     const accent = $('previewAccentInput')?.value || '#38BDF8';
     const entranceMode = $('previewEntranceSelect')?.value || 'auto';
-    const staggerMs = $('previewStaggerInput')?.value || '140';
+    const staggerMs = Number($('previewStaggerInput')?.value) || 140;
     const api = window.DSHDashboardBridge;
-    if (!api?.rerenderSegment) return;
-    const res = await api.rerenderSegment({ engineMode: mode, templateId: tpl, variant, title, subtitle, accent, entranceMode, staggerMs }).catch(() => null);
-    if (res?.htmlPreview) {
-      frame.srcdoc = res.htmlPreview;
-      setTimeout(() => pushTime(0), 120);
+    let html = '';
+    let sourceLabel = '后端预检渲染';
+    if (api?.rerenderSegment) {
+      setPreviewStatus('正在同步后端画布…');
+      const res = await api.rerenderSegment({ engineMode: mode, templateId: tpl, variant, title, subtitle, accent, entranceMode, staggerMs }).catch(() => null);
+      if (res?.htmlPreview) {
+        html = injectResponsiveFit(res.htmlPreview);
+        const score = res.audit?.score;
+        sourceLabel = score !== undefined ? `实时画布 · ${tpl}/${variant || mode} · 视觉分 ${score}` : `实时画布 · ${tpl}/${variant || mode}`;
+      }
     }
+    if (!html && useFallbackIfNoBridge) {
+      html = buildLocalFallbackPreviewHtml({ templateId: tpl, variant, title, subtitle, accent, entranceMode, staggerMs });
+      sourceLabel = `本地实时预览 · ${tpl}/${variant || mode}`;
+    }
+    if (html) {
+      loadedOnce = true;
+      frame.srcdoc = html;
+      setPreviewStatus(sourceLabel);
+    } else {
+      setPreviewStatus('未获取到预览内容，请点击「应用并刷新预览」重试');
+    }
+  }
+  function schedulePreviewRefresh() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => renderTweakerPreview(true), 120);
+  }
+  loadBtn.addEventListener('click', () => renderTweakerPreview(true));
+  ['previewModeSelect', 'previewVariantSelect', 'previewEntranceSelect'].forEach(id => {
+    $(id)?.addEventListener('change', schedulePreviewRefresh);
   });
+  ['previewTitleInput', 'previewSubtitleInput', 'previewAccentInput', 'previewStaggerInput'].forEach(id => {
+    $(id)?.addEventListener('input', schedulePreviewRefresh);
+  });
+  window.addEventListener('dsh-monitor-view-active', () => { if (!loadedOnce) renderTweakerPreview(true); });
+  window.addEventListener('dsh-dashboard-bridge-ready', () => { renderTweakerPreview(true); });
+  setTimeout(() => { if (!loadedOnce) renderTweakerPreview(true); }, 80);
   scrub.addEventListener('input', () => { playing = false; pushTime(scrub.value); });
   playBtn.addEventListener('click', () => {
     playing = !playing;
@@ -1431,12 +1451,22 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
   async function loadProjectsAndRules() {
     const bridge = window.DSHDashboardBridge;
     if (!bridge) return;
-    const ov = await bridge.req('/api/studio/projects-overview').catch(() => null);
+    const incProbes = $('overviewShowProbes')?.checked ? '1' : '0';
+    const ov = await bridge.req('/api/studio/projects-overview?includeProbes=' + incProbes).catch(() => null);
     if (ov?.ok) {
       const actEl = $('activeRunsBox');
-      if (actEl) actEl.innerHTML = ov.activeRuns?.length
-        ? ov.activeRuns.map(r => '<div style="margin-bottom:6px"><b>' + esc(r.command || 'cli') + '</b> · ' + esc(r.stage || r.status || '') + ' (' + esc(r.percent || 0) + '%)</div>').join('')
-        : '暂无进行中任务';
+      if (actEl) {
+        if (ov.activeRuns?.length) {
+          actEl.innerHTML = ov.activeRuns.map(r => {
+            const rep = Number(r.repeatCount) > 1 ? ` <span class="badge">×${r.repeatCount}</span>` : '';
+            return '<div style="margin-bottom:6px"><b>' + esc(r.command || 'cli') + '</b> · ' + esc(r.stage || r.status || '') + ' (' + esc(r.percent || 0) + '%)' + rep + '</div>';
+          }).join('');
+        } else {
+          actEl.textContent = ov.hiddenProbeRunsCount > 0 && incProbes === '0'
+            ? `暂无真实进行中任务（已隐藏 ${ov.hiddenProbeRunsCount} 个测试探针）`
+            : '暂无进行中任务';
+        }
+      }
       const hisEl = $('historyProjectsBox');
       if (hisEl) {
         hisEl.innerHTML = '';
@@ -1455,7 +1485,9 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
             hisEl.appendChild(row);
           });
         } else {
-          hisEl.textContent = '暂无历史项目';
+          hisEl.textContent = ov.hiddenProbeProjectsCount > 0 && incProbes === '0'
+            ? `暂无真实历史项目（已隐藏 ${ov.hiddenProbeProjectsCount} 个测试探针）`
+            : '暂无历史项目 · 请先配置工作目录或执行渲染';
         }
       }
     }
@@ -1506,6 +1538,7 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
     $('toggleLayoutModeBtn').textContent = minimalLayout ? '恢复完整控制台布局' : '切换极简时间线布局';
   });
   $('refreshOverviewBtn')?.addEventListener('click', loadProjectsAndRules);
+  $('overviewShowProbes')?.addEventListener('change', loadProjectsAndRules);
   setTimeout(loadProjectsAndRules, 200);
 })();
 

@@ -1,0 +1,76 @@
+DSH Ultimate 2.0 — R7.8.3 validation report
+===========================================
+
+Baseline / provenance
+---------------------
+- R7.7 archive located in Library, materialized and inspected: DSH-Ultimate-2.0-round7-r7.7-native-media-capabilities.zip.
+- R7.8.2 source archive present in the current runtime and extracted: DSH-Ultimate-2.0-round7-r7.8.2-color-grading.zip.
+- R7.8.2 release and validation records confirm the incremental lineage R7.7 → R7.8 → R7.8.1 → R7.8.2. This increment continues that lineage; it does not rebuild from guessed files.
+- Original R7.7 and R7.8.2 archives were not modified.
+- R7.7 archive SHA-256: 047095d78d10398b3037ea5adf17e902647d06b897625cd6045c647430d0898c.
+- R7.8.2 archive SHA-256: 7915aa259581cfcae78fa753111a4cd64f0cd2c013f7baf939ac14c23d9ca9f8.
+- No model/provider integration, remote service, host patch or third-party npm dependency was added.
+
+Runtime
+-------
+- Node: v22.16.0.
+- FFmpeg: 7.1.5-0+deb13u1.
+- FFprobe: 7.1.5-0+deb13u1.
+- `ffmpeg -h filter=subtitles` confirms the libass `subtitles` filter is available.
+
+Creative Orchestrator
+---------------------
+Command: `cd dsh-creative-orchestrator && npm test`
+Result: **298 pass / 0 fail / 0 skip**.
+
+Four tests added in this increment cover:
+- Public tool performs a real WebVTT burn-in with FFmpeg/libass and returns FFprobe + SHA-256 evidence.
+- Decoded output frame digest differs from the unmodified source frame.
+- Subtitle cues extending past source duration and subtitle paths outside `mediaRoots` are rejected before output publication.
+- Failed overwrite preserves a previous good output and releases its lock; concurrent writers to the same output are serialized.
+- Style whitelist and deterministic ASS force-style serialization.
+- Workflow task creation marks subtitle burn-in as a filesystem side effect with `approvalPolicy=always`; creating the task does not start execution.
+
+Sibling regression
+------------------
+- SVG Motion: `npm test` — **4 pass / 0 fail**.
+- Atomstudy: `npm run selfcheck` — **106 pass / 0 fail**.
+- AIPJ Preset: `bash verify.sh` — **37 pass / 0 fail**. Target-profile installation and live `dsh web` checks skipped because the target profile is absent and port 3081 is not responding.
+- Standalone audio engine: `npm test` — **11 pass / 0 fail**.
+- `dsh-svg-motion`, `dsh-atomstudy`, `dsh-aipj-preset` and `engine/dsh-audio-engine` are byte-for-byte unchanged from the R7.8.2 archive.
+
+Static validation / package
+----------------------------
+- Repository JS/MJS/CJS syntax: **153 files checked, 0 failures**.
+- Production Dashboard: one inline script extracted and passed `node --check`.
+- All **5** repository `package.json` files parse successfully.
+- Creative Orchestrator tools: **155 / 155 unique**.
+- Supported JSON Schema subset check: **155 tools inspected, 0 unsupported schema keywords**.
+- Package version: **2.0.1 → 2.0.2**. `npm pack --dry-run` passed with **105 package files**.
+- `dependencies` and `devDependencies` remain empty.
+- Four-plugin tool inventory: **177 names / 177 unique** (Creative 155 + SVG Motion 12 + Atomstudy 8 + AIPJ 2). The R7.8.2 list's final total line did not equal its section sum; R7.8.3 inventory is regenerated from the actual names and corrected.
+
+Host / E2E limitations
+----------------------
+- `dsh` command unavailable.
+- `/home/oai/.dsh/profiles/web` target profile absent.
+- `@deepseek-ai/schemastery` is not installed.
+- `dsh web` did not respond on `127.0.0.1:3081`.
+- Therefore no live Cordis activation, target-profile installation, browser settings-page E2E or host-level Schema assertion is claimed. Real FFmpeg/libass integration is not a substitute for host E2E.
+
+Known product limitations
+-------------------------
+- WebVTT cue positioning/line/region settings are not preserved by the SRT staging conversion; their count is returned as `ignoredCueSettings`.
+- Only a global ASS style is supported. Custom font installation, per-cue styles, karaoke timing, RTL shaping review and subtitle packaging as separate selectable tracks are not included.
+- Safe-area values are range-validated; actual placement depends on explicit ASS margins and alignment and is not a computer-vision guarantee.
+- Burn-in renders one source video file; it does not yet consume the R7.8 multi-track EDL, clip-level grade, transitions or keyframes as a complete timeline compositor.
+- FFmpeg must be installed with libass support; the plugin does not install external programs.
+
+Archive verification
+--------------------
+- ZIP entries: **831** (including directory entries and generated `SHA256SUMS.txt`).
+- Internal payload checksums: **780 / 780 verified**, 0 failures.
+- ZIP CRC test: passed; non-ASCII entry names without UTF-8 flag: **0**.
+- Duplicate nested project root: none.
+- Unified patch: **15 files changed**, 75,659 bytes; `git apply --check` passed against a fresh R7.8.2 copy, patch applied, and the patched tree matched the release worktree byte-for-byte.
+- External ZIP SHA-256 is written beside the archive in `SHA256-R7.8.3.txt`.

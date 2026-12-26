@@ -1,0 +1,29 @@
+DSH Ultimate 2.0 — R8.0.0 Layered Validation Report
+Date: 2026-11-25
+Package: @local/dsh-creative-orchestrator@2.1.0
+
+[PASSED]
+1. Syntax check across dsh-creative-orchestrator & dsh-svg-motion (.js/.mjs): PASS (exit 0)
+2. Unit & Integration Test Suites (92/92 passed, 0 failed, 0 skipped):
+   - dsh-svg-motion/tests/*.test.mjs: PASS
+   - dsh-creative-orchestrator/tests/plugin-registry.test.mjs: PASS (2/2)
+   - dsh-creative-orchestrator/tests/visual-narrative-composer.test.mjs: PASS (1/1)
+   - dsh-creative-orchestrator/tests/director*.test.mjs: PASS
+   - dsh-creative-orchestrator/tests/svg-renderer.test.mjs: PASS (4/4)
+   - dsh-creative-orchestrator/tests/planner.test.mjs: PASS (3/3)
+   - dsh-creative-orchestrator/tests/quality-report.test.mjs: PASS (9/9)
+   - dsh-creative-orchestrator/tests/video-presets.test.mjs: PASS (8/8)
+   - dsh-creative-orchestrator/tests/workflow-tool-bindings.test.mjs: PASS (1/1)
+   - dsh-creative-orchestrator/tests/chromium-webgl-renderer.test.mjs: PASS (5/5 with real Chromium & FFmpeg)
+   - dsh-creative-orchestrator/tests/threejs-renderer.test.mjs: PASS (4/4 with real Chromium)
+   - dsh-creative-orchestrator/tests/motion-engine.test.mjs: PASS (7/7)
+   - dsh-creative-orchestrator/tests/core.test.mjs: PASS (17/17)
+3. End-to-End Showcase Render (examples/gou-zhi-qi-shi-mv/build-mv.mjs):
+   - Real Chromium + FFmpeg + FFprobe output: 1920x1080, 30fps, 12.0s (360 frames), H.264 + AAC 192kbps
+   - Visual inspection via contact-sheet.png: 6 distinct visual modes verified, 0 subtitle collisions
+
+[NOT EXECUTED / ENVIRONMENT BOUNDARY]
+- Live DSH Host / Cordis / Schemastery runtime E2E: Not executed (host runtime not running in sandbox).
+
+[MANUAL REVIEW REQUIRED]
+- Quality report verdict for demo MP4: "review-required" (OCR & semantic vision checks remain explicit coverage gaps; audio is original synthesized 116 BPM demo accompaniment).

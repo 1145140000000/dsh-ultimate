@@ -1,0 +1,32 @@
+DSH Ultimate 2.0 — R7.9.1 validation
+====================================
+
+Base: actual R7.9.0 release archive, extracted and inspected before modification.
+
+Feature validation:
+- video-timeline-renderer.test.mjs: 11 passed, 0 failed, 0 skipped.
+- Real FFmpeg/FFprobe render exercised wipe-left and wipe-right on both in/out boundaries; exact frame count verified.
+- Existing real render tests continue to cover visual keyframes, audio-project mux, subtitle burn-in, and SHA-256-bound LUT execution/mismatch rejection.
+
+Full Orchestrator regression:
+- 52 test files executed in bounded batches because a single aggregate `npm test` run exceeded the sandbox execution window.
+- 317 tests passed, 0 failed, 0 skipped across all 52 test files.
+- The aggregate npm test command itself did not finish within the execution window; batch results were individually completed and recorded.
+
+Peripheral checks:
+- dsh-svg-motion: 16 passed, 0 failed.
+- dsh-atomstudy: 106 passed, 0 failed.
+- dsh-aipj-preset: 37 passed, 0 failed. Target profile install and live DSH web checks skipped because target profile is absent and local DSH web endpoint is unavailable.
+- Standalone dsh-audio-engine: 11 passed, 0 failed.
+- Host Schemastery runtime imports and actual DSH browser/profile E2E are unavailable in this sandbox and are not claimed.
+
+Static and package checks:
+- JavaScript syntax checked with `node --check` across all source JS/MJS files.
+- YAML syntax checked with Python `yaml.safe_load`.
+- `npm pack --dry-run` checked for the Orchestrator; no dependency changes.
+- ZIP integrity and extracted-tree/source checksums verified.
+- SHA-256 manifest checked against all included project files except the manifest itself.
+
+Runtime/safety:
+- FFmpeg/FFprobe 7.1.5 were already available; no installation performed.
+- No model provider, third-party dependency, host patch, credential access, or approval bypass was introduced.

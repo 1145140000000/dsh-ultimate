@@ -1,0 +1,33 @@
+DSH Ultimate 2.0 — R7.9.4 Validation Report
+
+Release scope
+- 9 new public tools (6 FFmpeg/FFprobe media operations + 3 ComfyUI service operations).
+- 178 unique makeTool registrations; no duplicate tool names.
+- Optional runtime catalog expanded: WhisperX, Demucs, PySceneDetect, Real-ESRGAN, RIFE, Inkscape, Krita, Natron, OpenTimelineIO, Docker, Git.
+- Optional service catalog expanded: DeepSeek, OpenRouter, Gemini, Anthropic, Replicate, fal.ai, ElevenLabs, Stability AI.
+- Orchestrator package version 2.0.7; no new npm runtime dependencies.
+
+Automated validation
+- dsh-creative-orchestrator: 56 test files, 336 passed, 0 failed, 0 skipped.
+- Includes real FFmpeg integration for trim, rotate, crop, GIF generation, image conversion, audio fades.
+- ComfyUI provider tests cover queue, installed-node catalog, and interrupt request.
+- JavaScript/MJS syntax: 163 files passed node --check.
+- YAML: 4 files parsed successfully with yaml.safe_load.
+- dsh-svg-motion selfcheck: 16/16 passed. Host Schemastery import skipped because @deepseek-ai/schemastery is not installed in this environment.
+- dsh-atomstudy selfcheck: 106/106 passed; host runtime import skipped for same missing host package.
+- dsh-aipj-preset verification: 37/37 passed; target profile installation and DSH web checks skipped because profile/web endpoint are unavailable.
+- engine/dsh-audio-engine: 11/11 passed.
+- npm pack --dry-run: passed; 112 package files, ~289.1 kB packed, ~1.1 MB unpacked.
+
+Security/behavior checks
+- New local media writes use mediaRoots path checks and temporary sibling files followed by atomic publish.
+- FFmpeg execution uses argument arrays without shell.
+- Existing source files are never replaced by new transforms; output overwrite is opt-in.
+- External runtime probing does not install software or access credentials.
+- Remote API access remains opt-in; OpenAI-compatible API secrets are supplied only through the host secret provider.
+- ComfyUI interrupt is a side-effecting API operation and should only be invoked on explicit user request.
+
+Limitations
+- DeepSeek/OpenRouter can use the existing OpenAI-compatible chat adapter; Gemini, Anthropic, Replicate, fal.ai, ElevenLabs and Stability AI are catalog entries only and still require provider-specific adapters.
+- WhisperX/Demucs/RIFE/Real-ESRGAN and other optional local runtimes are probed but not automatically installed or orchestrated.
+- Host Schemastery runtime and real DSH browser/profile E2E were unavailable; no host E2E pass is claimed.

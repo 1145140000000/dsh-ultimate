@@ -1,0 +1,37 @@
+DSH Ultimate 2.0 — R7.8.9 validation report
+Date: 2026-11-21
+Base: accessible R7.8.8 extracted source tree and release archive
+
+1. Implemented increment
+- Real FFmpeg timeline renderer now compiles and executes visual keyframes for opacity, scale, rotation, positionX and positionY.
+- Linear, hold and ease interpolation are supported.
+- Position animation is offset to the clip's timeline start; other transform expressions use clip-local PTS.
+- Out-of-range visual transforms fail before process execution.
+- Audio volume keyframes are explicitly rejected by this video renderer; audio automation remains with the separate audio timeline renderer.
+- No model Provider changes and no third-party npm dependencies.
+
+2. Creative Orchestrator full suite
+Command: npm test (dsh-creative-orchestrator)
+- 313 passed
+- 0 failed
+- 0 skipped
+- Includes a real FFmpeg animated multi-track render; FFprobe verified the exact 16-frame 160x90 output.
+- Includes deterministic graph compilation and explicit unsupported-volume-keyframe rejection.
+
+3. Peripheral regression
+- SVG Motion selfcheck: 16 passed / 0 failed. Host Schemastery load and profile-combination checks skipped because the host package/profile is unavailable.
+- Atomstudy selfcheck: 106 passed / 0 failed. Runtime Schemastery import skipped because the host package is unavailable; static config/patch parity passed.
+- AIPJ preset verify: 37 passed / 0 failed. Target profile installation and live DSH web checks skipped because the target profile is absent and dsh web did not respond on port 3081.
+- Standalone audio engine: 11 passed / 0 failed, including real FFmpeg WAV render.
+
+4. Static and packaging checks
+- JavaScript/MJS/CJS syntax: 158 files passed `node --check`.
+- YAML parse: 4 files passed `yaml.safe_load`.
+- Creative Orchestrator `npm pack --dry-run`: passed; 107 package files, 1,009,502 bytes unpacked (265,098 bytes packed).
+- FFmpeg/FFprobe 7.1.5 available in environment; no executable installed by this change.
+- ZIP integrity and SHA-256 checks: to be recorded after archive creation.
+
+5. Host and remaining capability limits
+- No target DSH profile, live host or browser E2E environment was available; no live-host/Cordis/browser E2E is claimed.
+- Timeline renderer remains video-only. Audio timeline mixing, volume automation in this video path, LUT path resolution/application, wipe transitions, subtitle-track compositing, and unified live preview/final-render parity remain unfinished.
+- Keyframe scale/rotation/opacity/position are consumed by FFmpeg; encoded MP4 bit-identical output across FFmpeg builds/platforms is not promised.

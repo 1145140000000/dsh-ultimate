@@ -1,0 +1,53 @@
+DSH Ultimate 2.0 — R7.8.7 validation report
+Date: 2026-11-21
+Base archive: DSH-Ultimate-2.0-round7-r7.8.6-timeline-trim-ripple.zip
+Base archive SHA-256: 9b6090ac45393d51b27ebfce1c5cf90832f83bf5634f364058a2a48e6b14eb48
+
+1. Implemented increment
+- Added piecewise-linear speedCurve metadata with 2–64 normalized progress points and speed multipliers bounded to [0.25, 4].
+- Added deterministic speed sampling and integrated timeline-progress to source-progress mapping.
+- Clip duration is computed from source duration, base playbackRate and the mean integrated speed envelope.
+- Split, left/right trim and ripple-gap splitting preserve source-time continuity and slice the speed curve into the resulting clips.
+- Compiled EDL includes speedCurve, normalized-clip-progress timebase and piecewise-linear-rate-integral mapping semantics.
+- Added revision-guarded, lock-aware, undoable tool creative_video_clip_speed_curve.
+- Creative Orchestrator tool inventory: 158 names / 158 unique.
+
+2. Orchestrator tests
+Command: npm test (dsh-creative-orchestrator)
+- 306 passed
+- 0 failed
+- 0 skipped
+- Includes speed curve bounds, duration calculation, EDL persistence, revision conflict, track lock, undo, split/trim source continuity, existing timeline, render, media and workflow regressions.
+- Real-media integration tests ran with the installed FFmpeg/FFprobe toolchain, including existing audio/video and color-match media checks. They do not verify rendered speed ramps.
+
+3. Peripheral regression
+- SVG Motion: 16 passed / 0 failed / 0 skipped.
+- Atomstudy selfcheck: 106 pass / 0 fail.
+- AIPJ preset verify: 37 pass / 0 fail; host-profile install/apply and live web checks skipped because target profile is absent and dsh web did not respond on port 3081.
+- Standalone audio engine: 11 passed / 0 failed / 0 skipped.
+
+4. Static and packaging checks
+- JavaScript/MJS/CJS syntax: 156 files passed node --check.
+- YAML: 4 files parsed successfully with yaml.safe_load.
+- Creative Orchestrator public tools: 158 names / 158 unique; new speed curve tool present.
+- npm pack --dry-run: passed; 105 package files, 988.0 kB unpacked.
+- @local/dsh-creative-orchestrator version 2.0.4; dependencies=0; devDependencies=0.
+- FFmpeg/FFprobe are available in the environment; no external program was installed by this plugin.
+
+5. Host and rendering limitations
+- No target DSH profile or live DSH web host was available; no live-host, Cordis runtime or browser E2E is claimed.
+- EDL exports a renderer-neutral speed-map contract, but the existing FFmpeg segment renderer does not yet consume it. No rendered speed-ramp output or preview/final-render parity is claimed.
+- Speed curves affect timeline duration and source mapping; users should revalidate downstream overlap constraints when changing a curve.
+
+6. Compatibility and safety
+- No model Provider added, changed or connected.
+- No third-party npm dependency added.
+- No external executable installed by the plugin.
+- No credentials read or exported.
+- R7.8.6 archive and its original checksum remain unchanged.
+
+7. Final artifacts
+- Source ZIP: DSH-Ultimate-2.0-round7-r7.8.7-speed-curve-engine.zip
+- External archive SHA-256: SHA256-R7.8.7.txt
+- Internal source manifest: SHA256SUMS.txt (799 source entries)
+- ZIP CRC and clean-extraction comparison are reported after packaging.

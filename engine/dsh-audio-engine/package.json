@@ -4,30 +4,11 @@
   "description": "Standalone, dependency-free audio editing and timeline renderer for DSH integration.",
   "main": "src/index.js",
   "type": "commonjs",
-  "engines": {
-    "node": ">=20"
-  },
+  "engines": { "node": ">=18" },
   "scripts": {
     "test": "node --test",
     "test:unit": "node --test test/project.test.js test/filter-graph.test.js",
     "test:integration": "node --test test/render.integration.test.js"
   },
-  "license": "LicenseRef-MITNC-1.1",
-  "author": "DSH Ultimate Contributors",
-  "private": true,
-  "homepage": "https://github.com/1145140000000/dsh-ultimate/tree/main/engine/dsh-audio-engine#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/1145140000000/dsh-ultimate.git",
-    "directory": "engine/dsh-audio-engine"
-  },
-  "bugs": {
-    "url": "https://github.com/1145140000000/dsh-ultimate/issues"
-  },
-  "keywords": [
-    "audio-analysis",
-    "beat-detection",
-    "bpm",
-    "dsp"
-  ]
+  "license": "MIT"
 }

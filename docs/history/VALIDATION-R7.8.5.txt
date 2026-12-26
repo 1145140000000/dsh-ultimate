@@ -1,0 +1,59 @@
+DSH Ultimate 2.0 — R7.8.5 Validation Report
+==========================================
+
+Source baseline
+---------------
+- Started from the actual extracted R7.8.4 working tree at /mnt/data/dsh-r78.4/work/DSH-Ultimate-2.0.
+- R7.8.4 archive and R7.8.3 baseline remain unchanged.
+- This increment only changes diagnostics behavior, tests, package version, and release documentation.
+
+New behavior
+------------
+- creative_setup_diagnose now distinguishes discovered binaries/interfaces, non-secret route configuration, renderer configuration, and actual verified operation.
+- AI role routing reports configured-not-probed; no network call or provider connectivity inference.
+- Renderer adapter reports configured-not-verified; no handshake or render claim.
+- Companion adapter health is reduced to provider ID/status, excluding arbitrary result/error payloads.
+- No credentials are read or emitted; no automatic config scanning, installation, or provider expansion.
+
+Tests
+-----
+Orchestrator tests, 7 bounded batches:
+- Batch 1: 55 passed / 0 failed / 0 skipped
+- Batch 2: 32 passed / 0 failed / 0 skipped
+- Batch 3: 49 passed / 0 failed / 0 skipped
+- Batch 4: 51 passed / 0 failed / 0 skipped
+- Batch 5: 45 passed / 0 failed / 0 skipped
+- Batch 6: 62 passed / 0 failed / 0 skipped
+- Batch 7: 5 passed / 0 failed / 0 skipped
+- Total: 299 passed / 0 failed / 0 skipped
+- New diagnostics tests cover route state semantics, renderer configuration semantics and credential non-disclosure.
+
+Other checks
+------------
+- SVG Motion regression: 16 passed / 0 failed / 0 skipped; host Schemastery apply smoke test explicitly skipped.
+- Atomstudy regression: 106 passed / 0 failed; host Schemastery runtime import explicitly skipped.
+- AIPJ Preset regression: 37 passed / 0 failed; profile install, Schemastery apply, installed-copy and DSH web checks skipped because target host is absent.
+- Standalone audio engine regression: 11 passed / 0 failed, including real FFmpeg WAV render.
+- Full syntax, manifest, archive CRC and SHA-256 checks: completed after packaging; see final section below.
+
+Environment limitations
+-----------------------
+- DSH host profile, dsh executable, @deepseek-ai/schemastery and DSH web service are not available in this sandbox.
+- Therefore host activation, real settings-page rendering and browser E2E are not claimed.
+- No model provider was added or configured.
+
+Static checks and archive integrity
+-----------------------------------
+- JavaScript syntax: 156 files passed `node --check`.
+- package.json parse: 5 passed.
+- cordis.patch.yml safe YAML parse: 4 passed.
+- Prior R7.8.4 archive SHA-256 rechecked and unchanged: 8869270fc0e81bc628b5d3232851ec2828e50f689d8857819578a37f322cf28f.
+- Final ZIP: 791 archived files; ZIP CRC passed. A clean extraction matched the working source tree byte-for-byte (791/791 files).
+- Internal SHA-256 manifest: 790/790 files matched (the manifest does not hash itself).
+- External ZIP SHA-256 is recorded in `../SHA256-R7.8.5.txt` and was generated from the final archive bytes.
+
+Environment limitations
+-----------------------
+- DSH host profile, dsh executable, @deepseek-ai/schemastery and DSH web service are not available in this sandbox.
+- Therefore host activation, real settings-section rendering and browser E2E are not claimed.
+- No model provider was added or configured.

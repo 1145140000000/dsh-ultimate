@@ -11,9 +11,9 @@ test('phase28 [1]: VERSION and package.json match 3.0.0-phase28', () => {
   const rootPkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const v = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim()
-  assert.match(v, /^3\.0\.0(?:-phase\d+)?$/)
-  assert.match(rootPkg.version, /^3\.0\.0(?:-phase\d+)?$/)
-  assert.match(pkg.version, /^3\.0\.0(?:-phase\d+)?$/)
+  assert.match(v, /^3\.0\.0-phase\d+$/)
+  assert.match(rootPkg.version, /^3\.0\.0-phase\d+$/)
+  assert.match(pkg.version, /^3\.0\.0-phase\d+$/)
   assert.equal(pkg.scripts['test:core'], 'node scripts/run-tests.mjs core')
 })
 

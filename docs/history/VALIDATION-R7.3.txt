@@ -1,0 +1,34 @@
+DSH Ultimate 2.0 R7.3 validation record
+======================================
+
+Creative Orchestrator
+- Command: node --test --test-concurrency=1 tests/*.test.mjs
+- Result: 217 passed, 0 failed
+
+SVG Motion
+- Command: bash dsh-svg-motion/tools/selfcheck.sh
+- Result: passed; style preset consistency passed; host-only Schemastery import skipped because host package is not installed; target profile check warned plugin not installed.
+- Command: node --test dsh-svg-motion/tests/*.test.mjs
+- Result: 4 test files passed, 0 failed.
+
+Atomstudy
+- Command: bash dsh-atomstudy/tools/selfcheck.sh
+- Result: 106 pass, 0 fail.
+
+AI-PJ preset
+- Command: bash dsh-aipj-preset/verify.sh
+- Result: 37 pass, 0 fail; target profile/live host checks skipped because target profile and dsh web on port 3081 are unavailable.
+- Command: node --test dsh-aipj-preset/tests/*.test.mjs
+- Result: 24 score examples passed.
+
+Standalone audio engine
+- Command: npm test (engine/dsh-audio-engine)
+- Result: 11 pass, 0 fail.
+
+Syntax
+- Creative Orchestrator .js/.mjs files: node --check passed.
+
+Environment limits
+- This is source-level and isolated test validation, not proof of installation into a real DSH host.
+- Host-dependent @deepseek-ai/schemastery runtime checks were skipped where unavailable.
+- External DrawAI / LLC PV adapters remain explicit deployment responsibilities.

@@ -1,0 +1,20 @@
+DSH Ultimate 2.0 — R7.10.10 Validation Record
+Date: 2026-11-25
+Package: @local/dsh-creative-orchestrator@2.0.16
+
+1. Syntax check:
+   find dsh-creative-orchestrator dsh-svg-motion -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+   Result: PASS (exit code 0)
+
+2. Unit test suites (DSH_CHROMIUM_TEST=0):
+   - dsh-svg-motion/tests/*.test.mjs: PASS (all assertions passed)
+   - dsh-creative-orchestrator/tests/director*.test.mjs: PASS
+   - dsh-creative-orchestrator/tests/svg-renderer.test.mjs: PASS
+   - dsh-creative-orchestrator/tests/planner.test.mjs: PASS
+   - dsh-creative-orchestrator/tests/quality-report.test.mjs: PASS
+   - dsh-creative-orchestrator/tests/video-presets.test.mjs: PASS
+   - dsh-creative-orchestrator/tests/chromium-webgl-renderer.test.mjs: PASS (3 passed, 2 skipped when DSH_CHROMIUM_TEST=0)
+   - dsh-creative-orchestrator/tests/threejs-renderer.test.mjs: PASS (1 passed, 3 skipped when DSH_CHROMIUM_TEST=0)
+   - dsh-creative-orchestrator/tests/motion-engine.test.mjs: PASS
+   - dsh-creative-orchestrator/tests/core.test.mjs: PASS
+   Summary: 88 tests total, 83 passed, 0 failed, 5 skipped (Chromium-dependent tests).

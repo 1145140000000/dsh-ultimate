@@ -1,0 +1,15 @@
+# DIFF-FROM-PHASE23 (relative_path | status | bytes | sha256)
+VERSION | M | 14 | da72b35fd2051abbfd693e63288756017c106c3cf0d6662bb6ec1474e4522717
+dsh-creative-orchestrator/VERSION | M | 14 | da72b35fd2051abbfd693e63288756017c106c3cf0d6662bb6ec1474e4522717
+dsh-creative-orchestrator/index.js | M | 195197 | 2479bec65f1e4a49a3e9f3425fdcd3f600a88bbc1f5eedb6b6ceb004a785fdc1
+dsh-creative-orchestrator/lib/audio-analysis.js | M | 8436 | f2c535882b0f2bc3277c0c6ecc62fc794f238c3deb6027c211a9accf90539555
+dsh-creative-orchestrator/lib/blender-renderer.js | M | 67852 | 91f97434e12a7163822dab688418a202519ef78e9b958242a0b44dcae2ad4583
+dsh-creative-orchestrator/lib/media-toolkit.js | M | 67171 | d82df146a93e1e532813e7d7b4c7214961fd04375bac93f27b84e6383322e346
+dsh-creative-orchestrator/lib/pre-render-audit.js | M | 24107 | 0389cef34b43591b4dba1b39eaa8ead4ee551ce72c015ff476b225c290314ba4
+dsh-creative-orchestrator/lib/sequence-composer.js | M | 62579 | 44523227fcdb70ea631af10aad9102ab8d9a27fd6dcc35d32399679914f8d5be
+dsh-creative-orchestrator/package.json | M | 5943 | 1c3f31f509c1d8e836e95d390832493e289ce5c13e54db89bb1bc89fdbd8fddd
+dsh-creative-orchestrator/tests/phase20-blender-exr-resume-bake.test.mjs | M | 3894 | c9ebc0f63ca0e2fc47f3ac5a7767e43435e73c470d1f8ead54bba9f1fcf144f1
+dsh-creative-orchestrator/tests/phase23-verification-fixes.test.mjs | M | 9273 | 1729054e25ccf0fe0a555ccdb5a15e80fb5c140810fa49d8567bb5debd3887a5
+dsh-creative-orchestrator/tests/phase24-audit-and-director-fixes.test.mjs | A | 5929 | a5342208952b7b3c76f7360ed6e6a28b6dd51e16666812f3fd1530ca11a06a3f
+dsh-creative-orchestrator/tests/studio-6-upgrades.test.mjs | M | 7626 | 6ed07827e86e463c5a441fc5fd59730b43a05c339677718650714419b7f4e4d2
+package.json | M | 848 | 463553c5d735b79fc881b8b7b7622077903519e24be40d9edfab051d5d84e132

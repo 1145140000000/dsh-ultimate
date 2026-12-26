@@ -1,6 +1,6 @@
 {
-  "name": "dsh-ultimate-creative-orchestrator",
-  "version": "3.0.0",
+  "name": "@local/dsh-creative-orchestrator",
+  "version": "3.0.0-phase55",
   "private": true,
   "type": "module",
   "main": "./index.js",
@@ -130,7 +130,7 @@
     }
   },
   "engines": {
-    "node": ">=20"
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
   },
   "dependencies": {
     "three": "^0.170.0",
@@ -145,26 +145,5 @@
   "bin": {
     "dsh-studio": "./bin/dsh-studio.mjs",
     "dsh-mcp-server": "./bin/dsh-mcp-server.mjs"
-  },
-  "license": "LicenseRef-MITNC-1.1",
-  "author": "DSH Ultimate Contributors",
-  "homepage": "https://github.com/1145140000000/dsh-ultimate/tree/main/dsh-creative-orchestrator#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/1145140000000/dsh-ultimate.git",
-    "directory": "dsh-creative-orchestrator"
-  },
-  "bugs": {
-    "url": "https://github.com/1145140000000/dsh-ultimate/issues"
-  },
-  "keywords": [
-    "deepseek-harness",
-    "dsh",
-    "plugin",
-    "video-render",
-    "ffmpeg",
-    "quality-gate",
-    "creative-orchestrator"
-  ],
-  "description": "DSH Ultimate creative orchestrator — deterministic code-driven video/audio production pipeline, quality gates, WebUI and CLI."
+  }
 }

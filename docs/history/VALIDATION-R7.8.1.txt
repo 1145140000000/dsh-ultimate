@@ -1,0 +1,161 @@
+DSH Ultimate 2.0 — R7.8.1 Cordis compatibility patch validation
+Baseline: R7.8 professional-editing-director source archive
+Target host: @deepseek-ai/dsh 0.2.2-rc.1 (Cordis)
+
+1) Tool inventory and no-diff comparison
+------------------------------------------------------------
+Creative tools (current): 148
+Creative tools (baseline): 148
+Creative unique names: 148
+Creative missing names: 0
+Creative extra names: 0
+SVG Motion tools: 12
+Atomstudy tools: 8
+AIPJ tools: 2
+TOTAL: 170
+TOTAL UNIQUE: 170
+Full-mode default registration: 148 / 148
+Baseline comparison by plugin (ordered name lists):
+  creative: baseline=148 current=148 missing=0 extra=0
+  svg: baseline=12 current=12 missing=0 extra=0
+  atom: baseline=8 current=8 missing=0 extra=0
+  aipj: baseline=2 current=2 missing=0 extra=0
+  total: baseline=170 current=170 unique=170 missing=0 extra=0
+Compact smoke: 10 registered (8 common + creative_catalog_search + creative_tool_describe)
+On-demand registration smoke: creative_video_frame_extract registered after creative_tool_describe call
+Full mode after compact smoke: 148 / 148; no compact tools leaked into full mode
+Full tool name inventory: TOOL-NAMES-R7.8.1.txt
+
+Actual comparison output:
+baseline=148 current=148 baseline_unique=148 current_unique=148 missing=0 extra=0
+compact_registered=10 names=creative_setup_status,creative_setup_diagnose,creative_project_list,creative_media_probe,creative_video_render_pipeline,creative_render_quality_evaluate,creative_tool_dispatch_inspect,creative_workflow_catalog,creative_catalog_search,creative_tool_describe
+lazy_register=true now_registered=true count=11
+full_registered=148 full_tools=148 unique=148 surface=full
+
+2) JSON Schema subset
+------------------------------------------------------------
+All tool parameter schemas enumerated: 170 (148 Creative + 12 SVG Motion + 8 Atomstudy + 2 AIPJ)
+Local supported-keyword checker violations: 0
+Creative affected tool definitions: 60
+SVG Motion svg_motion_score: unsupported range keywords removed; additionalProperties is boolean
+Atomstudy atomstudy_review: additionalProperties is boolean; runtime finite-number guard retained
+Combined changed parameter-schema sites: 62 (60 Creative + 1 SVG Motion + 1 Atomstudy)
+Object-valued additionalProperties schema occurrences remaining in the three plugin entry files: 0
+Unsupported range-keyword occurrences remaining in SVG Motion / Atomstudy / AIPJ entry files: 0
+Actual local traversal output: all_tools=170 unique=170 schema_violations=0
+
+IMPORTANT HOST VALIDATOR LIMITATION:
+The isolated build container does not contain /opt/dsh/node_modules/@deepseek-ai/dsh-tools and cannot import @deepseek-ai/dsh-tools. Therefore the host's actual assertSupportedJsonSchema function was NOT executed here. The 0 count above is from a local traversal implementing the exact allowed-key list supplied for this task, not a claim that the host function was run. Run the final host assertion after installing the bundle into the target DSH profile.
+
+3) Syntax validation
+------------------------------------------------------------
+node --check files: 149
+failures: 0
+Actual output: node_check_total=149 node_check_fail=0
+
+4) Creative npm test
+------------------------------------------------------------
+Actual sandbox environment had all three executables:
+  ffmpeg   /usr/bin/ffmpeg
+  ffprobe  /usr/bin/ffprobe
+  chromium /usr/bin/chromium
+
+Actual npm test output:
+1..276
+# tests 276
+# suites 0
+# pass 276
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+
+The historical/missing-tool result was reproduced in an isolated PATH with FFmpeg, FFprobe and Chromium removed:
+1..276
+# tests 276
+# pass 242
+# fail 22
+# skipped 12
+# todo 0
+
+The 22 dependency-conditioned failures, listed individually:
+- FFmpeg (9): `project export attaches a real post-render audio safety inspection`; `waveform tools generate a persistent cache and expose bounded paginated reads`; `video render pipeline updates a linked durable Render Job through segment events and final receipt`; `audio quality measures integrated loudness and true peak without modifying source`; `audio quality rejects files outside trusted media roots`; `audio safety inspection reports peak headroom and silence without modifying source`; `audio safety inspection rejects paths outside configured media roots`; `finalizer pads short audio and verifies a real muxed audio stream and exact video frame count`; `real FFmpeg integration performs media preflight, contact sheet, frame, mastering, transcode and extraction`.
+- FFprobe (9): `audio analyzer estimates tempo from real decoded PCM and preserves evidence provenance`; `audio analyzer rejects files outside mediaRoots and overlong sources`; `audio analyzer keeps silent/ambiguous material unknown instead of fabricating BPM`; `audio analyzer extracts band/brightness features and reports unlabelled structural candidates`; `audio analyzer supports faster tempos with sub-window lag interpolation`; `decoded PCM analysis feeds a deterministic global-time motion plan end to end`; `waveform creates multi-resolution per-channel min/max/RMS cache and paginates it`; `waveform cache identity changes when source metadata changes and rejects paths outside mediaRoots`; `waveform cache detects valid-JSON tampering before reads and rebuilds a sealed entry`.
+- Chromium (4): `Chromium WebGL: deterministic frame capture, segmented MP4, resume evidence and finalization`; `Chromium renderer honours an already-aborted signal and cleans temporary state`; `Three.js adapter executes a self-contained WebGL bundle through real Chromium (test harness, not upstream Three.js)`; `Three.js adapter injects deterministic audio motion controls into scene updates`.
+
+The 12 skips are explicitly dependency-gated FFmpeg tests: 11 audio-project-renderer cases (`renders a real multi-clip crossfade project to WAV without modifying sources`; `renderer refuses sources and destinations outside mediaRoots`; `renderer refuses symlink output targets`; `renders a selected muted track as a full-duration stem`; `renders effect rack and track volume automation through FFmpeg`; `renders a bounded preview selection with timeline offset removed`; `all supported effect processors compile and render with real FFmpeg`; `renders master bus processing after track summing`; `renders clip-local volume automation in addition to track automation`; `renders project with LUFS loudness normalization and reports mastering target`; `renders direct bus routing and post-fader aux sends through real FFmpeg`) plus `media inspector returns real ffprobe metadata and black-frame evidence` (its test gate is FFmpeg availability). These are dependency failures/skips, not failed assertions against the modified schema or compact mode.
+
+The actual sandbox run with all three tools present is 276 pass / 0 fail / 0 skip. No test expectations were relaxed except the single schema assertion documented below.
+
+Allowed schema assertion adjustment:
+`dsh-creative-orchestrator/tests/apply.test.mjs` previously asserted `targetIntegratedLufs.minimum === -36`. Since the schema keyword is intentionally removed, the test now asserts `minimum` is absent and the description retains `minimum=-36`. This assertion directly corresponds to the modified schema; no behavioral expectation was weakened.
+
+5) Compact / full surface smoke
+------------------------------------------------------------
+compact_registered=10
+compact names:
+  creative_setup_status
+  creative_setup_diagnose
+  creative_project_list
+  creative_media_probe
+  creative_video_render_pipeline
+  creative_render_quality_evaluate
+  creative_tool_dispatch_inspect
+  creative_workflow_catalog
+  creative_catalog_search
+  creative_tool_describe
+On-demand registration: passed (one catalogued tool added only after describe call)
+Default full mode: 148 tools; names equal baseline; zero missing / zero extra
+
+6) Sibling plugin and audio checks (actual local output)
+------------------------------------------------------------
+SVG Motion:
+1..4
+# tests 4
+# pass 4
+# fail 0
+# skipped 0
+
+Atomstudy:
+S4 selfcheck: 106 pass / 0 fail
+
+AIPJ Preset:
+结果：37 通过 / 0 失败
+Environment skips/warnings: target profile absent (installation registration and installed-copy checks not run); dsh web did not respond on port 3081. This is why this isolated run is not the target-profile 44-case record.
+
+Standalone Audio Engine (FFmpeg present):
+1..11
+# tests 11
+# pass 11
+# fail 0
+# skipped 0
+
+Atomstudy port lookup smoke (mock host service): service_lookup_first=webServer; resolved_url=http://127.0.0.1:4321/api/dsh-atomstudy/ui; expected_port_present=true. This verifies ctx.get() port extraction/fallback path with a mock service, not the absent target host implementation.
+
+The separate target-profile records supplied for documentation are:
+- Atomstudy: 93 pass / 4 fail (target profile record); this sandbox selfcheck independently reports 106 pass / 0 fail.
+- AIPJ: 44 cases, 39 pass / 3 fail (requires installed target profile) / 2 skip; this sandbox verify.sh reports 37 pass / 0 fail with three profile/web-environment skips.
+- Audio engine without FFmpeg: 10 pass / 1 skip; this sandbox has FFmpeg and reports 11 pass / 0 skip.
+- Creative with missing FFmpeg + FFprobe + Chromium: 242 pass / 22 fail / 12 skip; this sandbox has all three and reports 276 pass / 0 fail / 0 skip.
+These are environment-dependent records and must not be conflated.
+
+7) ZIP UTF-8 / checksums
+------------------------------------------------------------
+The new archive is generated separately from the R7.8 input archive. The original R7.8 ZIP is not modified.
+`scripts/fix-zip-utf8.py` restores mojibake entry names by recovering original UTF-8 bytes, sets UTF-8 flag bit 11, rebuilds package SHA256SUMS.txt, and verifies CRC / UTF-8 flags.
+Final archive: `DSH-Ultimate-2.0-round7-r7.8.1-cordis-compat.zip`
+ZIP entries: 819; UTF-8 name flags: verified; CRC test: clean
+Package SHA256SUMS rows: 768; checksum failures: 0
+Archive SHA-256 is recorded in the adjacent `.zip.sha256` sidecar (the archive hash is intentionally not embedded in its own payload). (verified by reading UTF-8 entry names directly from the ZIP and by extraction with `LANG=C.UTF-8` followed by `sha256sum -c`).
+The three Atomstudy docs names now decode as `20-S1-实现说明.md`, `22-S3-实现说明.md`, `23-S4-装配说明.md`.
+
+8) Unified diff application
+------------------------------------------------------------
+`PATCH-R7.8.1.diff` is delivered separately (16 changed/added paths). `git apply --check` passed against a clean R7.8 baseline; the patch was applied and the resulting tree matched the patched working tree.
+
+9) Host / environment limitations
+------------------------------------------------------------
+- /opt/dsh/node_modules/@deepseek-ai is absent in this sandbox; target web-service package name and API could not be inspected here. Atomstudy now scans the installed host namespace at runtime, resolves candidate service names with ctx.get(), reads the service's port/address API, and falls back to 127.0.0.1:3081 if no port can be resolved. This needs one final verification on the target DSH host.
+- No live DSH profile install or browser E2E was run.
+- Host assertSupportedJsonSchema was not run because the host package is absent (see section 2).
+- prompts/*.md were not modified; no npm dependencies were added; no files/tools were deleted; no existing tool result shape was changed.

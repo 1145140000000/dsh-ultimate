@@ -1,6 +1,6 @@
 /**
  * S3 · 内网穿透封装（M6）
- * 契约：~/项目/atomstudy/docs/10-模块契约.md —「S3 · src/tunnel.js」
+ * 契约：/home/jeson/项目/atomstudy/docs/10-模块契约.md —「S3 · src/tunnel.js」
  *
  * 只读为主：status/productMapping 不改变任何隧道状态；action 仅在显式调用时执行。
  * 绝不改隧道配置（本地端口由 mefrp 网站侧配置决定，本模块改不了，只能如实说明）。

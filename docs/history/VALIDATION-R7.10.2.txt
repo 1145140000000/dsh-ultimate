@@ -1,0 +1,35 @@
+DSH Ultimate 2.0 — R7.10.2 Validation Report
+
+Baseline
+- DSH-Ultimate-2.0-R7.10.1-visual-director.zip
+- Baseline retained unchanged; R7.10.2 is incremental.
+
+Changed files
+- dsh-creative-orchestrator/lib/renderer-contract.js
+- dsh-creative-orchestrator/lib/svg-renderer.js
+- dsh-creative-orchestrator/tests/motion-engine.test.mjs
+- dsh-creative-orchestrator/tests/svg-renderer.test.mjs
+- dsh-creative-orchestrator/package.json
+- docs/R7.10.2-DIRECTOR-RENDER-BRIDGE.md
+
+Tests
+- Focused director/renderer/SVG tests: 16 passed / 0 failed.
+- Full Creative Orchestrator suite: 353 passed / 0 failed / 0 skipped.
+- JavaScript syntax: 171 .js/.mjs files passed node --check.
+
+Behavior verified
+- Per-shot directives resolve deterministically to global frame indices.
+- Segment context includes only intersecting shots and in-range change events.
+- renderWithAdapter forwards context without mutating project input.
+- Native SVG advertises director-context capability; frame and segment outputs embed escaped machine-readable director metadata.
+- Calls without director plans preserve existing adapter behavior through null context.
+
+Not verified
+- Real DSH Host / Cordis / Schemastery end-to-end loading.
+- Renderer consumption by HTML/Chromium, Three.js, and FFmpeg timeline backends.
+- Full-frame semantic vision, OCR, or human aesthetic review.
+- Automatic repair or re-render of the user's MP4.
+
+Result
+- Source-level implementation and available Creative Orchestrator regressions passed.
+- Host E2E and renderer-wide directive consumption remain unverified.

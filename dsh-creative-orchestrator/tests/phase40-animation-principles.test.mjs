@@ -23,8 +23,8 @@ import {
 test('phase40 [1]: VERSION bumped to 3.0.0-phase48 and all 12 principles cataloged', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const ver = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim()
-  assert.match(pkg.version, /^3\.0\.0(?:-phase\d+)?$/)
-  assert.match(ver, /^3\.0\.0(?:-phase\d+)?$/)
+  assert.match(pkg.version, /^3\.0\.0-phase\d+$/)
+  assert.match(ver, /^3\.0\.0-phase\d+$/)
   assert.equal(ANIMATION_PRINCIPLES.length, 12)
   assert.deepEqual(ANIMATION_PRINCIPLES.map(p => p.index), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
 })

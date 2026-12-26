@@ -1371,7 +1371,7 @@ function createProfileTool(rt) {
     output: objectOutput,
     execute() {
       return {
-        plugin: 'dsh-ultimate-svg-motion',
+        plugin: '@local/dsh-svg-motion',
         pluginVersion: PLUGIN_VERSION,
         configVersion: rt.configVersion,
         pluginDisplayName: 'SVG 动效工坊',

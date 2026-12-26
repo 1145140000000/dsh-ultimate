@@ -1,0 +1,29 @@
+DSH Ultimate 2.0 — R7.6 Validation Report
+========================================
+
+Release scope
+- Real local Ollama HTTP adapter: model discovery and non-streaming chat.
+- Real ComfyUI HTTP adapter: workflow submission and prompt history lookup.
+- Four new public tools; total orchestrator public tools: 118.
+- OpenAI-compatible chat client API with explicit host-owned secret provider registration.
+- Localhost-only default, explicit remote opt-in, no embedded URL credentials, no redirects, bounded timeouts and response size.
+- No third-party runtime dependency added to the orchestrator.
+
+Automated tests
+- dsh-creative-orchestrator: 245 passed, 0 failed.
+- dsh-svg-motion: 4 passed, 0 failed.
+- dsh-svg-motion selfcheck: 4 passed, 0 failed.
+- dsh-atomstudy selfcheck: 106 passed, 0 failed.
+- dsh-aipj-preset verify: 37 passed, 0 failed; 24 scoring examples passed.
+- JavaScript/MJS syntax checks across the complete source tree: passed.
+- Public tool registration smoke: 118 tools; external provider API and secret-provider registration exposed.
+
+External integration test boundary
+- Ollama and ComfyUI behavior was tested with deterministic mocked HTTP endpoints.
+- No live Ollama or ComfyUI server was available in the build environment; live connectivity remains to be verified after deployment.
+- No host-specific secret-store API is assumed. Integrators must explicitly supply a secret-provider function.
+- No provider is automatically granted Worker execution; external task execution remains explicit through adapter registration and execution policy.
+- AI-PJ target profile/live DSH check skipped because no target profile was available and dsh web did not respond on port 3081.
+
+Result
+- Source-level validation passed. This does not constitute proof of installation or end-to-end operation in a live DSH host.

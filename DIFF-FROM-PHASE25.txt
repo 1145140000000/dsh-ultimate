@@ -1,0 +1,22 @@
+# DIFF-FROM-PHASE25 (DSH-Ultimate-3.0.0-phase25 -> DSH-Ultimate-3.0.0-phase26)
+# SUMMARY: added=2 modified=17 deleted=0 aipj_diffs=0
+# FORMAT: status | relative_path | bytes | sha256
+A | dsh-creative-orchestrator/lib/registrars/audio-and-timeline-tools.js | 1440 | ed4f7923b9f957c3dcecd096db09520ae6e40288d553233f532a15d36f89d4a1
+A | dsh-creative-orchestrator/tests/phase26-hardening.test.mjs | 9463 | 53768ba15112e54f7bb4d21f32cbad909d5e2eccc5825d5aa9a9afb89de39701
+M | VERSION | 14 | 11d41841f4ef688a793408abdf91699782b52e3e0875e3ae01e8869a106ea258
+M | dsh-creative-orchestrator/VERSION | 14 | 11d41841f4ef688a793408abdf91699782b52e3e0875e3ae01e8869a106ea258
+M | dsh-creative-orchestrator/index.js | 195692 | 60da7ba706e5fbc2fa6d3e1a5e3596f129da8cb8bd0de105b354264fd5d3c879
+M | dsh-creative-orchestrator/lib/asset-pipeline.js | 9996 | 206eb7047651b46ff3c9b58d64f214f409042e2bb3691923510342a763dc2873
+M | dsh-creative-orchestrator/lib/asset-token-gate.js | 11476 | d817adb5c3e397e3d82cb84bf352c5aa998c8a0f14383d411f3bce55b273b576
+M | dsh-creative-orchestrator/lib/audio-analysis.js | 10630 | abb1a114fdf4468f569f2f07f63ea63481da4ba389974cd17927567414caead5
+M | dsh-creative-orchestrator/lib/audio-analyzer.js | 24181 | 3c7d8b37b605ebd1a4243769ce263ee0f1cf96805173259a9f0e2aa5ff682e06
+M | dsh-creative-orchestrator/lib/blender-renderer.js | 68401 | cf19bbecb0f789cf3d208f9a8159abf8a77735b45226888d83f5ed9966d83869
+M | dsh-creative-orchestrator/lib/director.js | 52253 | 4b50a68dede11982e3a80168a8ad7339575955cf518f65ebc15684bbcf658f47
+M | dsh-creative-orchestrator/lib/kinetic-primitives.js | 27854 | d2c708cc8b624fe3e0c7cdf12d49cd9965de8b048f09727525b53850791bf674
+M | dsh-creative-orchestrator/lib/pre-render-audit.js | 25270 | a0dc981d9bbaf3b5090b1dc5b9c7b32951db5c495c71d31f4a2c5d6fbd0079eb
+M | dsh-creative-orchestrator/lib/sequence-composer.js | 66209 | db6d8d1aaeb6adb7c18fb39eeeba92a198685563d4487e517d929308f4de08d4
+M | dsh-creative-orchestrator/lib/threejs-renderer.js | 26077 | b85d25b53092910a92db0b00f0831e0232d9d146c05ea91db6c5711ffa072087
+M | dsh-creative-orchestrator/lib/visual-narrative-composer.js | 32066 | b8f100b947acaa3a677762475d6197f7be2aa28014cb9cf8d7cb33318e1b5302
+M | dsh-creative-orchestrator/package.json | 5943 | 165f051db612929ec20c3e9948a5f627beeb88fc88ee9fca6e6d6ed8198e982b
+M | dsh-creative-orchestrator/tests/phase25-hardening.test.mjs | 6156 | d1ba578f2f0836988c2fc85f0a0e96ef62205bebbc78672fdd6f5407fa8047ed
+M | package.json | 848 | 0bed786dfcd4ed0bb7b85165dd9cea71bbc064dd86302ae2205bbcacf9a1e684

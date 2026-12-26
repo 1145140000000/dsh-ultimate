@@ -1,0 +1,30 @@
+DSH Ultimate 2.0 — R7.9.9 Validation Report
+
+Environment
+- Node.js: v18.20.4 (target upstream: Node.js 24.9+)
+- Host packages (@deepseek-ai/schemastery, DSH Host, browser E2E endpoint): NOT installed in sandbox
+
+Test Classification & Results (Strictly Distinguished)
+
+1. Unit Tests (PASSED)
+- dsh-creative-orchestrator/tests/dynamic-config-lifecycle.test.mjs: 8/8 passed
+  - Covers: volatile reference stability, live proxy, hot updates, sequential consistency, concurrent/re-entrant FIFO serialization, validation/read failure rollback, listener exception isolation, repeated apply()/subscribe() deduplication, dispose cleanup, late event ignore, and orchestrator apply() volatile integration.
+- dsh-creative-orchestrator/tests/apply.test.mjs: 10/10 passed
+- engine/dsh-audio-engine/test/*.test.js: 11/11 passed
+
+2. Simulated Host Tests (PASSED — NOT Real Host)
+- tests/simulated-host-plugins.test.mjs (via tests/helpers/mock-schemastery-loader.mjs + mock Cordis ctx): 3/3 passed
+  - Covers: dsh-aipj-preset, dsh-atomstudy, dsh-svg-motion full apply(), volatile cell mutation, loader/volatile-update, prompt section re-registration/disposal, tool proxy live config & module-off gating, repeated apply() deduplication, invalid update rollback, and dispose() + late event ignoring.
+- dsh-svg-motion/tools/selfcheck.sh: 16/16 workflow/planner/quality/style tests passed; syntax & style consistency passed; host Schemastery load-test skipped.
+- dsh-aipj-preset/verify.sh: 37/37 passed (24 armor-score tests + static & contract checks); target profile smoke test skipped.
+- dsh-atomstudy/tools/selfcheck.sh: 51 pass / 3 fail (same 3 pre-existing missing target profile checks as baseline).
+- dsh-creative-orchestrator full suite (tests/*.test.mjs): 344 total, 332 passed (+8 from R7.9.4 baseline 324), 12 failed (pre-existing Node 18 missing global WebSocket in chromium-webgl/threejs tests and ffmpeg temp-path test).
+
+3. Real Schemastery Tests
+- NOT EXECUTED: @deepseek-ai/schemastery is not installed in this offline sandbox.
+
+4. Real DSH Host Tests
+- NOT EXECUTED: DeepSeek Harness host runtime and target profile are unavailable in this sandbox.
+
+5. Real Browser E2E Tests
+- NOT EXECUTED: DSH Web server and browser profile E2E were unavailable in this sandbox.

@@ -1,7 +1,7 @@
 (() => {
   try {
     window.__ModuleLoader__.load({
-      id: "dsh-ultimate-creative-orchestrator",
+      id: "@local/dsh-creative-orchestrator",
       factory: (require) => {
         var module = { exports: {} };
         var exports = module.exports;
@@ -14,7 +14,6 @@
         var PLUGINS_URL = "/api/dsh-creative-orchestrator/plugins";
         var PORTRAIT_URL = "/api/dsh-creative-orchestrator/portrait";
         var STUDIO_PROXY_URL = "/api/dsh-creative-orchestrator/studio";
-        var UPDATE_URL = "/api/dsh-creative-orchestrator/update";
         var THEME_STORAGE_KEY = "dsh.nachoneko.theme.v1";
         var SECTION_ID = "creative-studio";
         var SECTION_ORDER = 38;
@@ -114,7 +113,6 @@
           var _s = React.useState({
             loading: true, data: null, plugins: [], error: null,
             embed: false, copied: false, themeId: readSavedTheme(), portraitOk: true,
-            update: null, updateBusy: false, updateMsg: null,
           });
           var st = _s[0], setSt = _s[1];
 
@@ -123,11 +121,10 @@
             Promise.all([
               fetch(STATUS_URL, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }),
               fetch(PLUGINS_URL, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : { plugins: [] }; }).catch(function () { return { plugins: [] }; }),
-              fetch(UPDATE_URL, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
             ])
               .then(function (res) {
                 setSt(function (p) {
-                  return Object.assign({}, p, { loading: false, data: res[0], plugins: (res[1] && res[1].plugins) || [], update: res[2], error: null });
+                  return Object.assign({}, p, { loading: false, data: res[0], plugins: (res[1] && res[1].plugins) || [], error: null });
                 });
               })
               .catch(function (err) {
@@ -138,29 +135,6 @@
           }, []);
 
           React.useEffect(function () { load(); }, [load]);
-
-          var runUpdate = React.useCallback(function (action, extra) {
-            setSt(function (p) { return Object.assign({}, p, { updateBusy: true, updateMsg: "正在执行 " + action + "…" }); });
-            fetch(UPDATE_URL, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify(Object.assign({ action: action }, extra || {})),
-            }).then(function (r) { return r.json(); }).then(function (result) {
-              var msg = result && result.ok === false ? ("失败：" + (result.error || result.stage || "unknown")) :
-                action === "check" ? (result.updateAvailable ? ("发现新版本 v" + result.latestVersion) : ("已是最新 v" + result.currentVersion)) :
-                action === "apply" ? (result.applied ? ("已更新到 v" + result.toVersion + "，正在热重载…") : "已是最新，无需更新") :
-                ("已回滚到 v" + (result.toVersion || "?")); 
-              setSt(function (p) {
-                var next = p.update || {};
-                if (result && result.currentVersion && action === "check") next = Object.assign({}, next, result);
-                return Object.assign({}, p, { updateBusy: false, updateMsg: msg, update: action === "check" ? next : p.update });
-              });
-              if (action === "apply" && result && result.applied && result.reload && result.reload.scheduled) setTimeout(function () { location.reload(); }, 2500);
-              setTimeout(load, 800);
-            }).catch(function (err) {
-              setSt(function (p) { return Object.assign({}, p, { updateBusy: false, updateMsg: "失败：" + (err && err.message ? err.message : String(err)) }); });
-            });
-          }, [load]);
 
           var d = st.data || {};
           var targetUrl = d.url || STUDIO_PROXY_URL;
@@ -220,38 +194,6 @@
                   h("button", { type: "button", "data-dsh-creative-btn-ghost": "1", style: ghostBtnStyle, onClick: load }, "刷新")
                 )
               )
-            ),
-
-            /* 1.5 GitHub Hot Updater */
-            h("div", { "data-dsh-creative-card": "1", style: cardStyle },
-              h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
-                h("div", { style: { minWidth: 0 } },
-                  h("div", { style: { fontSize: "13.5px", fontWeight: 650, display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-                    "插件热更新 · GitHub",
-                    h("span", { style: { fontSize: "11px", padding: "2px 8px", borderRadius: "99px", border: "1px solid " + C.line, color: C.ink2 } },
-                      "v" + ((st.update && st.update.currentVersion) || "—")),
-                    h("span", {
-                      style: {
-                        fontSize: "11px", padding: "2px 8px", borderRadius: "99px",
-                        border: "1px solid " + (st.update && st.update.updateAvailable ? "rgba(224,180,108,0.5)" : C.lineStrong),
-                        color: st.update && st.update.updateAvailable ? C.warn : C.ok,
-                      },
-                    }, st.update && st.update.updateAvailable ? ("发现新版本 v" + (st.update.latestVersion || "?")) : "已是最新/未检查")
-                  ),
-                  h("div", { "data-dsh-creative-muted": "1", style: { fontSize: "11.5px", color: C.ink2, marginTop: "2px" } },
-                    st.updateMsg || ((st.update && st.update.repo) ? ("更新源：" + st.update.repo + " · 支持一键更新、HMR 热重载与回滚") : "更新源未配置或尚未检查")
-                  )
-                ),
-                h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
-                  h("button", { type: "button", style: btnStyle, disabled: st.updateBusy, onClick: function () { runUpdate("check", {}); } }, "检查更新"),
-                  h("button", { type: "button", style: btnStyle, disabled: st.updateBusy || !(st.update && st.update.updateAvailable), onClick: function () { if (confirm("确定从 GitHub 下载并热更新插件？当前版本会自动备份。")) runUpdate("apply", { dryRun: false }); } }, "立即更新"),
-                  h("button", { type: "button", "data-dsh-creative-btn-ghost": "1", style: ghostBtnStyle, disabled: st.updateBusy || !(st.update && st.update.backups && st.update.backups.length), onClick: function () { if (confirm("确定回滚到上一个备份版本？")) runUpdate("rollback", {}); } }, "回滚")
-                )
-              ),
-              (st.update && (st.update.release && st.update.release.body || st.update.lastCheck && st.update.lastCheck.latestVersion)) ? h("div", {
-                "data-dsh-creative-muted": "1",
-                style: { fontSize: "11.5px", color: C.ink2, marginTop: "8px", whiteSpace: "pre-wrap", maxHeight: "140px", overflow: "auto", background: "rgba(255,255,255,0.03)", borderRadius: "10px", padding: "8px 10px" },
-              }, st.update.release && st.update.release.body ? st.update.release.body : ("上次检查最新版本：v" + st.update.lastCheck.latestVersion)) : null
             ),
 
             /* 2. Theme Quick Selector inside DSH Settings */
@@ -328,7 +270,7 @@
           });
         }
 
-        exports.name = "dsh-ultimate-creative-orchestrator";
+        exports.name = "@local/dsh-creative-orchestrator";
         exports.inject = ["slots"];
         exports.apply = apply;
         return module.exports;

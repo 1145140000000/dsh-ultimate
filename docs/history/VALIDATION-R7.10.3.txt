@@ -1,0 +1,39 @@
+DSH Ultimate 2.0 — R7.10.3 Validation Report
+
+Baseline
+- DSH-Ultimate-2.0-R7.10.2-director-render-bridge.zip
+- R7.10.2 retained unchanged; R7.10.3 is incremental.
+
+Changed files
+- dsh-creative-orchestrator/lib/chromium-webgl-renderer.js
+- dsh-creative-orchestrator/lib/threejs-renderer.js
+- dsh-creative-orchestrator/tests/chromium-webgl-renderer.test.mjs
+- dsh-creative-orchestrator/tests/threejs-renderer.test.mjs
+- dsh-creative-orchestrator/README.md
+- dsh-creative-orchestrator/package.json
+- RELEASE-R7.10.3.md
+- VALIDATION-R7.10.3.txt
+
+Tests
+- Full Creative Orchestrator suite: 356 passed / 0 failed / 0 skipped.
+- Focused Chromium + Three.js + renderer-contract suite: 15 passed / 0 failed / 0 skipped.
+- Real Chromium/WebGL integration: director callback changes captured pixels; Three.js fourth-argument director context changes rendered pixels.
+- Full package JavaScript syntax: 171 .js/.mjs files passed node --check.
+
+Behavior verified
+- Segment frame selection resolves the active shot using global half-open frame ranges.
+- Reached visual-change events are supplied only after their global frame.
+- Chromium calls the director-context callback before `renderAt` and screenshot capture.
+- Three.js receives the current director context as the fourth `window.update` argument.
+- Director JSON is escaped and capped at 256 KiB.
+- Existing no-director projects and legacy Three.js update callbacks remain compatible.
+
+Not verified
+- Real DSH Host / Cordis / Schemastery end-to-end loading.
+- FFmpeg timeline backend consuming director grammar directly.
+- Automatic scene rewriting, asset acquisition, or full-frame semantic visual review.
+- Automatic repair or re-render of the user's MP4.
+
+Result
+- Source-level implementation and available full-suite / real Chromium tests passed.
+- Host E2E and FFmpeg director-grammar execution remain unverified.

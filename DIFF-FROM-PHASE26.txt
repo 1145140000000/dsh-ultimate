@@ -1,0 +1,19 @@
+# DIFF-FROM-PHASE26 (DSH-Ultimate-3.0.0-phase26 -> DSH-Ultimate-3.0.0-phase27)
+# SUMMARY: added=3 modified=13 deleted=0 aipj_diffs=0
+# FORMAT: status | relative_path | bytes | sha256
+A | dsh-creative-orchestrator/docs/DEGRADATIONS-COVERAGE.md | 1115 | 7613fbdd728aac7fa79ed0ae231e6385b2bea7375c55daa1270347df8a9cb589
+A | dsh-creative-orchestrator/lib/registrars/kinetic-tools.js | 2764 | da515ade97205834c9142a545582950bccce6958698f709cb2a25482061c680e
+A | dsh-creative-orchestrator/tests/phase27-hardening.test.mjs | 6212 | 92184e9e4a775fe746db13c171c6a32a9d77b03b71bce2b2c1a35a136c5af7df
+M | VERSION | 14 | a9d405867a5bb3968e053d1fd6d427758e790e17f2bd962e14fa4cff9dcc25a1
+M | dsh-creative-orchestrator/VERSION | 14 | a9d405867a5bb3968e053d1fd6d427758e790e17f2bd962e14fa4cff9dcc25a1
+M | dsh-creative-orchestrator/index.js | 194107 | 5df878c8e4811a374ea1855e782a3c8b01d5e759f8804bf42492f2bc0212e5b1
+M | dsh-creative-orchestrator/lib/audio-analysis.js | 10737 | a682697f6898697d66900ce6fae82265ee66e3a83ea51dfe9e96d63108763279
+M | dsh-creative-orchestrator/lib/kinetic-primitives.js | 31193 | 0bdb0552330954ea9c8aa9aedb5c11db3d56bf3a0fbfdaa9ef202750ce5aed39
+M | dsh-creative-orchestrator/lib/llm-planner.js | 13732 | bcf44914a372926cdd167d9d1e6a04c40b79a3108581699fd6a3e7ca2ef15e78
+M | dsh-creative-orchestrator/lib/multi-engine-director.js | 4314 | 3a2366e1629b79463c914c1eca2ddedfa095c025ebb37cd95b84c65901637021
+M | dsh-creative-orchestrator/lib/pre-render-audit.js | 26817 | 6b3e2ad2d30c43413442a70a6212429be19b08e07d3396f424b24f19d45b2da6
+M | dsh-creative-orchestrator/lib/registrars/audio-and-timeline-tools.js | 1547 | b81050ce671803407d471e29ce7f99aded7dcd7f2b7d23736f784413534dcbd5
+M | dsh-creative-orchestrator/package.json | 5943 | 819f805c0880f42b81b36286812e5ee15d16aee7c402fb5194d10588b89ef298
+M | dsh-creative-orchestrator/tests/phase25-hardening.test.mjs | 6156 | e49b18d614a012b74b5331be77e71a02e60e954769099e777f38e9656662a48a
+M | dsh-creative-orchestrator/tests/phase26-hardening.test.mjs | 9559 | 849f1432a6ed315e2225481cf82891cce82b27d011dc1fa161ab4859de704387
+M | package.json | 848 | d33caac5032686f6e01c3aa5d9f6a6aed3e0e6165312f9f49b72137807ea24a3

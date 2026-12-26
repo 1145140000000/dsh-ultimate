@@ -215,12 +215,9 @@ function loadDashboardHtml(resources, csrfToken = '') {
   window.__DSH_ASSET_URL__ = (rel) => isHostProxy
     ? ('/api/dsh-creative-orchestrator/asset?file=' + encodeURIComponent(rel))
     : ('/assets/themes/nachoneko/' + rel);
-  const apiUrl = (ep) => {
-    if (ep.startsWith('/api/studio/update')) return isHostProxy ? '/api/dsh-creative-orchestrator/update' : '/api/studio/update';
-    return isHostProxy
-      ? ('/api/dsh-creative-orchestrator/studio-api?endpoint=' + encodeURIComponent(ep))
-      : ep;
-  };
+  const apiUrl = (ep) => isHostProxy
+    ? ('/api/dsh-creative-orchestrator/studio-api?endpoint=' + encodeURIComponent(ep))
+    : ep;
   const csrfToken = ${JSON.stringify(csrfToken)};
   window.__DSH_CSRF_TOKEN__ = csrfToken;
   const req = async (ep, opts = {}) => {
@@ -251,7 +248,7 @@ function loadDashboardHtml(resources, csrfToken = '') {
     getDoctor: () => req('/api/studio/doctor'),
     getHarnessTasks: () => req('/api/studio/harness-tasks'),
     getHealth: () => req('/api/studio/health'),
-    rerenderSegment: ({ engineMode = 'component', templateId = 'KineticTitleHero', title = 'I AM A STAR', subtitle = 'KINETIC EDITION', accent = '#38BDF8' } = {}) => req('/api/studio/segment-rerender?engineMode=' + encodeURIComponent(engineMode) + '&templateId=' + encodeURIComponent(templateId) + '&title=' + encodeURIComponent(title) + '&subtitle=' + encodeURIComponent(subtitle) + '&accent=' + encodeURIComponent(accent)),
+    rerenderSegment: ({ engineMode = 'component', templateId = 'Hypercut2DStage', variant = '', title = 'I AM A STAR', subtitle = 'KINETIC EDITION', accent = '#38BDF8', entranceMode = 'auto', staggerMs = 140 } = {}) => req('/api/studio/segment-rerender?engineMode=' + encodeURIComponent(engineMode) + '&templateId=' + encodeURIComponent(templateId) + '&variant=' + encodeURIComponent(variant || '') + '&title=' + encodeURIComponent(title) + '&subtitle=' + encodeURIComponent(subtitle) + '&accent=' + encodeURIComponent(accent) + '&entranceMode=' + encodeURIComponent(entranceMode || 'auto') + '&staggerMs=' + encodeURIComponent(String(staggerMs || 140))),
   };
   window.dispatchEvent(new Event('dsh-dashboard-bridge-ready'));
 })();
@@ -264,7 +261,6 @@ export async function startCreativeWebUiServer({
   port = 0,
   allowNonLoopback = false,
   createDashboardBridge,
-  updater = null,
   store = null,
   config = null,
   dataRoot = null,
@@ -305,7 +301,6 @@ export async function startCreativeWebUiServer({
     '/api/studio/sources',
     '/api/studio/review-notes',
     '/api/studio/notify-webhook',
-    '/api/studio/update',
   ])
 
   const server = createServer(async (req, res) => {
@@ -497,33 +492,6 @@ export async function startCreativeWebUiServer({
           memoryRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
           nodeVersion: process.version,
         })
-        return
-      }
-
-      if (path === '/api/studio/update') {
-        try {
-          if (reqMethod === 'POST') {
-            let body = ''
-            for await (const chunk of req) {
-              body += chunk
-              if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
-            }
-            let parsed = {}
-            try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
-            const action = String(parsed.action || 'check')
-            let result
-            if (action === 'apply') result = await updater?.apply?.({ includeNotes: true, dryRun: parsed.dryRun === true, force: parsed.force === true, allowPrerelease: parsed.allowPrerelease === true, timeoutMs: parsed.timeoutMs })
-            else if (action === 'rollback') result = await updater?.rollback?.({ backupDir: parsed.backupDir || undefined })
-            else if (action === 'status') result = await updater?.status?.()
-            else result = await updater?.check?.({ includeNotes: true, allowPrerelease: parsed.allowPrerelease === true, timeoutMs: parsed.timeoutMs })
-            json(res, 200, result || { ok: false, error: 'updater unavailable' })
-            return
-          }
-          const status = await updater?.status?.()
-          json(res, 200, status || { ok: false, error: 'updater unavailable' })
-        } catch (err) {
-          json(res, 500, { ok: false, error: String(err?.message || err) })
-        }
         return
       }
 
@@ -813,6 +781,13 @@ export async function startCreativeWebUiServer({
       }
 
       if (path === '/api/studio/projects-overview') {
+        const includeProbes = url.searchParams.get('includeProbes') === '1'
+        const isProbeName = (val) => {
+          const s = String(val || '').trim().toLowerCase()
+          if (!s) return false
+          const base = s.split(/[\\/]/).pop() || s
+          return base === 'probe' || /^probe[-_.]/.test(base) || /[-_.]probe(?:[-_.0-9a-z]*)$/.test(base)
+        }
         const rendersDir = join(resolvedDataRoot, 'renders')
         let cliRuns = []
         try {
@@ -820,19 +795,36 @@ export async function startCreativeWebUiServer({
           const parsed = JSON.parse(rawCli)
           if (Array.isArray(parsed)) cliRuns = parsed
         } catch {}
-        const activeRuns = cliRuns.filter(r => r.status === 'running' || r.status === 'queued').slice(0, 20)
-        const historyCli = cliRuns.filter(r => r.status !== 'running' && r.status !== 'queued').slice(0, 20)
-        const historyProjects = []
+        const rawActive = cliRuns.filter(r => r && (r.status === 'running' || r.status === 'queued'))
+        const filteredActive = includeProbes ? rawActive : rawActive.filter(r => !isProbeName(r.topic || r.outPath || r.id || ''))
+        const dedupMap = new Map()
+        for (const r of filteredActive) {
+          const key = `${r.command || 'cli'}|${r.stage || r.status || ''}|${r.percent ?? 0}|${r.topic || ''}|${r.outPath || ''}`
+          if (dedupMap.has(key)) {
+            dedupMap.get(key).repeatCount += 1
+          } else {
+            dedupMap.set(key, { ...r, repeatCount: 1 })
+          }
+        }
+        const activeRuns = [...dedupMap.values()].slice(0, 20)
+        const hiddenProbeRunsCount = rawActive.length - rawActive.filter(r => !isProbeName(r.topic || r.outPath || r.id || '')).length
+        const historyCli = cliRuns
+          .filter(r => r && r.status !== 'running' && r.status !== 'queued')
+          .filter(r => includeProbes || !isProbeName(r.topic || r.outPath || r.id || ''))
+          .slice(0, 20)
+        const allHistoryProjects = []
         try {
           const dirs = await readdir(rendersDir, { withFileTypes: true })
           for (const d of dirs) {
             if (!d.isDirectory()) continue
             const pDir = join(rendersDir, d.name)
             const files = await readdir(pDir).catch(() => [])
-            historyProjects.push({ name: d.name, folderPath: pDir, files: files.slice(0, 12) })
+            allHistoryProjects.push({ name: d.name, folderPath: pDir, files: files.slice(0, 12), isProbe: isProbeName(d.name) })
           }
         } catch {}
-        json(res, 200, { ok: true, activeRuns, historyCli, historyProjects })
+        const hiddenProbeProjectsCount = allHistoryProjects.filter(x => x.isProbe).length
+        const historyProjects = includeProbes ? allHistoryProjects : allHistoryProjects.filter(x => !x.isProbe)
+        json(res, 200, { ok: true, includeProbes, activeRuns, historyCli, historyProjects, hiddenProbeRunsCount, hiddenProbeProjectsCount })
         return
       }
 

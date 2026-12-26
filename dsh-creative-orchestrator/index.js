@@ -3,8 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { unlink } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { createStore } from './lib/store.js'
 import { resolveRoute, chooseFallback } from './lib/router.js'
 import { buildDirectorPlan, matchDirectorShotsToAssets, buildDirectorProductionPacket } from './lib/director.js'
@@ -99,8 +98,6 @@ import { createExternalProviderClient } from './lib/external-providers.js'
 import { createDeepSeekWebClient } from './lib/deepseek-web.js'
 import { createMediaToolkit } from './lib/media-toolkit.js'
 import { listIntegrationContracts, validateIntegrationHandoff } from './lib/integration-contracts.js'
-import { createGithubUpdater, DEFAULT_REPO as DEFAULT_UPDATE_REPO, performHotReload } from './lib/github-updater.js'
-import { createUpdateRoute } from './lib/update-route.js'
 import { buildAudioMotionPlan, sampleAudioMotionPlan } from './lib/audio-motion-director.js'
 import { createAudioTransport, commandAudioTransport, getAudioTransportPosition } from './lib/audio-transport.js'
 import { createAudioWaveformService } from './lib/audio-waveform.js'
@@ -221,7 +218,7 @@ async function editStoredVideoTimeline(store, args, reason, edit) {
   return { ok: true, projectId: updated.id, projectRevision: updated.revision, timelineRevision: updated.timeline.revision, contentHash: updated.contentHash, validation }
 }
 
-export function createTools(store, config={}, ctx={}, ready=Promise.resolve(), rendererRegistry=new Map(), dataRoot=join(homedir(),'.dsh','creative-orchestrator'), dispatcher=null, workers=new Map(), renderScheduler=null, schedulerReady=async()=>{}, externalProviders=null, getWebUiStatus=(()=>({ok:false,enabled:false,url:null,port:null})), getToolRegistrationReport=(()=>null), applyConfigUpdate=null, updater=null) {
+export function createTools(store, config={}, ctx={}, ready=Promise.resolve(), rendererRegistry=new Map(), dataRoot=join(homedir(),'.dsh','creative-orchestrator'), dispatcher=null, workers=new Map(), renderScheduler=null, schedulerReady=async()=>{}, externalProviders=null, getWebUiStatus=(()=>({ok:false,enabled:false,url:null,port:null})), getToolRegistrationReport=(()=>null), applyConfigUpdate=null) {
   const activeConfig = config
   const mediaToolkit = createMediaToolkit()
   const mediaOptions = () => ({ allowedRoots: activeConfig.mediaRoots || [], ffmpegPath: activeConfig.ffmpegPath || 'ffmpeg', ffprobePath: activeConfig.ffprobePath || 'ffprobe' })
@@ -237,10 +234,6 @@ export function createTools(store, config={}, ctx={}, ready=Promise.resolve(), r
   const __domainDeps = { MOTION_STYLE_PROFILES, VIDEO_TOOLBOX_CATALOG, activeConfig, addAudioBus, addAudioClip, addAudioTrack, addVideoClip, addVideoMarker, addVideoTrack, analyzeAudio, analyzeProjectDependencies, appendAudioSequence, arr, auditProjectAssets, auditVideoPromptContinuity, branchProjectAssetVersion, buildAudioMotionPlan, buildBeatGrid, buildDirectorProductionPacket, buildImageToVideoPrompt, buildKeyframePrompt, buildMediaQualityReport, buildSidechainDuckingPlan, buildSubtitleBurnInPlan, buildThreeBandMotionCurves, buildVerifyReport, buildVideoProductionSpec, buildVideoRenderGraph, commandAudioTransport, compileColorGradeFilter, compileFfmpegDuckingFilter, compileVideoTimeline, createAudioProject, createAudioTransport, createAudioWaveformService, createCreativeProject, createVideoTimeline, dataRoot, editStoredVideoTimeline, exportAudioProjectDocument, exportSubtitles, extractLyricsWithWhisperX, finalizeVideo, getAudioEditHistoryState, getAudioProjectDuration, getAudioTransportPosition, getProjectActivity, getVideoTimelineHistory, importAudioProjectDocument, inspectAudioSafety, inspectMedia, linkTaskToProject, listCraftGuides, listProjectAssets, listVideoPresets, makeTool, measureAudioQuality, mediaOptions, mediaToolkit, moveAudioClip, moveVideoClip, normalizeColorGrade, obj, parseSubtitles, planIncrementalVideoRevision, recordAudioProjectEdit, redoAudioProjectEdit, redoVideoTimeline, registerProjectAsset, removeAudioBus, removeAudioClip, removeAudioTrack, renderAudioPreviewRange, renderAudioProject, renderAudioTrack, renderVideoTimeline, renderVideoTimelinePreview, replayTaskEvents, resolveVideoStylePreset, restoreCreativeProjectVersion, rippleDeleteVideoClip, rippleInsertVideoGap, sampleAudioMotionPlan, separateStemsWithDemucs, setAudioMasterEffects, setAudioTrackAutomation, setAudioTrackEffects, setAudioTrackRouting, setAudioTrackState, setProjectDependencies, setVideoClipColorGrade, setVideoClipDisabled, setVideoClipKeyframes, setVideoClipSpeedCurve, setVideoTrackState, splitAudioClip, splitVideoClip, store, str, strArr, suggestColorMatch, summarizeProductionBoard, summarizeProductionTask, trimAudioClip, trimVideoClip, undoAudioProjectEdit, undoVideoTimeline, updateAudioBus, updateAudioClip, updateCreativeProject, validateAudioProject, validateSubtitles, validateVideoTimeline, workers }
   return [
     ...registerSetupTools({ makeTool, str, obj, ctx, store, activeConfig, dispatcher, applyConfigUpdate, setupStatus, diagnoseEnvironment, SETUP_PROFILES, normalizeSetup, getToolRegistrationReport, getWebUiStatus }),
-    makeTool('creative_update_status','查看当前插件版本、GitHub 更新源、上次检查/更新/热重载记录与本地备份列表。',{},[],()=>updater?updater.status():{ok:false,error:'updater unavailable'}),
-    makeTool('creative_update_check','检查 GitHub Releases/Tags 是否有新版本，并返回最新版本的更新说明（release notes）与下载来源。',{allowPrerelease:{type:'boolean'},timeoutMs:{type:'integer',minimum:1000,maximum:120000}},[] ,a=>updater?updater.check({allowPrerelease:a.allowPrerelease===true,includeNotes:true,timeoutMs:a.timeoutMs}):{ok:false,error:'updater unavailable'}),
-    makeTool('creative_update_apply','从 GitHub 下载并热更新插件：校验 SHA-256、备份当前版本、替换文件后请求 DSH HMR 热重载；失败自动回滚。',{dryRun:{type:'boolean'},force:{type:'boolean'},allowPrerelease:{type:'boolean'},expectedSha256:str,timeoutMs:{type:'integer',minimum:1000,maximum:300000}},[] ,a=>updater?updater.apply({dryRun:a.dryRun===true,force:a.force===true,allowPrerelease:a.allowPrerelease===true,expectedSha256:a.expectedSha256||undefined,timeoutMs:a.timeoutMs}):{ok:false,error:'updater unavailable'}),
-    makeTool('creative_update_rollback','回滚到本地备份的上一版本并请求 DSH HMR 热重载；不传 backupDir 时使用最近一次备份。',{backupDir:str},[] ,a=>updater?updater.rollback({backupDir:a.backupDir||undefined}):{ok:false,error:'updater unavailable'}),
     ...registerTaskAndWorkerTools(__domainDeps),
     makeTool('creative_tool_adapter_status','查看当前显式注册的跨插件工具/技能适配器；未注册的外部插件不会被假定可用。',{},[],async()=>({providers:dispatcher?.listProviders?.()||[],health:await dispatcher?.checkProviders?.()||[],dispatchEnabled:Boolean(dispatcher)})),
     makeTool('creative_tool_dispatch_inspect','检查一个持久化任务的每个步骤是否有已注册适配器、能力是否匹配，以及重试交付语义。',{id:str},['id'],async a=>{const task=await store.getTask(a.id);if(!task)return {ok:false,error:'task not found'};return {ok:true,taskId:task.id,steps:task.steps.map(step=>({id:step.id,status:step.status,...(dispatcher?.inspectStep?.(step)||{available:false,reason:'dispatcher unavailable'})}))}}),
@@ -494,8 +487,7 @@ export function apply(ctx, config={}) {
   const hostRegisterAvailable = typeof ctx?.tools?.register === 'function'
   const registrationTracker = createToolRegistrationTracker({ surface: toolSurface, hostRegisterAvailable })
   const getToolRegistrationReport = (opts = {}) => registrationTracker.getReport(opts)
-  const updater = createGithubUpdater({ dataRoot: root, packageRoot: dirname(fileURLToPath(import.meta.url)), ctx, repo: activeConfig.updaterRepo || DEFAULT_UPDATE_REPO })
-  const tools = createTools(store,activeConfig,ctx,ready,rendererRegistry,root,dispatcher,workers,renderScheduler,schedulerReady,externalProviders,getWebUiStatus,getToolRegistrationReport,(next,meta)=>dynamicConfig.applyUpdate(next,meta),updater)
+  const tools = createTools(store,activeConfig,ctx,ready,rendererRegistry,root,dispatcher,workers,renderScheduler,schedulerReady,externalProviders,getWebUiStatus,getToolRegistrationReport,(next,meta)=>dynamicConfig.applyUpdate(next,meta))
   // Native workflow dispatch is deliberately allowlisted; task/config/approval administration tools are excluded.
   const nativeWorkflowToolNames = new Set(VIDEO_WORKFLOW_PRESETS.flatMap(workflow => workflow.steps.filter(item => item.type === 'tool' && (!item.integration || item.integration === 'native')).map(item => item.tool)).filter(Boolean))
   const nativeWriteTools = new Set(['creative_render_execute','creative_video_render_pipeline','creative_video_finalize','creative_asset_register','creative_prompt_version','creative_knowledge_save','creative_audio_project_export','creative_video_contact_sheet','creative_video_frame_extract','creative_audio_loudness_normalize','creative_video_transcode','creative_video_proxy_set','creative_video_trim','creative_video_rotate','creative_video_crop','creative_video_gif_create','creative_image_convert','creative_audio_fade','creative_quality_repair_tasks_create','creative_media_audio_extract','creative_video_subtitle_extract','creative_video_timeline_render','creative_video_timeline_preview'])
@@ -695,7 +687,6 @@ export function apply(ctx, config={}) {
         host: activeConfig.webUiHost || '127.0.0.1',
         port: Number.isInteger(Number(activeConfig.webUiPort)) ? Number(activeConfig.webUiPort) : 0,
         createDashboardBridge,
-        updater,
         store,
         config: activeConfig,
         dataRoot: root,
@@ -818,7 +809,6 @@ export function apply(ctx, config={}) {
             return new Response(text, { status: upstream.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
           },
         },
-        createUpdateRoute(updater),
         {
           path: '/api/dsh-creative-orchestrator/studio-api',
           methods: ['GET'],
@@ -840,7 +830,7 @@ export function apply(ctx, config={}) {
   }
 
   ctx.logger?.info?.(`[creative-orchestrator] ready (${toolsToRegister.length} tools; surface=${toolSurface}); dataRoot=${root}`)
-  const api = { store, tools, config: activeConfig, dynamicConfig, lifecycle, ready, webUiReady, getWebUiStatus, getToolRegistrationReport, buildToolIdentityTable: () => registrationTracker.buildToolIdentityTable(), setSessionVisibility: (obs) => registrationTracker.setSessionVisibility(obs), registerRenderer, registerRenderResource, renderScheduler, rendererRegistry, registerToolAdapter, dispatcher, externalProviders, registerExternalSecretProvider, createWorker, createDashboardBridge, updater, getWorkersStatus: () => [...workers.values()].map(worker => worker.status), dispose: () => lifecycle.dispose() }
+  const api = { store, tools, config: activeConfig, dynamicConfig, lifecycle, ready, webUiReady, getWebUiStatus, getToolRegistrationReport, buildToolIdentityTable: () => registrationTracker.buildToolIdentityTable(), setSessionVisibility: (obs) => registrationTracker.setSessionVisibility(obs), registerRenderer, registerRenderResource, renderScheduler, rendererRegistry, registerToolAdapter, dispatcher, externalProviders, registerExternalSecretProvider, createWorker, createDashboardBridge, getWorkersStatus: () => [...workers.values()].map(worker => worker.status), dispose: () => lifecycle.dispose() }
   if (ctx && typeof ctx === "object") {
     ACTIVE_ORCHESTRATORS.set(ctx, api)
     lifecycle.addDisposer(() => {

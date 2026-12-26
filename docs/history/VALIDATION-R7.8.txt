@@ -1,0 +1,49 @@
+DSH Ultimate 2.0 R7.8 Validation Report
+======================================
+
+Baseline: R7.7 source tree copied into a separate R7.8 worktree.
+Model/provider scope: no new models or model providers.
+
+Orchestrator
+------------
+Command: npm test
+Result: 276 tests passed, 0 failed.
+Coverage added in this increment:
+- Video timeline model and invariants
+- Playback-rate-aware clip split
+- Cross-track move and lock enforcement
+- Project-wide ripple delete safety
+- Keyframe validation
+- Undo/redo with monotonic revision
+- Director plan to timeline assembly with explicit asset bindings
+- SRT/WebVTT parse/export and validation
+- Subtitle burn-in filter plan (plan-only)
+- Persisted project timeline tools
+- Optimistic revision conflict and concurrent write race
+- Frame-quantized EDL compilation
+
+Sibling regression
+------------------
+- SVG Motion: 4 passed, 0 failed.
+- Atomstudy: 106 passed, 0 failed.
+- AIPJ preset: 37 passed, 0 failed. Target profile install smoke and live DSH web checks skipped: no target profile; dsh web did not respond on port 3081.
+- Standalone audio engine: 11 passed, 0 failed.
+
+Static validation
+-----------------
+- 149 JS/MJS/CJS files passed `node --check`.
+- Production Studio inline JavaScript passed `node --check`.
+- Public tool names: 148 total, 148 unique (18 added in this increment).
+- New model/provider integrations: none.
+- New npm dependencies: none.
+
+Environment limits
+------------------
+- No live DSH target profile was available, so no claim of installation/browser E2E is made.
+- Subtitle burn-in currently returns a bounded filter plan only; it does not invoke FFmpeg.
+- EDL compiler emits frame-quantized renderer-neutral data; multi-track video composition is not claimed as implemented.
+- Color grading/LUT rendering is deferred to a later R7.8 increment.
+
+## R7.8.1 compatibility patch follow-up
+
+See `VALIDATION-R7.8.1.txt` for the new Cordis schema checks, full/compact tool-surface smoke, 170-name inventory, UTF-8 ZIP verification, and this patch's actual environment-specific test outputs. The R7.8 numbers above remain historical and are not overwritten.

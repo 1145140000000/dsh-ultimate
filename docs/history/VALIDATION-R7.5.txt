@@ -1,0 +1,21 @@
+DSH Ultimate 2.0 R7.5 validation
+================================
+
+Creative Orchestrator
+- npm test: 241 passed / 0 failed.
+- Registered public tools in isolated Cordis harness: 114.
+- New tests cover optional runtime probe states, service endpoint validation, project dependency graph and critical path, asset version pinning, render resource capacity/leases/heartbeat/recovery, pipeline lease handoff/release, and quality/release gates.
+
+Other bundled modules
+- dsh-svg-motion: 4/4 tests passed; selfcheck passed. Host-dependent schemastery/profile integration checks were skipped where unavailable in the isolated environment.
+- dsh-atomstudy: selfcheck 106 passed / 0 failed. Runtime schemastery integration was skipped because the host package is not installed in the isolated environment.
+- engine/dsh-audio-engine: 11/11 tests passed, including real FFmpeg WAV rendering.
+- dsh-aipj-preset: verify.sh 37 passed / 0 failed. Target profile install-copy check and dsh web port 3081 check were skipped because the target profile is absent and dsh web did not respond.
+
+Validation limits
+- No live DSH host installation or target profile was available; source-level and isolated tests do not prove deployment integration.
+- External providers (ComfyUI, Ollama, model APIs, speech, Resolve, AE, Audacity, etc.) are catalogued but not claimed connected. Credentials and service adapters must be configured in the host.
+- Runtime probes were unit-tested with injected command runners; actual installed software availability depends on the deployment machine.
+- Render scheduler claims/leases jobs and integrates with the video pipeline; actual rendering remains the responsibility of the registered Renderer adapter.
+- Visual quality gates evaluate submitted technical evidence. They do not prove that a person or model watched the final video or that its artistic quality is acceptable.
+- No image generation was performed in this release; the existing CSS/SVG dashboard remains in place.

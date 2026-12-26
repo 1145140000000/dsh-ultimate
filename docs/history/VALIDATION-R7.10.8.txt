@@ -1,0 +1,7 @@
+R7.10.8 validation
+
+Feature: explicit subtitle-box geometry collision QA.
+- Only cues with normalized boxes and valid time ranges are considered.
+- Collision requires both temporal overlap and spatial overlap above threshold.
+- Missing geometry is not inferred; OCR and semantic visual checks remain unavailable.
+- Repair tasks are proposed only and require approval.

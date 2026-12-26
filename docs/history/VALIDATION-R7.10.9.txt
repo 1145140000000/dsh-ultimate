@@ -1,0 +1,21 @@
+DSH Ultimate 2.0 R7.10.9 validation
+
+Focused unit tests:
+  node --test tests/quality-report.test.mjs
+  Result: 8 passed, 0 failed.
+
+Real media integration:
+  node --test tests/quality-report.integration.test.mjs
+  Result: 1 passed, 0 failed; registered QA tool executed real FFmpeg/FFprobe checks.
+
+Full suite:
+  npm test attempted twice. Both runs exceeded the execution window in the renderer/transition test region before final TAP summary. Not counted as a pass.
+
+Feature coverage:
+  - supplied beat grid comparison: passed
+  - off-beat cut evidence and report issue: passed
+  - missing beat evidence remains unavailable: passed
+  - invalid tolerance rejected: passed
+  - registered quality report integration: passed
+
+Host DSH/Cordis E2E: not executed in this environment.

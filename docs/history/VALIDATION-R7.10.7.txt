@@ -1,0 +1,14 @@
+R7.10.7 validation
+
+Focused tests:
+  node --test tests/quality-report.test.mjs
+  4 passed, 0 failed, 0 skipped.
+
+Full suite:
+  npm test
+  341 tests reported passing before execution time limit; no complete TAP summary.
+
+Scope:
+  Shot rhythm metrics are derived only from scene-candidate duration evidence.
+  Pacing findings are review-level and do not automatically modify media.
+  Semantic scene understanding is not claimed.

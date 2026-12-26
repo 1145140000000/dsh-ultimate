@@ -1,0 +1,38 @@
+DSH Ultimate 2.0 — R7.10.1 Validation Report
+
+Baseline
+- User-provided R7.10 archive: DSH-Ultimate-2.0-R7.10-unified-dynamic-lifecycle.zip
+- Baseline archive retained unchanged; new release is incremental.
+
+Changed scope
+- Deterministic per-shot visual grammar and internal visual-change plan.
+- Storyboard metadata visual-diversity audit.
+- Production packet schema v2 carries audit and renderer directives.
+- No new model Provider; no third-party npm dependency added.
+
+Tests
+- Creative Orchestrator full suite: 350 passed / 0 failed / 0 skipped.
+- Focused director + production-packet tests: 13 passed / 0 failed.
+- dsh-svg-motion selfcheck: 16 passed / 0 failed; host Schemastery load skipped.
+- dsh-atomstudy selfcheck: 107 passed / 0 failed; host Schemastery runtime skipped.
+- dsh-aipj-preset verify: 37 passed / 0 failed; target profile / host apply smoke tests skipped.
+- Standalone audio engine: 11 passed / 0 failed.
+- JavaScript syntax: 171 .js/.mjs files passed node --check.
+
+Real media evidence
+- User MP4 probed with FFprobe; 183.541667 s, 1920x1080, 24 fps, H.264 + AAC.
+- 184 approximately 1-fps signalstats samples: mean YAVG 22.546; mean SATAVG 3.574.
+- FFmpeg scene threshold 0.25 yielded 0 candidates; this is threshold-specific and not proof of no cuts.
+- FFmpeg loudnorm measurement: -12.77 LUFS integrated, -0.83 dBTP true peak, 3.50 LU LRA.
+- Contact sheet reviewed: recurring dark particle field and centered text composition are visible across sampled frames.
+- Original MP4 was not modified.
+
+Limitations
+- The visual grammar is now authored and audited in director plans and production packets. Full renderer consumption by every SVG/HTML/FFmpeg backend has NOT been verified.
+- No real DSH Host / Cordis / Schemastery E2E; target profile and DSH web service are unavailable in this sandbox.
+- No full-frame semantic vision, OCR/subtitle collision analysis, or human frame-by-frame aesthetic review.
+- No automatic repair or re-render of the user's MP4 was performed.
+
+Result
+- Source-level implementation and available regressions passed.
+- Host E2E and renderer-wide visual-directive execution remain unverified.

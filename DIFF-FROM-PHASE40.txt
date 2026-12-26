@@ -1,0 +1,28 @@
+# DIFF-FROM-PHASE40 (base=dsh-v36-p40, target=dsh-v36-p41)
+# summary: total_files_excl_self=697 (+1 self manifest excluded below), added=3, modified=21, deleted=1, aipj_diffs=0, code_deleted=0
+# format: status | relative_path | bytes | sha256
+A | dsh-creative-orchestrator/lib/editing-rule-of-six.js | 5028 | 926a34457bfbd717b5b4df315ce50936638579b60a4f4c0feb4a14b0f0ab7fce
+A | dsh-creative-orchestrator/lib/frame-review-annotator.js | 12729 | 5a507f4e5788220bdc927cfd7b42abf3ba0a244e7ed38a2bcff50b01d45f784b
+A | dsh-creative-orchestrator/tests/phase41-rule-of-six-and-review.test.mjs | 3761 | f050cee26d8979fb711e09b4ea7629c72c68c4da3e28532c0956ab95f4a623d6
+M | VERSION | 14 | 3ee75e4156aaa76af9775eb53979301fe4c3d33427dd0f0e7ac5eb057826c041
+M | dsh-creative-orchestrator/VERSION | 14 | 3ee75e4156aaa76af9775eb53979301fe4c3d33427dd0f0e7ac5eb057826c041
+M | dsh-creative-orchestrator/lib/webui-server.js | 49448 | 086ea0d278393eed34a738a1b2c8097c5efd3bd8b4ac81d2c2440712cb2bd2e7
+M | dsh-creative-orchestrator/package.json | 6211 | 45af081d947fdab07ff80c50418a9cad7bdfada7d07aab2cc207ff23a7ebf4fa
+M | dsh-creative-orchestrator/scripts/run-tests.mjs | 2277 | 55b4740e34f173ce729963432e863e02fd275491a36a745322d31b321d5f9dd2
+M | dsh-creative-orchestrator/tests/phase25-hardening.test.mjs | 6313 | 145a6b0a52b806e0dff67cf8ee9320d4499566235c05ac91700b8ebde266c8f4
+M | dsh-creative-orchestrator/tests/phase27-hardening.test.mjs | 6349 | 589386ce1cc97f66a96e2a6553318b0654c098f9d8f32d94f1a3c0fcaea26d5f
+M | dsh-creative-orchestrator/tests/phase28-trust-and-e2e.test.mjs | 3391 | 4c1043906ebe4bd8d29a679d658ad11fd38e1bc340a718f0856b2fed9617f51f
+M | dsh-creative-orchestrator/tests/phase29-trust-sealed.test.mjs | 3792 | 1c77be2b65be24ad7487f3345bac481e076b646af050f075412d31c5f24ba7d8
+M | dsh-creative-orchestrator/tests/phase30-security-and-e2e.test.mjs | 8482 | 783660e80911d00013faeb5441b998577e6809b2273d46fc81d138321cc60534
+M | dsh-creative-orchestrator/tests/phase31-final.test.mjs | 5446 | 251980903c5c1f4131992d13dc097f1c88cd772ed69111f20c5178e0629fb6b7
+M | dsh-creative-orchestrator/tests/phase32-binding-and-host.test.mjs | 3662 | 64489b2f1c0ffb18488fffb35e35866bb8c18aef255c732f78021f86ce04a53c
+M | dsh-creative-orchestrator/tests/phase33-manifest-and-gates.test.mjs | 5327 | 7dc9ea5f9817ce0f71b689c0ae0e9101e4c9c69fea37cc5451d399c80cbe0f39
+M | dsh-creative-orchestrator/tests/phase34-fixes.test.mjs | 4754 | a3571c7908446fb86c4748eaedbe1ec5576e8048391f76b3768d1cf97e676268
+M | dsh-creative-orchestrator/tests/phase35-tools-and-handshake.test.mjs | 8384 | 9c34f90c999ab9c2c4949945227cbc95ef8a0d79716a854812b1366277a9ec96
+M | dsh-creative-orchestrator/tests/phase36-cleanup-and-host.test.mjs | 8273 | 391ade23b5257e2d0b623498b012439e1fc5ca60b753f6c84446ed60d93a0b45
+M | dsh-creative-orchestrator/tests/phase37-llm-e2e.test.mjs | 6174 | c268bf786a41691b8753a5c5152735a4cd6887f1d93bcaebba476c44e9b2652f
+M | dsh-creative-orchestrator/tests/phase38-final-closeout.test.mjs | 3228 | 708231a22d92925ed83c0b9d969e162fc82c623a62fe83dd0d03dc968d8f4a32
+M | dsh-creative-orchestrator/tests/phase39-decouple-planner.test.mjs | 4004 | 5ca7490fa23be8fe4ae64f8f907329c1efa01ca52b68071b7b73dcacdc974494
+M | dsh-creative-orchestrator/tests/phase40-animation-principles.test.mjs | 4031 | 96c24f458d069e08d0ce6c4b44713d787e1ba4cc791ce608a46d8d7c0fdf3357
+M | package.json | 848 | c37e6a597cd082e02a8f882228bc023126d8e9519ad8841522bfd10b6574ba90
+D | DIFF-FROM-PHASE39.txt | 3118 | 6dc1c73c32e1d4755ceb5c2887ae52cd55b2bb5ddb68dd1d9895861f868c20db

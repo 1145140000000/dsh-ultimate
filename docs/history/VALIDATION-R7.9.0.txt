@@ -1,0 +1,38 @@
+DSH Ultimate 2.0 — R7.9.0 validation
+====================================
+
+Base archive: DSH-Ultimate-2.0-round7-r7.8.9-visual-keyframe-rendering.zip
+
+Focused Orchestrator regression:
+- 52 tests passed, 0 failed, 0 skipped across:
+  video-timeline-renderer, media-workflow-capabilities, subtitle-render.integration,
+  media-toolkit, color-grade, and apply.
+- Includes real FFmpeg/FFprobe renders for visual keyframes, combined audio+video,
+  subtitle burn-in, and timeline LUT application.
+- Includes negative checks for path escapes, subtitle duration overflow, LUT hash
+  mismatch, and unsupported wipe transitions.
+
+Static and package checks:
+- JavaScript syntax: 158 files passed `node --check`.
+- YAML syntax: 4 files passed `yaml.safe_load`.
+- npm pack --dry-run: 107 files; 1,021,005 unpacked bytes; 267,569 packed bytes.
+- Orchestrator tool inventory: 159 unique makeTool registrations.
+- No new npm dependencies.
+
+Peripheral plugin checks:
+- dsh-svg-motion: 16/16 tests passed. Host Schemastery import unavailable; profile
+  combination skipped because plugin is not installed in the sandbox profile.
+- dsh-atomstudy: 106 pass / 0 fail. Host Schemastery runtime import skipped; static
+  config parity and client checks passed.
+- dsh-aipj-preset: 37 pass / 0 fail. Profile install/live DSH web checks skipped
+  because the target profile is absent and the local DSH web endpoint is unavailable.
+
+Full-suite caveat:
+- A full 52-file Orchestrator suite was attempted but did not complete within the
+  execution window. Therefore no aggregate full-suite pass count is claimed for R7.9.0.
+- The focused 52-test suite above completed successfully.
+- Host DSH E2E, real profile installation, and browser verification were unavailable.
+
+Runtime assumptions:
+- FFmpeg and FFprobe are explicit executables already present in the test environment.
+- No dependency installation or host modification was performed.

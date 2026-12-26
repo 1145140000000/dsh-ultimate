@@ -1,6 +1,6 @@
 (() => {
   try {
-    /* SVG 动效工坊（dsh-ultimate-svg-motion）客户端半边
+    /* SVG 动效工坊（@local/dsh-svg-motion）客户端半边
      *
      * 两处渲染：
      *   settings.section      → 「设置 → SVG 动效工坊」一页：模块开关 / 画布色板 / 模型路由
@@ -10,7 +10,7 @@
      * 读写最终都由宿主 settings 服务落定；客户端不落盘、不读密钥。
      */
     window.__ModuleLoader__.load({
-      id: "dsh-ultimate-svg-motion",
+      id: "@local/dsh-svg-motion",
       factory: (require) => {
         var module = { exports: {} };
         var exports = module.exports;
@@ -776,7 +776,7 @@
           );
         }
 
-        exports.name = "dsh-ultimate-svg-motion";
+        exports.name = "@local/dsh-svg-motion";
         exports.inject = ["slots"];
         exports.apply = apply;
         return module.exports;

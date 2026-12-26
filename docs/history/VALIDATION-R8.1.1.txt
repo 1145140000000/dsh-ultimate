@@ -1,0 +1,13 @@
+DSH Ultimate 2.0 — R8.1.1 Validation Report
+Date: 2026-11-26
+Environment: Linux (Node v18.20.4, FFmpeg, FFprobe, Chromium)
+
+[PASSED]
+1. Syntax check (dsh-creative-orchestrator, dsh-svg-motion, ui/theme): PASS (exit 0)
+2. Automated Test Suites: 94 passed, 0 failed, 0 skipped (including WebUI Nachoneko asset & manifest verification + real Chromium WebGL/FFmpeg tests).
+3. Real Chromium Visual Screenshot Verification:
+   - assets/themes/nachoneko/previews/home-dreamy-night.png (1440x900, heroLoaded=true, portraitLoaded=true, overflow=false)
+   - assets/themes/nachoneko/previews/home-mobile.png (390x844, overflowMobile=false, zero clipping)
+
+[NOT COVERED / ENVIRONMENT BOUNDARY]
+- Live DSH Host runtime E2E not executed in sandbox.

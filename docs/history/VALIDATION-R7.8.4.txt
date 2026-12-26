@@ -1,0 +1,79 @@
+DSH Ultimate 2.0 — R7.8.4 Validation Report
+==========================================
+
+Source baseline
+---------------
+- Used the actual accessible R7.8.3 archive:
+  DSH-Ultimate-2.0-round7-r7.8.3-subtitle-burnin.zip
+- Baseline archive SHA-256 verified before extraction:
+  d3f3f07f73d526db12fa37fb98a787a2609c98b8ab5d6f699a9d6f857adb8355
+- Baseline ZIP CRC check passed.
+- The requested /mnt/data/dsh-r77/work/DSH-Ultimate-2.0 directory and R7.7 archive were not present in this runtime; no R7.7 tree was reconstructed. Work was performed only on a fresh copy extracted from the verified R7.8.3 release.
+- Prior release archives were not modified.
+
+R7.8.4 added capability
+-----------------------
+- Deterministic task-aware art direction tool: svg_motion_art_direction.
+- Eight task families and direction fields for subject, composition, background, palette, typography, material, motion, sound and anti-patterns.
+- Selective downstream toolchain advice; no unconditional tool fan-out.
+- Stable checkpoint contract, evidence and gate semantics. externalRunner is explicitly not-connected.
+- Settings UI local SVG thumbnails for 20 existing style presets, plus actual palette/type/layout/motion/post/transition metadata.
+- Aesthetic workflow skill expanded with decision tree, task-family rules, tool invocation conditions and checkpoint-based rework guidance.
+- SVG Motion tool count: 13. Creative Orchestrator tool count unchanged at 155. Total listed tools across bundled plugins: 178, unique 178.
+- No model/provider, external generation service, npm dependency or devDependency added.
+
+Tests
+-----
+1) Creative Orchestrator
+   - 51 test files executed in seven batches because the single monolithic command exceeded this sandbox's 120-second command limit.
+   - Batch results: 55/55, 32/32, 48/48, 51/51, 45/45, 65/65, 2/2.
+   - Total: 298 passed / 0 failed / 0 skipped.
+   - Includes real FFmpeg/FFprobe renderer, subtitle burn-in integration, multi-track/audio rendering, project/timeline, checkpoint/resume and approval tests.
+
+2) SVG Motion
+   - node --test tests/*.test.mjs: 16 passed / 0 failed / 0 skipped.
+   - bash tools/selfcheck.sh: syntax checks, style catalog consistency, 16 tests, plan-shots fixture and lint-roles negative case passed.
+   - Selfcheck's host apply/load test was explicitly skipped because @deepseek-ai/schemastery is not installed in this sandbox. The load-test source now expects 13 registered tools; runtime registration was not claimed as executed.
+
+3) Atomstudy
+   - bash tools/selfcheck.sh: 106 passed / 0 failed.
+   - The runtime Schemastery import check was skipped because the host package is absent; static Config/patch parity and remaining selfchecks passed.
+
+4) AIPJ Preset
+   - bash verify.sh: 37 passed / 0 failed.
+   - Four host-environment checks were skipped: target profile registration, Schemastery apply smoke test, installed-copy equality, and DSH web service response. The target profile and service are absent.
+
+5) Standalone audio engine
+   - npm test: 11 passed / 0 failed / 0 skipped.
+   - Real FFmpeg trimmed/crossfaded stereo WAV integration case passed.
+
+Static / package checks
+-----------------------
+- node --check across all JS/MJS/CJS files: 156 passed.
+- package.json parse: 5 passed.
+- cordis.patch.yml safe YAML parse: 4 passed.
+- Dashboard inline JavaScript syntax: 1 passed.
+- dependencies and devDependencies: empty across all five package manifests; host peerDependencies are unchanged.
+- Tool inventory: 178 entries / 178 unique.
+- SVG Motion style catalog generator check passed (knowledge/styles.md matches the style presets).
+
+Environment and limitations
+---------------------------
+- Node.js: v22.16.0.
+- FFmpeg: 7.1.5-0+deb13u1.
+- FFprobe: 7.1.5-0+deb13u1.
+- dsh executable: unavailable.
+- @deepseek-ai/schemastery: unavailable.
+- /home/oai/.dsh/profiles/web: absent.
+- TCP port 3081: no listener detected.
+- Therefore DSH host plugin activation, the host's assertSupportedJsonSchema check, real settings-section rendering and browser E2E were not run. The style cards are source- and syntax-tested only, not host-render tested.
+- No Kilo/checkpoint runtime adapter is included. Only the stable mapping contract is provided.
+- Style thumbnails are local SVG structure/palette illustrations, not generated artwork or source-asset previews.
+- Art family classification is deterministic and keyword/media-type based; uncertain cases remain reviewable and require agent/user confirmation.
+
+Archive verification
+--------------------
+- Final ZIP contains 837 entries and passed ZIP CRC verification.
+- A clean extraction was compared recursively with the working source tree; no differences were found.
+- The internal SHA256SUMS manifest verified 787/787 files.
+- The external SHA-256 sidecar was generated from the exact final ZIP bytes and independently rechecked after the final packaging pass.

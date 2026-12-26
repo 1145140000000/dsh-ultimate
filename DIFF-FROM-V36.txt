@@ -1,0 +1,13 @@
+Only in artifacts/inspect/dsh-v36-p23: DIFF-FROM-V36.txt
+Only in artifacts/inspect/dsh-v36-p23: VERSION
+Only in artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator: VERSION
+Files artifacts/inspect/dsh-v36/dsh-creative-orchestrator/index.js and artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator/index.js differ
+Files artifacts/inspect/dsh-v36/dsh-creative-orchestrator/lib/audio-analysis.js and artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator/lib/audio-analysis.js differ
+Files artifacts/inspect/dsh-v36/dsh-creative-orchestrator/lib/blender-renderer.js and artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator/lib/blender-renderer.js differ
+Files artifacts/inspect/dsh-v36/dsh-creative-orchestrator/lib/director.js and artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator/lib/director.js differ
+Files artifacts/inspect/dsh-v36/dsh-creative-orchestrator/lib/kinetic-primitives.js and artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator/lib/kinetic-primitives.js differ
+Files artifacts/inspect/dsh-v36/dsh-creative-orchestrator/lib/pre-render-audit.js and artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator/lib/pre-render-audit.js differ
+Files artifacts/inspect/dsh-v36/dsh-creative-orchestrator/lib/sequence-composer.js and artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator/lib/sequence-composer.js differ
+Files artifacts/inspect/dsh-v36/dsh-creative-orchestrator/lib/timeline.js and artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator/lib/timeline.js differ
+Files artifacts/inspect/dsh-v36/dsh-creative-orchestrator/tests/director.test.mjs and artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator/tests/director.test.mjs differ
+Only in artifacts/inspect/dsh-v36-p23/dsh-creative-orchestrator/tests: phase23-verification-fixes.test.mjs

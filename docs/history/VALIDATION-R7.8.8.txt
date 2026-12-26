@@ -1,0 +1,41 @@
+DSH Ultimate 2.0 — R7.8.8 validation report
+Date: 2026-11-21
+Base archive: DSH-Ultimate-2.0-round7-r7.8.7-speed-curve-engine.zip
+Base archive SHA-256: 78c74ef3aece221072be8576be3ba25d609926cd9d25a4b162ac56d05c45200e
+
+1. Implemented increment
+- Added deterministic EDL-to-FFmpeg filtergraph compiler and actual video timeline renderer.
+- Added creative_video_timeline_render, operating on the persisted project timeline and explicit assetId-to-path bindings.
+- Multi-track video and overlay compositing follows deterministic track/time/clip ordering; muted and solo video tracks are honored.
+- Piecewise-linear speed curves are consumed by source-time segmentation at curve knots, with each segment mapped to its integrated timeline duration.
+- Normalized non-destructive color-grade filters are applied when no unresolved LUT is required.
+- Fade and dissolve transitions are rendered as alpha fades; unsupported wipe transitions fail closed.
+- Explicit mediaRoots enforcement, output temp-file/atomic publish, source overwrite protection, FFprobe frame/dimension verification and SHA-256 receipt.
+- New renderer intentionally rejects clips with keyframes and does not render audio tracks, LUTs or wipe transitions; these are not silently ignored.
+- Creative Orchestrator tool inventory: 159 names / 159 unique.
+
+2. Orchestrator tests
+Command: npm test (dsh-creative-orchestrator)
+- 310 passed
+- 0 failed
+- 0 skipped
+- Includes 4 new timeline-renderer tests; a real FFmpeg multi-track render was executed and FFprobe verified exact 16-frame output at 160x90.
+
+3. Peripheral regression
+- SVG Motion: 16 passed / 0 failed.
+- Atomstudy selfcheck: 106 pass / 0 fail.
+- AIPJ preset verify: 37 pass / 0 fail. Target profile install/apply smoke test and live DSH web check skipped because the target profile is absent and dsh web did not respond on port 3081.
+- Standalone audio engine: 11 passed / 0 failed.
+
+4. Static and packaging checks
+- JavaScript/MJS/CJS syntax: 158 files passed node --check.
+- YAML: 4 files parsed successfully with yaml.safe_load.
+- Creative Orchestrator npm pack --dry-run: passed; 107 package files, approximately 1.0 MB unpacked.
+- @local/dsh-creative-orchestrator version 2.0.4; dependencies=0; devDependencies=0.
+- FFmpeg and FFprobe 7.1.5 were already available; no executable or npm dependency was installed by this change.
+
+5. Host and remaining capability limits
+- No target DSH profile, live host or browser E2E environment was available; no live-host/Cordis/browser E2E is claimed.
+- Timeline renderer currently outputs video-only MP4. Audio timeline mixing remains in the existing separate audio project renderer and is not yet joined to this video timeline renderer.
+- Keyframe transform/opacity rendering, LUT path resolution/application, wipe transitions, subtitle-track compositing and unified preview/final-render parity remain unfinished.
+- Rendering is deterministic at the EDL/filtergraph level; bit-identical encoded MP4 bytes across FFmpeg builds/platforms are not promised.

@@ -1,0 +1,20 @@
+DSH Ultimate 2.0 R7.9.3 — Validation Report
+
+Orchestrator
+- `node --test --test-concurrency=4 tests/*.test.mjs`: 56 test files, 333 passed, 0 failed, 0 skipped.
+- Real FFmpeg/FFprobe integration covers proxy-set generation, proxy rollback, atomic transcode failure preservation, media quality report, clip audio keyframes, native wipe transitions, subtitle burn-in, LUT verification, and preview/final graph parity.
+- `node --check` across project JS/MJS sources: 163 files passed.
+- YAML `safe_load`: 4 files passed.
+- `npm pack --dry-run`: @local/dsh-creative-orchestrator@2.0.6; 112 package files; 283.2 kB packed / 1.1 MB unpacked; no dependency changes.
+- Runtime tool inventory: 169 tools, 169 unique names.
+
+Adjacent plugins / engine
+- dsh-svg-motion selfcheck: 16 tests passed, 0 failed. Host Schemastery import skipped because `@deepseek-ai/schemastery` is not installed in this sandbox.
+- dsh-atomstudy selfcheck: 106 passed, 0 failed. Host Schemastery runtime import skipped; static Config/patch parity passed.
+- dsh-aipj-preset verify: 37 passed, 0 failed. Target profile install checks and DSH web smoke test skipped because the target profile is absent and local DSH web endpoint is not responding.
+- dsh-audio-engine: 11 passed, 0 failed.
+
+Known limits
+- Proxy-assisted preview uses the final renderer but still renders the full timeline before frame-range trimming; it is not an interactive real-time playback engine.
+- Semantic visual review, OCR-based subtitle collision, and audio/video sync checks remain explicit QA coverage gaps unless supplied by an external, verified adapter.
+- Real DSH host/browser E2E and host Schemastery runtime integration were not available in this environment and are not claimed as passed.

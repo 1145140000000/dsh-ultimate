@@ -1,0 +1,15 @@
+# DIFF-FROM-PHASE24 (relative_path | status | bytes | sha256)
+VERSION | M | 14 | 21ee14a531fd4d8b67b0c490e2b395c49e6c7db7f46793700da122c9e3cbb70d
+dsh-creative-orchestrator/VERSION | M | 14 | 21ee14a531fd4d8b67b0c490e2b395c49e6c7db7f46793700da122c9e3cbb70d
+dsh-creative-orchestrator/docs/INDEX-SPLIT-PLAN.md | A | 910 | ff9ecabcd576eb5749a5ef05254a5ee85bd2ed93f77f48adb7d3d65376666986
+dsh-creative-orchestrator/index.js | M | 195239 | 821a1a867ab87b7611fcfa478517b3434ecaa86c765c8468b2492b9440fb7d57
+dsh-creative-orchestrator/lib/audio-analysis.js | M | 9251 | f0a175ce0d83ed176acdfd4644a25bd76728d1e7534ed9bc237ef5503268b1b1
+dsh-creative-orchestrator/lib/blender-renderer.js | M | 68342 | 533470b0cc784362a328b565286136e87c37f236f6847c2c8234f28d38411e16
+dsh-creative-orchestrator/lib/pre-render-audit.js | M | 24358 | 1890c89e0524f4fd6dd07d1e179b04ec874c81ec731f980c968cf8ee7b5fbb3d
+dsh-creative-orchestrator/lib/sequence-composer.js | M | 63799 | 5cf1995a24485965447039f86f1ca52867e487bea37ae0ff1ba0fc97fd1d6490
+dsh-creative-orchestrator/package.json | M | 5943 | 527a25c99927ed04c8d07ae82664b4c47543c5a5bd06faf137cba63ab74644d7
+dsh-creative-orchestrator/tests/phase23-verification-fixes.test.mjs | M | 9385 | 9fbe0591b23beb8ff09037d0f865a6550c52cb28547eac5eb110db898b6e7fbb
+dsh-creative-orchestrator/tests/phase24-audit-and-director-fixes.test.mjs | M | 5996 | 60f5891d324dbcd09e8208a2affd7b18091ed887acafe2312b804b3e350d434a
+dsh-creative-orchestrator/tests/phase25-hardening.test.mjs | A | 6130 | daf626ad8d18e5cba9f41d459350b365c17fc33f7af10bbfc3346ed03588ed24
+dsh-creative-orchestrator/tests/scene-bundler-and-pipeline.test.mjs | M | 18284 | d2e0a6c8f4fa07f783815e067242ae29076024970296dd3817578a6c50a67dd2
+package.json | M | 848 | 9afe7de15ed0a9c15c1e65304af1fcfcb27bd0cee7f7f77569f1b364ec1a6aae

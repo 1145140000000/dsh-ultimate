@@ -1,0 +1,11 @@
+DSH Ultimate 2.0 — R8.0.1 Validation Record
+Date: 2026-11-26
+Package: @local/dsh-creative-orchestrator@2.1.0
+
+1. Syntax checks:
+   node --check dsh-creative-orchestrator/lib/webui-server.js dsh-creative-orchestrator/client.js dsh-creative-orchestrator/index.js
+   Result: PASS
+
+2. Unit & Integration Tests:
+   node --test dsh-creative-orchestrator/tests/webui-server.test.mjs dsh-creative-orchestrator/tests/workflow-tool-bindings.test.mjs dsh-creative-orchestrator/tests/plugin-registry.test.mjs dsh-creative-orchestrator/tests/core.test.mjs
+   Result: 21 passed, 0 failed, 0 skipped

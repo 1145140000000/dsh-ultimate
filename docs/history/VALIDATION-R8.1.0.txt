@@ -1,0 +1,29 @@
+DSH Ultimate 2.0 — R8.1.0 Validation Report
+Date: 2026-11-26
+Environment: Linux (Node v18.20.4, FFmpeg, FFprobe, Chromium)
+
+[PASSED]
+1. Syntax check (dsh-creative-orchestrator, dsh-svg-motion, ui/theme):
+   Command: find dsh-creative-orchestrator dsh-svg-motion ui/theme -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+   Result: PASS (exit code 0)
+
+2. Unit & Integration Test Suites (93 passed, 0 failed, 0 skipped):
+   - tests/nachoneko-theme.test.mjs: PASS (3/3)
+   - tests/webui-security.test.mjs: PASS (1/1)
+   - tests/webui-server.test.mjs: PASS (1/1)
+   - tests/plugin-registry.test.mjs: PASS (2/2)
+   - tests/visual-narrative-composer.test.mjs: PASS (1/1)
+   - tests/director*.test.mjs: PASS (15/15)
+   - tests/svg-renderer.test.mjs: PASS (4/4)
+   - tests/planner.test.mjs: PASS (3/3)
+   - tests/quality-report.test.mjs: PASS (9/9)
+   - tests/video-presets.test.mjs: PASS (8/8)
+   - tests/workflow-tool-bindings.test.mjs: PASS (1/1)
+   - tests/motion-engine.test.mjs: PASS (7/7)
+   - tests/core.test.mjs: PASS (17/17)
+   - tests/chromium-webgl-renderer.test.mjs: PASS (5/5 with real Chromium & FFmpeg)
+   - dsh-svg-motion/tests/*.test.mjs: PASS (16/16)
+
+[NOT COVERED / ENVIRONMENT BOUNDARY]
+- Live DSH Host / Cordis / Schemastery runtime E2E: Not executed in sandbox.
+- Direct Chromium HTTP navigation to 127.0.0.1: Blocked by sandbox Chromium URLBlocklist policy; verified HTTP responses via Node fetch/httpRequest and DOM layout via Chromium Page.setDocumentContent.

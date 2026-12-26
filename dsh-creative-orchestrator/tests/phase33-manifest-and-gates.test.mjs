@@ -17,9 +17,9 @@ test('phase33 [1]: VERSION and package.json match 3.0.0-phase48', () => {
   const v = readFileSync(join(pkgRoot, 'VERSION'), 'utf8').trim()
   const rootPkg = JSON.parse(readFileSync(join(pkgRoot, '..', 'package.json'), 'utf8'))
   const pkg = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8'))
-  assert.match(v, /^3\.0\.0(?:-phase\d+)?$/)
-  assert.match(rootPkg.version, /^3\.0\.0(?:-phase\d+)?$/)
-  assert.match(pkg.version, /^3\.0\.0(?:-phase\d+)?$/)
+  assert.match(v, /^3\.0\.0-phase\d+$/)
+  assert.match(rootPkg.version, /^3\.0\.0-phase\d+$/)
+  assert.match(pkg.version, /^3\.0\.0-phase\d+$/)
 })
 
 test('phase33 [2]: partial and unbound video bindings enter unverifiedChecks and block passed', () => {

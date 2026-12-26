@@ -1,0 +1,37 @@
+DSH Ultimate 2.0 — R7.9.2 validation
+====================================
+
+Source base
+-----------
+- R7.9.1 archive materialized from the user's Library and extracted before edits.
+- R7.9.1 release archive was not modified.
+
+Creative Orchestrator tests
+---------------------------
+- 52 test files executed in bounded batches (including the Three.js/Chromium file).
+- 319 tests passed; 0 failed; 0 skipped across the batches.
+- `npm test` one-shot was attempted but exceeded the execution window after 236 reported cases. The complete file set was therefore run in four explicit batches; no one-shot completion is claimed.
+- Focused timeline renderer suite: 13/13 passed with real FFmpeg/FFprobe output.
+- Apply/tool registration + dispatcher + video-edit tools: 32/32 passed.
+- Three.js renderer: 3/3 passed with real Chromium test harness.
+
+Peripheral regression checks
+----------------------------
+- SVG Motion selfcheck: 16 passed / 0 failed.
+- Atomstudy selfcheck: 106 passed / 0 failed. Host Schemastery runtime import remains unavailable in this environment; static checks and configuration parity ran.
+- AIPJ Preset verification: 37 passed / 0 failed. Target profile install comparison skipped because the target profile is absent; live DSH web check skipped because port 3081 did not respond.
+- Standalone audio engine: 11 passed / 0 failed, including real FFmpeg WAV rendering.
+
+Static/package checks
+---------------------
+- JavaScript syntax checks: 158 files passed (`node --check`).
+- YAML parsing: 4 files passed (`yaml.safe_load`).
+- Tool inventory: 160 unique `makeTool()` declarations; generated `TOOL-NAMES-R7.9.2.txt` from source.
+- `npm pack --dry-run`: 107 files; 1,039,383 unpacked bytes; 271,392 packed bytes.
+- FFmpeg/FFprobe available: FFmpeg 7.1.5.
+- No third-party npm dependencies added to the Orchestrator.
+- Source file SHA-256 manifest and ZIP extraction comparison are recorded in the release checksum files.
+
+Environment limits
+------------------
+- Real DSH host browser E2E was not available; no host E2E pass is claimed.

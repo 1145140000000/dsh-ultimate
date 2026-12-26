@@ -1,0 +1,62 @@
+DSH Ultimate 2.0 — R7.8.6 validation report
+Date: 2026-11-21
+Base archive: DSH-Ultimate-2.0-round7-r7.8.5-setup-observability.zip
+Base archive SHA-256: 23732cd7592a87e41be653d6da1e5b4eaae9db2dad15e35e6680d08bb4e31cfb
+
+1. Implemented increment
+- Added left/right video clip trim with playback-rate-aware source-time mapping.
+- Trim rebases clip-local keyframes and preserves the sampled boundary value for linear, hold and ease (smoothstep) interpolation.
+- Trim clamps incoming/outgoing transition duration to at most half the retained clip duration.
+- Added multi-track ripple gap insertion. Clips crossing the insertion point are split with source continuity; right halves and later clips shift by the inserted duration.
+- Ripple-generated right-half IDs are deterministic for a given source clip and timeline revision.
+- Ripple insertion fails before commit if any locked track contains an affected clip.
+- Fixed non-overlap validation to compare against the furthest prior clip end, not only the immediately preceding clip.
+- Added the video-editing category to the toolbox catalog.
+- Added public tools: creative_video_clip_trim, creative_video_timeline_ripple_insert.
+
+2. Orchestrator tests
+Command: node --test --test-concurrency=4 tests/*.test.mjs
+- 303 passed
+- 0 failed
+- 0 skipped
+- Includes tool registration/catalog tests, persisted project edits, stale revision rejection, concurrent project edit protection, undo/redo, frame-quantized EDL checks, and regression tests for the overlap validator.
+- Existing real-media integration tests ran with FFmpeg/FFprobe, including subtitle burn-in pixel-difference verification, media probe/contact sheet/frame extraction, color-grade preview/render, audio render/mastering, and output integrity checks.
+
+3. Peripheral regression
+- SVG Motion: 16 passed / 0 failed / 0 skipped.
+- Atomstudy selfcheck: 106 passed / 0 failed. Static/runtime-import check skips host Schemastery loading because the host package is not installed in this sandbox.
+- AIPJ preset verify: 37 passed / 0 failed. Host-profile install/apply checks and live web check skipped because /home/oai/.dsh/profiles/web is absent and dsh web did not respond on port 3081.
+- Standalone audio engine: 11 passed / 0 failed / 0 skipped, including real FFmpeg WAV render.
+
+4. Static and packaging checks
+- JavaScript/MJS/CJS syntax: 156 files passed node --check.
+- Cordis YAML: 4 files parsed successfully with yaml.safe_load.
+- Creative Orchestrator public tools: 157 names / 157 unique.
+- Bundled four-plugin inventory: 180 names / 180 unique.
+- Compared with R7.8.4 inventory: all 155 previous Creative tool names retained; exactly two new names added; no removals.
+- npm pack --dry-run: passed; 105 package files, 977,655 unpacked bytes.
+- @local/dsh-creative-orchestrator version: 2.0.4; dependencies=0; devDependencies=0.
+- FFmpeg available: 7.1.5. FFprobe available in the same toolchain.
+
+5. Host and rendering limitations
+- No target DSH profile or live DSH web host was available; no live-host, Cordis runtime or browser E2E is claimed.
+- The new operations edit timeline metadata and compile into the existing frame-quantized EDL. The EDL remains plan-only-not-rendered; a complete multi-track FFmpeg video compositor is not claimed.
+- Speed-ramp curves and per-clip speed-map rendering remain deferred.
+- Trim is non-ripple and can leave a gap. Ripple insert is a separate explicit operation. Ripple operations fail closed on affected locked tracks.
+
+6. Compatibility and safety
+- No model Provider added or modified.
+- No third-party npm dependency added.
+- No external executable installed by the plugin.
+- No credentials read or exported.
+- No source media modified by timeline operations.
+- Existing R7.8.5 archive retained unchanged; its SHA-256 was rechecked before creating this increment.
+
+7. Final artifacts
+- Source ZIP: DSH-Ultimate-2.0-round7-r7.8.6-timeline-trim-ripple.zip
+- External archive SHA-256: SHA256-R7.8.6.txt
+- Internal source manifest: SHA256SUMS-R7.8.6.txt
+- Final ZIP CRC: passed.
+- Clean extraction comparison: 796/796 files byte-for-byte matched the working source tree.
+- Internal SHA-256 manifest: 795 source entries verified.
+- External archive digest is recorded in `SHA256-R7.8.6.txt`.

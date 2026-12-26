@@ -1,0 +1,7 @@
+R7.10.6 validation
+- Focused timeline renderer tests: 19 passed, 0 failed, 0 skipped.
+- Real FFmpeg director transition render: passed; output frame count verified.
+- Invalid transition types and out-of-range durations: rejected as expected.
+- JS/MJS syntax checks: all 171 files passed.
+- Full Orchestrator suite: started; 334 tests reported passed before the runner exceeded the execution window. No final TAP summary was produced, so the full suite is not marked complete.
+- DSH Host / Cordis / Schemastery E2E: not run in this environment.

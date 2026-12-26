@@ -1,0 +1,4 @@
+DSH Ultimate 2.0 — R8.1.2 Validation Record
+Date: 2026-11-26
+Tests: webui-security.test.mjs, nachoneko-theme.test.mjs, webui-server.test.mjs (6/6 passed, 0 failed)
+Visual Verification: Chromium 1440x900 screenshot assets/themes/nachoneko/previews/home-official-r812.png verified (official hero + portrait loaded, zero overflow).

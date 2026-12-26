@@ -1,0 +1,40 @@
+DSH Ultimate 2.0 R7.4 validation record
+======================================
+
+Creative Orchestrator
+- Command: npm test (node --test --test-concurrency=4 tests/*.test.mjs)
+- Result: 227 passed, 0 failed.
+- Includes project registry, optimistic revision conflict, asset lineage and audit, render job state machine/idempotency, real FFmpeg MP4 pipeline-to-job progress/final receipt integration, task replay, capability-aware multi-Worker routing, tool registration and read-only dashboard bridge tests.
+
+SVG Motion
+- Command: node --test dsh-svg-motion/tests/*.test.mjs
+- Result: 4 passed, 0 failed.
+- Command: bash dsh-svg-motion/tools/selfcheck.sh
+- Result: passed; planner/role lint and style consistency passed.
+
+Atomstudy
+- Command: bash dsh-atomstudy/tools/selfcheck.sh
+- Result: 106 pass, 0 fail.
+
+AI-PJ preset
+- Command: bash dsh-aipj-preset/verify.sh
+- Result: 37 pass, 0 fail; 24 score examples passed.
+- Command: node --test dsh-aipj-preset/tests/*.test.mjs
+- Result: 1 passed, 0 failed.
+- Target profile and live DSH web checks were skipped because no target profile was present and dsh web did not respond on port 3081.
+
+Standalone audio engine
+- Command: npm test (engine/dsh-audio-engine)
+- Result: 11 pass, 0 fail.
+
+Syntax and UI
+- node --check passed for all JS/MJS source files across Orchestrator, SVG Motion, Atomstudy, AI-PJ and the audio engine.
+- Extracted inline JavaScript from ui/production-dashboard.html passed node --check.
+- Dashboard uses no external CDN/font/analytics dependency and honors prefers-reduced-motion.
+- Dashboard runtime and host embedding were not browser-E2E tested in a live DSH profile; the host must inject the documented createDashboardBridge() result.
+
+Environment and integration limits
+- Source-level and isolated test validation only; not proof of installation into a real DSH host.
+- DrawAI and LLC PV execution still require explicitly registered deployment adapters.
+- Render Jobs are durable control-plane records. The built-in MP4 pipeline now reports segment progress/checkpoints/final receipt when explicitly bound by renderJobId; external renderers still require registered adapters.
+- ImageGen artwork was intentionally deferred at the user's request; the current dashboard uses original inline SVG/CSS artwork and motion effects.

@@ -1,32 +1,9 @@
 {
   "name": "dsh-ultimate-workspace",
-  "version": "3.0.0",
+  "version": "3.0.0-phase55",
   "private": true,
   "type": "module",
   "description": "DSH Ultimate 3.0 — DeepSeek Harness Native AI Video & Audio Production Plugin Ecosystem",
-  "license": "LicenseRef-MITNC-1.1",
-  "author": "DSH Ultimate Contributors",
-  "homepage": "https://github.com/1145140000000/dsh-ultimate#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/1145140000000/dsh-ultimate.git"
-  },
-  "bugs": {
-    "url": "https://github.com/1145140000000/dsh-ultimate/issues"
-  },
-  "keywords": [
-    "deepseek-harness",
-    "dsh",
-    "plugin",
-    "video",
-    "motion-graphics",
-    "svg-animation",
-    "ffmpeg",
-    "creative-tooling"
-  ],
-  "engines": {
-    "node": ">=20"
-  },
   "scripts": {
     "test": "node --loader ./tests/helpers/mock-schemastery-loader.mjs --test tests/*.test.mjs && npm --prefix dsh-creative-orchestrator test && npm --prefix dsh-svg-motion test && npm --prefix dsh-atomstudy test && if [ -f dsh-aipj-preset/package.json ]; then npm --prefix dsh-aipj-preset test; else echo \"[skip] optional dsh-aipj-preset not present\"; fi",
     "test:host-sim": "node --loader ./tests/helpers/mock-schemastery-loader.mjs --test tests/*.test.mjs",

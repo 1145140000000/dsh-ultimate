@@ -1,0 +1,22 @@
+# DIFF-FROM-PHASE27 (DSH-Ultimate-3.0.0-phase27 -> DSH-Ultimate-3.0.0-phase28)
+# SUMMARY: added=5 modified=14 deleted=0 aipj_diffs=0
+# FORMAT: status | relative_path | bytes | sha256
+A | dsh-creative-orchestrator/lib/evidence-trust.js | 3613 | fbe5a551868098340ba9157733f6726865de5e98268a7523b01ddbaf86429da2
+A | dsh-creative-orchestrator/lib/registrars/setup-tools.js | 4673 | 4cb0765f10184d7bcbda81c00b12b1e2aa0bb8921280ff96333a18b121b8efd1
+A | dsh-creative-orchestrator/scripts/run-tests.mjs | 1714 | b2b90a32e29d58a196c3539c375575062572a8cfe915aba835da709f1b654a34
+A | dsh-creative-orchestrator/tests/e2e-closed-loop.test.mjs | 3666 | 1e50cef7127ab85e6e951774ae6c6c480859081c04e2df78784f8d27a40344cc
+A | dsh-creative-orchestrator/tests/phase28-trust-and-e2e.test.mjs | 3328 | ca78d7abaa7ed32a9793b4601c54c2c28d5ed509ad34369d1ce7c29adf693f42
+M | VERSION | 14 | 1d83c5d9607d5e1c52e72baca78fa9514596930b80ee9736c99926207bfdedf0
+M | dsh-creative-orchestrator/VERSION | 14 | 1d83c5d9607d5e1c52e72baca78fa9514596930b80ee9736c99926207bfdedf0
+M | dsh-creative-orchestrator/index.js | 190203 | 6d8818bf3c0e0f0de342cc4c66509e4d7626e6718d31a380f2a6e563efe4ea0d
+M | dsh-creative-orchestrator/lib/audio-analysis.js | 10645 | 2bd8401c47f84e202ba327bbc00c0ad369edbb6da4a412b4518610e71bd485ef
+M | dsh-creative-orchestrator/lib/audio-analyzer.js | 24224 | a4dfea5dc4ec9baa6ce9f99c3914f629d7b09949cfca3777760a2cfe3186f345
+M | dsh-creative-orchestrator/lib/kinetic-primitives.js | 32629 | b4a38dcf7de65a6e854ff789fa8af8c86936ca8a30e44c7f8469488d70f84a22
+M | dsh-creative-orchestrator/lib/pre-render-audit.js | 27419 | aa2fbaf7629f5430c4528e2112605f1842e83d526716ace609a2653955d59e75
+M | dsh-creative-orchestrator/package.json | 6095 | 42c41291736d51e8a8ea1b54a3f02dd9be853a615f9da2d73453f5a399b8b7f2
+M | dsh-creative-orchestrator/tests/phase23-verification-fixes.test.mjs | 9431 | 77e0fb103134d703de6af3cf5c5e01f8b59207f5bfcf7802590d1312c1a9333e
+M | dsh-creative-orchestrator/tests/phase24-audit-and-director-fixes.test.mjs | 6042 | bf6824702621381bcbc509b67ec7ea9d654635fecde3f22275c7f90eab0f656a
+M | dsh-creative-orchestrator/tests/phase25-hardening.test.mjs | 6211 | 6b77771cddea9f46e563d40203b8ae77009b2e608f0f3f4d1bf4d82eb5a7d7b8
+M | dsh-creative-orchestrator/tests/phase26-hardening.test.mjs | 9586 | 6d6241d9137cd422f7a60d4ca599d39e6cfa4dc5082f385b17f9754132720b6e
+M | dsh-creative-orchestrator/tests/phase27-hardening.test.mjs | 6260 | 23edb488b401a77be5a8c87ab4a48004e422db507d1762e545a985c374f77434
+M | package.json | 848 | 7a38bad85bac85eb72dbb132ec8982b3d79089b8e71e1844925b2691f3d0e426

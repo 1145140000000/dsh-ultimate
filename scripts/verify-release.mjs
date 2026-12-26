@@ -33,7 +33,7 @@ for (const entry of readdirSync(root, { withFileTypes: true })) {
 const readPkg = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'))
 const rootPkg = readPkg('package.json')
 const plugins = [
-  { name: 'dsh-creative-orchestrator', pkg: readPkg('dsh-creative-orchestrator/package.json'), expectedTools: 269 },
+  { name: 'dsh-creative-orchestrator', pkg: readPkg('dsh-creative-orchestrator/package.json'), expectedTools: 265 },
   { name: 'dsh-svg-motion', pkg: readPkg('dsh-svg-motion/package.json'), expectedTools: 15 },
   { name: 'dsh-atomstudy', pkg: readPkg('dsh-atomstudy/package.json'), expectedTools: 10 },
 ]
@@ -77,8 +77,8 @@ const _mockOut = applyOrchestrator(
 const realRegisteredTools = _registered.length || (_mockOut?.tools?.length ?? 0)
 try { _mockOut?.dispose?.() } catch {}
 try { rmSync(_tmpRoot, { recursive: true, force: true }) } catch {}
-if (realRegisteredTools !== 269) {
-  throw new Error(`Real orchestrator tool registration drift: expected 269, got ${realRegisteredTools}`)
+if (realRegisteredTools !== 265) {
+  throw new Error(`Real orchestrator tool registration drift: expected 265, got ${realRegisteredTools}`)
 }
 console.log(`Live registration check passed: dsh-creative-orchestrator full surface = ${realRegisteredTools} tools.`)
 

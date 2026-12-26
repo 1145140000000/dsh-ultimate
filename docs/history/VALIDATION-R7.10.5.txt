@@ -1,0 +1,11 @@
+R7.10.5 validation
+
+Focused:
+  node --test tests/video-timeline-renderer.test.mjs
+  17 passed / 0 failed / 0 skipped
+  Includes real FFmpeg camera motion render.
+
+Full suite:
+  npm test attempted; execution window expired before suite completion.
+  Last captured run reached subtest 254; no failure was reported before timeout.
+  Full-suite status: INCOMPLETE (not a pass).
