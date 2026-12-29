@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
-import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
@@ -23,7 +23,17 @@ export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 const API_VERSION = '2022-11-28'
 const PRESERVE = new Set(['node_modules', '.git'])
 export const DEFAULT_CACHE_TTL_MS = 10 * 60 * 1000
+export const MAX_CACHE_ENTRIES = 64
 const API_CACHE = new Map()
+
+function setBoundedCache(key, value) {
+  if (API_CACHE.has(key)) API_CACHE.delete(key)
+  API_CACHE.set(key, value)
+  while (API_CACHE.size > MAX_CACHE_ENTRIES) {
+    const oldest = API_CACHE.keys().next().value
+    API_CACHE.delete(oldest)
+  }
+}
 
 export function clearGithubUpdaterCache() {
   API_CACHE.clear()
@@ -59,8 +69,12 @@ function buildRateLimitError(response, url) {
   return err
 }
 
+function unwrapCdata(text) {
+  return String(text || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, '$1')
+}
+
 function decodeXmlEntities(text) {
-  return String(text || '')
+  return unwrapCdata(text)
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
@@ -196,6 +210,18 @@ export function assertSafeArchiveEntry(entry) {
   return normalized
 }
 
+export function redactSecrets(text, token = '') {
+  let out = String(text ?? '')
+  if (token) {
+    out = out.split(String(token)).join('[REDACTED]')
+  }
+  return out
+    .replace(/Authorization\s*:\s*Bearer\s+[^\s,;]+/gi, 'Authorization: Bearer [REDACTED]')
+    .replace(/Bearer\s+[A-Za-z0-9._\-]{12,}/g, 'Bearer [REDACTED]')
+    .replace(/(gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,})/g, '[REDACTED]')
+    .replace(/([?&](?:access_token|token)=)[^&#\s]+/gi, '$1[REDACTED]')
+}
+
 export function apiHeaders(token, accept = 'application/vnd.github+json') {
   const headers = {
     accept,
@@ -247,11 +273,11 @@ async function githubJson(url, options = {}) {
   }
   if (!response.ok) {
     const body = await response.text().catch(() => '')
-    throw new Error(`GitHub API 请求失败（HTTP ${response.status}）${body ? '：' + body.slice(0, 180) : ''}`)
+    throw new Error(`GitHub API 请求失败（HTTP ${response.status}）${body ? '：' + redactSecrets(body.slice(0, 180), token) : ''}`)
   }
   const data = await response.json()
   if (useCache) {
-    API_CACHE.set(cacheKey, {
+    setBoundedCache(cacheKey, {
       status: response.status,
       data,
       etag: response.headers?.get?.('etag') || null,
@@ -479,16 +505,42 @@ function hashPath(filePath) {
   return hash.digest('hex')
 }
 
+const MAX_CHECKSUM_BYTES = 1024 * 1024
+const UPDATE_REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
+
+async function fetchHttpsWithCheckedRedirects(url, { headers, timeoutMs, fetchImpl, maxRedirects = 5 }) {
+  let current = String(url || '')
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (!/^https:\/\//i.test(current)) throw new Error('update download URL must use HTTPS')
+    const response = await fetchImpl(current, {
+      headers,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    if (UPDATE_REDIRECT_STATUSES.has(response.status)) {
+      const loc = response.headers?.get?.('location')
+      if (!loc) throw new Error(`redirect HTTP ${response.status} missing Location header`)
+      if (hop === maxRedirects) throw new Error(`too many redirects (>${maxRedirects})`)
+      current = new URL(loc, current).toString()
+      continue
+    }
+    return { response, finalUrl: current }
+  }
+  throw new Error('too many redirects')
+}
+
 async function downloadToFile(url, destination, options = {}) {
   if (!/^https:\/\//i.test(String(url || ''))) throw new Error('update download URL must use HTTPS')
   const fetchImpl = resolveFetch(options)
-  const maxBytes = Number(options.maxBytes) || MAX_ARCHIVE_BYTES
-  const response = await fetchImpl(url, {
+  const rawMax = Number(options.maxBytes)
+  const maxBytes = (Number.isFinite(rawMax) && rawMax > 0) ? Math.min(MAX_ARCHIVE_BYTES, Math.trunc(rawMax)) : MAX_ARCHIVE_BYTES
+  const timeoutMs = (Number.isFinite(Number(options.timeoutMs)) && Number(options.timeoutMs) > 0) ? Math.min(300000, Math.trunc(Number(options.timeoutMs))) : 120000
+  const { response, finalUrl } = await fetchHttpsWithCheckedRedirects(url, {
     headers: apiHeaders(resolveToken(options), 'application/octet-stream'),
-    redirect: 'follow',
-    signal: AbortSignal.timeout(options.timeoutMs || 120000),
+    timeoutMs,
+    fetchImpl,
   })
-  if (!response.ok) throw new Error(`download failed: HTTP ${response.status} for ${url}`)
+  if (!response.ok) throw new Error(`download failed: HTTP ${response.status} for ${finalUrl}`)
   const declared = Number(response.headers?.get?.('content-length') || 0)
   if (declared > maxBytes) throw new Error(`archive too large: ${declared} bytes > ${maxBytes}`)
   await mkdir(dirname(destination), { recursive: true })
@@ -525,13 +577,18 @@ async function downloadToFile(url, destination, options = {}) {
 async function fetchText(url, options = {}) {
   if (!/^https:\/\//i.test(String(url || ''))) throw new Error('checksum URL must use HTTPS')
   const fetchImpl = resolveFetch(options)
-  const response = await fetchImpl(url, {
+  const timeoutMs = (Number.isFinite(Number(options.timeoutMs)) && Number(options.timeoutMs) > 0) ? Math.min(60000, Math.trunc(Number(options.timeoutMs))) : 30000
+  const { response } = await fetchHttpsWithCheckedRedirects(url, {
     headers: apiHeaders(resolveToken(options), 'application/octet-stream'),
-    redirect: 'follow',
-    signal: AbortSignal.timeout(options.timeoutMs || 30000),
+    timeoutMs,
+    fetchImpl,
   })
   if (!response.ok) throw new Error(`checksum download failed: HTTP ${response.status}`)
-  return await response.text()
+  const declared = Number(response.headers?.get?.('content-length') || 0)
+  if (declared > MAX_CHECKSUM_BYTES) throw new Error(`checksum file too large: ${declared} bytes > ${MAX_CHECKSUM_BYTES}`)
+  const text = await response.text()
+  if (Buffer.byteLength(text, 'utf8') > MAX_CHECKSUM_BYTES) throw new Error(`checksum file too large: exceeded ${MAX_CHECKSUM_BYTES} bytes`)
+  return text
 }
 
 function listArchiveEntries(archivePath, format) {
@@ -551,10 +608,22 @@ export async function extractArchive(archivePath, format, destination) {
   if (!entries.length) throw new Error('archive is empty')
   for (const entry of entries) assertSafeArchiveEntry(entry)
   await mkdir(destination, { recursive: true })
-  if (format !== 'zip') {
+  if (format === 'zip') {
+    const zipVerbose = execFileSync('unzip', ['-Z', archivePath], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    for (const line of zipVerbose.split(/\r?\n/)) {
+      if (/^l/.test(line)) {
+        throw new Error(`symlink archive entry rejected in zip: ${line.slice(0, 120)}`)
+      }
+    }
+  } else {
     const verbose = execFileSync('tar', ['-tvzf', archivePath], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     for (const line of verbose.split(/\r?\n/)) {
-      if (!line || (!line.startsWith('l') && !line.startsWith('h'))) continue
+      if (!line) continue
+      const kind = line[0]
+      if (kind === 'b' || kind === 'c' || kind === 'p' || kind === 's') {
+        throw new Error(`special device/FIFO archive entry rejected: ${line.slice(0, 120)}`)
+      }
+      if (kind !== 'l' && kind !== 'h') continue
       const arrowIdx = line.indexOf(' -> ')
       if (arrowIdx !== -1) {
         const target = line.slice(arrowIdx + 4).trim()
@@ -790,6 +859,8 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
         currentVersion: result.currentVersion,
         latestVersion: result.latestVersion || null,
         updateAvailable: Boolean(result.updateAvailable),
+        ...(result.sourceKind ? { sourceKind: result.sourceKind } : {}),
+        ...(result.rateLimitFallback ? { rateLimitFallback: true } : {}),
         ...(result.error ? { error: result.error } : {}),
       }
     }).catch(() => {})
@@ -810,6 +881,17 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
     if (!checked.ok) return { ok: false, stage: 'check', ...checked }
     if (!checked.updateAvailable && options.force !== true) {
       return { ok: true, upToDate: true, currentVersion: fromVersion, latestVersion: checked.latestVersion, release: checked.release }
+    }
+    if (checked.rateLimitFallback && !options.expectedSha256 && options.allowUnverifiedFallback !== true) {
+      return {
+        ok: false,
+        stage: 'integrity-check',
+        reason: 'fallback_missing_integrity',
+        sourceKind: checked.sourceKind || checked.release?.source || null,
+        rateLimitFallback: true,
+        error: '当前检查走的是免限流兜底（atom-fallback / redirect-fallback），不含完整 Release 资产与 SHA-256 校验信息。为避免未校验覆盖，已阻止自动安装；请配置 GH_TOKEN 后重试，或前往 GitHub Release 页面手动更新。',
+        release: checked.release,
+      }
     }
     const source = checked.source
     if (!source?.url) return { ok: false, stage: 'resolve-asset', error: 'no downloadable release asset or source archive found', release: checked.release }
@@ -912,7 +994,7 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
       return {
         ok: false,
         stage: 'apply',
-        error: String(error?.message || error),
+        error: redactSecrets(error?.message || error, resolveToken(options)),
         fromVersion,
         latestVersion: checked.latestVersion,
         backupDir,
@@ -929,8 +1011,22 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
     const chosen = options.backupDir
       ? { dir: resolve(options.backupDir), name: options.backupDir }
       : backups[0]
-    if (options.backupDir && chosen.dir !== resolvedBackupsRoot && !chosen.dir.startsWith(resolvedBackupsRoot + sep)) {
-      return { ok: false, error: 'backupDir must stay inside backupsRoot', backupsRoot }
+    if (options.backupDir) {
+      if (String(options.backupDir).includes('\0')) {
+        return { ok: false, error: 'backupDir must not contain null bytes', backupsRoot }
+      }
+      if (!chosen.dir.startsWith(resolvedBackupsRoot + sep)) {
+        return { ok: false, error: 'backupDir must stay inside backupsRoot', backupsRoot }
+      }
+      const st = await lstat(chosen.dir).catch(() => null)
+      if (st && st.isSymbolicLink()) {
+        return { ok: false, error: 'backupDir must not be a symbolic link', backupsRoot }
+      }
+      const canonRoot = await realpath(resolvedBackupsRoot).catch(() => null)
+      const canonChosen = await realpath(chosen.dir).catch(() => null)
+      if (canonRoot && canonChosen && !canonChosen.startsWith(canonRoot + sep)) {
+        return { ok: false, error: 'backupDir must stay inside backupsRoot', backupsRoot }
+      }
     }
     if (!chosen || !existsSync(join(chosen.dir, 'package.json'))) {
       return { ok: false, error: 'no backup available', backupsRoot, backups }
@@ -961,7 +1057,7 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
         message: 'Backup restored; HMR reload scheduled.',
       }
     } catch (error) {
-      return { ok: false, error: String(error?.message || error), backupDir: chosen.dir }
+      return { ok: false, error: redactSecrets(error?.message || error, resolveToken({})), backupDir: chosen.dir }
     }
   }
 

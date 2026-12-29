@@ -27,7 +27,7 @@ const NPM_ENTRY_MAP = {
 }
 
 export function resolveNodeModulesPath(id) {
-  const target = NPM_ENTRY_MAP[id]
+  const target = (typeof id === 'string' && Object.prototype.hasOwnProperty.call(NPM_ENTRY_MAP, id)) ? NPM_ENTRY_MAP[id] : null
   if (!target) return null
   try {
     return requireFromPkg.resolve(target)
@@ -173,8 +173,10 @@ export function listMotionLibraries(libsDir = MOTION_LIBS_DIR) {
 }
 
 export async function loadMotionLibraryBundle(id, libsDir = MOTION_LIBS_DIR) {
+  if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(MOTION_LIBRARY_CATALOG, id)) {
+    throw new Error(`Unknown motion library: ${id}`)
+  }
   const spec = MOTION_LIBRARY_CATALOG[id]
-  if (!spec) throw new Error(`Unknown motion library: ${id}`)
   const assetFile = join(libsDir, spec.filename)
   const npmFile = resolveNodeModulesPath(id)
   const filePath = existsSync(assetFile) ? assetFile : (npmFile || assetFile)
@@ -195,7 +197,7 @@ export async function bootstrapMotionLibraries({
   await mkdir(libsDir, { recursive: true })
   const results = []
   for (const id of ids) {
-    const spec = MOTION_LIBRARY_CATALOG[id]
+    const spec = (typeof id === 'string' && Object.prototype.hasOwnProperty.call(MOTION_LIBRARY_CATALOG, id)) ? MOTION_LIBRARY_CATALOG[id] : null
     if (!spec) {
       results.push({ id, ok: false, error: `unknown library id: ${id}` })
       continue

@@ -1,0 +1,307 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+export const ALLOWED_CLI_RUN_STATUSES = new Set([
+  'queued',
+  'running',
+  'completed',
+  'completed-dryrun',
+  'failed',
+  'aborted',
+  'interrupted',
+])
+
+export const ALLOWED_RENDER_TARGETS = new Set(['local', 'colab'])
+
+const MAX_CLI_RUNS = 30
+const MAX_STRING_LIST = 50
+const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/
+
+export function resolveCliRunsFile(dataRoot) {
+  const root = resolve(String(dataRoot || join(homedir(), '.dsh', 'creative-orchestrator')))
+  return { root, file: join(root, 'cli-runs.json') }
+}
+
+function sanitizeString(value, maxLen = 200) {
+  if (value === undefined || value === null) return undefined
+  return String(value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, maxLen)
+}
+
+function sanitizeStringArray(value) {
+  if (value === undefined || value === null) return undefined
+  if (!Array.isArray(value)) {
+    throw new Error('preset/transition list must be an array of strings')
+  }
+  const seen = new Set()
+  const out = []
+  for (const item of value) {
+    if (typeof item !== 'string') continue
+    const clean = item.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80)
+    if (!clean || seen.has(clean)) continue
+    seen.add(clean)
+    out.push(clean)
+    if (out.length >= MAX_STRING_LIST) break
+  }
+  return out
+}
+
+export function resolveEffectiveSwitchState(config = {}, ruleToggles = {}) {
+  const getRuleBool = (id, fallback = false) => {
+    if (config?.rules && typeof config.rules[id] === 'boolean') return config.rules[id]
+    if (ruleToggles?.[id] && typeof ruleToggles[id].enabled === 'boolean') return ruleToggles[id].enabled
+    return fallback
+  }
+  const artEnabled = getRuleBool('autoArtText', false)
+  const colabHintEnabled = getRuleBool('colabRemoteDefault', true)
+  const colabConfigured = Boolean(config?.colab?.enabled && config?.colab?.endpoint)
+  const defaultTarget = (colabHintEnabled && colabConfigured) ? 'colab' : 'local'
+  return {
+    artTextHint: {
+      enabled: artEnabled,
+      mode: 'prompt-soft-hint',
+      persisted: true,
+    },
+    colabRenderHint: {
+      enabled: colabHintEnabled,
+      colabConfigured,
+      defaultTarget,
+      mode: colabConfigured ? 'prompt-route-hint' : 'unconfigured-local-fallback',
+      persisted: true,
+    },
+    renderTarget: defaultTarget,
+  }
+}
+
+export function normalizeCliRunEntry(raw = {}, { defaults = {}, isNew = false } = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('cli run entry must be a JSON object')
+  }
+  const id = typeof raw.id === 'string' ? raw.id.trim() : ''
+  if (!SAFE_ID_RE.test(id)) {
+    throw new Error('invalid or missing cli run id (must match /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/)')
+  }
+
+  const out = { id }
+
+  if (raw.status !== undefined) {
+    const status = String(raw.status).trim()
+    if (!ALLOWED_CLI_RUN_STATUSES.has(status)) {
+      throw new Error(`invalid status: ${status}`)
+    }
+    out.status = status
+  } else if (isNew) {
+    out.status = 'running'
+  }
+
+  if (raw.command !== undefined) out.command = sanitizeString(raw.command, 64)
+  if (raw.stage !== undefined) out.stage = sanitizeString(raw.stage, 120)
+  if (raw.topic !== undefined) out.topic = sanitizeString(raw.topic, 160)
+  if (raw.outPath !== undefined) out.outPath = sanitizeString(raw.outPath, 300)
+
+  if (raw.percent !== undefined) {
+    const n = Number(raw.percent)
+    if (!Number.isFinite(n)) throw new Error('percent must be a finite number')
+    out.percent = Math.max(0, Math.min(100, Math.round(n)))
+  }
+
+  if (raw.pid !== undefined) {
+    const pidNum = Number(raw.pid)
+    if (!Number.isInteger(pidNum) || pidNum <= 0) {
+      throw new Error('pid must be a positive integer')
+    }
+    out.pid = pidNum
+  } else if (defaults.pid !== undefined) {
+    out.pid = defaults.pid
+  }
+
+  if (raw.artTextHint !== undefined) {
+    out.artTextHint = Boolean(raw.artTextHint)
+  } else if (isNew) {
+    out.artTextHint = Boolean(defaults.artTextHint)
+  }
+
+  if (raw.colabRenderHint !== undefined) {
+    out.colabRenderHint = Boolean(raw.colabRenderHint)
+  } else if (isNew) {
+    out.colabRenderHint = Boolean(defaults.colabRenderHint)
+  }
+
+  if (raw.renderTarget !== undefined) {
+    const target = String(raw.renderTarget).trim().toLowerCase()
+    if (!ALLOWED_RENDER_TARGETS.has(target)) {
+      throw new Error(`invalid renderTarget: ${target} (allowed: local, colab)`)
+    }
+    out.renderTarget = target
+  } else if (isNew) {
+    const defTarget = String(defaults.renderTarget || 'local').toLowerCase()
+    out.renderTarget = ALLOWED_RENDER_TARGETS.has(defTarget) ? defTarget : 'local'
+  }
+
+  if (raw.usedPresets !== undefined) {
+    out.usedPresets = sanitizeStringArray(raw.usedPresets)
+  } else if (isNew) {
+    out.usedPresets = []
+  }
+
+  if (raw.usedTransitions !== undefined) {
+    out.usedTransitions = sanitizeStringArray(raw.usedTransitions)
+  } else if (isNew) {
+    out.usedTransitions = []
+  }
+
+  if (raw.antiPptGate !== undefined) {
+    out.antiPptGate = sanitizeAntiPptGate(raw.antiPptGate)
+  } else if (isNew) {
+    out.antiPptGate = { status: 'unverified', passed: null, score: null, violations: [], warnings: [] }
+  }
+
+  if (raw.stageTelemetry !== undefined) {
+    out.stageTelemetry = sanitizeStageTelemetry(raw.stageTelemetry)
+  }
+
+  return out
+}
+
+export function sanitizeStageTelemetry(raw) {
+  if (raw === null || raw === undefined) return null
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('stageTelemetry must be a JSON object')
+  }
+  const fin = (v, lo, hi, round = null) => {
+    const n = Number(v)
+    if (!Number.isFinite(n)) return null
+    const c = n < lo ? lo : (n > hi ? hi : n)
+    return round === null ? c : Number(c.toFixed(round))
+  }
+  const sampledFrames = fin(raw.sampledFrames, 0, 100000, 0)
+  const staticFrameRatio = fin(raw.staticFrameRatio, 0, 1, 4)
+  const cameraDeltaAvg = fin(raw.cameraDeltaAvg, 0, 100000, 3)
+  const heroPathArcLen = fin(raw.heroPathArcLen, 0, 1000000, 3)
+  const maskTransitionsObserved = fin(raw.maskTransitionsObserved, 0, 10000, 0)
+  if (
+    sampledFrames === null &&
+    staticFrameRatio === null &&
+    cameraDeltaAvg === null &&
+    heroPathArcLen === null &&
+    maskTransitionsObserved === null
+  ) {
+    return null
+  }
+  return {
+    sampledFrames,
+    staticFrameRatio,
+    cameraDeltaAvg,
+    heroPathArcLen,
+    maskTransitionsObserved,
+  }
+}
+
+function sanitizeAntiPptGate(raw) {
+  if (raw === null) {
+    return { status: 'unverified', passed: null, score: null, violations: [], warnings: [] }
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('antiPptGate must be a JSON object')
+  }
+  const rawStatus = typeof raw.status === 'string' ? raw.status.trim().toLowerCase() : ''
+  if (rawStatus === 'unverified' || (raw.passed === null && rawStatus !== 'passed' && rawStatus !== 'failed')) {
+    return { status: 'unverified', passed: null, score: null, violations: [], warnings: [] }
+  }
+  const passed = raw.passed === true
+  const rawScore = Number(raw.score)
+  const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : null
+  const cleanMsgList = (arr) => {
+    if (!Array.isArray(arr)) return []
+    const res = []
+    for (const item of arr) {
+      if (typeof item !== 'string') continue
+      const s = item.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200)
+      if (!s) continue
+      res.push(s)
+      if (res.length >= 20) break
+    }
+    return res
+  }
+  return {
+    status: passed ? 'passed' : 'failed',
+    passed,
+    score,
+    violations: cleanMsgList(raw.violations),
+    warnings: cleanMsgList(raw.warnings),
+  }
+}
+
+export async function readCliRuns(dataRoot) {
+  const { file } = resolveCliRunsFile(dataRoot)
+  if (!existsSync(file)) return []
+  try {
+    const parsed = JSON.parse(await readFile(file, 'utf8'))
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+export function upsertCliRunSync(dataRoot, entry, { defaults = {} } = {}) {
+  const { root, file } = resolveCliRunsFile(dataRoot)
+  if (!existsSync(root)) mkdirSync(root, { recursive: true })
+  let list = []
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'))
+    if (Array.isArray(parsed)) list = parsed
+  } catch {}
+  const idx = list.findIndex(x => x && x.id === entry?.id)
+  const isNew = idx < 0
+  const normalized = normalizeCliRunEntry(entry, { defaults, isNew })
+  const now = new Date().toISOString()
+  let saved
+  if (idx >= 0) {
+    saved = { ...list[idx], ...normalized, updatedAt: now }
+    list[idx] = saved
+  } else {
+    saved = { ...normalized, startedAt: now, updatedAt: now }
+    list.unshift(saved)
+  }
+  const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`
+  try {
+    writeFileSync(tmpFile, JSON.stringify(list.slice(0, MAX_CLI_RUNS), null, 2), 'utf8')
+    renameSync(tmpFile, file)
+  } catch (err) {
+    try { rmSync(tmpFile, { force: true }) } catch {}
+    throw err
+  }
+  return saved
+}
+
+export async function upsertCliRun(dataRoot, entry, { defaults = {} } = {}) {
+  const { root, file } = resolveCliRunsFile(dataRoot)
+  await mkdir(root, { recursive: true })
+  let list = []
+  try {
+    const parsed = JSON.parse(await readFile(file, 'utf8'))
+    if (Array.isArray(parsed)) list = parsed
+  } catch {}
+  const idx = list.findIndex(x => x && x.id === entry?.id)
+  const isNew = idx < 0
+  const normalized = normalizeCliRunEntry(entry, { defaults, isNew })
+  const now = new Date().toISOString()
+  let saved
+  if (idx >= 0) {
+    saved = { ...list[idx], ...normalized, updatedAt: now }
+    list[idx] = saved
+  } else {
+    saved = { ...normalized, startedAt: now, updatedAt: now }
+    list.unshift(saved)
+  }
+  const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`
+  try {
+    await writeFile(tmpFile, JSON.stringify(list.slice(0, MAX_CLI_RUNS), null, 2), 'utf8')
+    await rename(tmpFile, file)
+  } catch (err) {
+    try { await rm(tmpFile, { force: true }) } catch {}
+    throw err
+  }
+  return saved
+}

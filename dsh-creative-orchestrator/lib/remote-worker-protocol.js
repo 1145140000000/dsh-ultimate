@@ -57,11 +57,17 @@ export function signRemotePacket(packet, secret) {
 }
 
 export function verifyRemotePacket(signed, secret, nowMs = Date.now()) {
-  if (!signed?.packet || typeof signed?.signature !== 'string') {
+  if (!signed || typeof signed !== 'object' || Array.isArray(signed)) {
     return { ok: false, reason: 'missing-packet-or-signature' }
   }
-  if (signed.packet.expiresAtMs && nowMs > signed.packet.expiresAtMs) {
-    return { ok: false, reason: 'packet-expired' }
+  if (!signed.packet || typeof signed.packet !== 'object' || Array.isArray(signed.packet) || typeof signed.signature !== 'string') {
+    return { ok: false, reason: 'missing-packet-or-signature' }
+  }
+  if (signed.packet.expiresAtMs !== undefined) {
+    const exp = Number(signed.packet.expiresAtMs)
+    if (!Number.isFinite(exp) || nowMs > exp) {
+      return { ok: false, reason: 'packet-expired' }
+    }
   }
   const expected = createHmac('sha256', String(secret)).update(JSON.stringify(signed.packet)).digest('hex')
   const a = Buffer.from(expected, 'utf8')

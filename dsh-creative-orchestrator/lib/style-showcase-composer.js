@@ -38,8 +38,10 @@ export function buildShowcaseAudioCues(segments, bpm = 120) {
   const cues = []
   const beat = 60 / bpm
   let cursor = 0
+  const safeBeat = Number.isFinite(beat) && beat > 0 ? beat : 0.5
   for (const seg of segments) {
-    const dur = Math.max(0.25, Number(seg.durationSec) || 1.5)
+    const rawSegDur = Number(seg?.durationSec)
+    const dur = Number.isFinite(rawSegDur) && rawSegDur > 0 ? Math.max(0.25, Math.min(600, rawSegDur)) : 1.5
     if (seg.type === 'opening-code-burst') {
       for (let t = 0.05; t < dur - 0.3; t += 0.12) cues.push({ timeSec: cursor + t, type: 'click', amp: 0.24 })
       cues.push({ timeSec: Math.max(0, cursor + dur - 0.5), type: 'riser', dur: 0.48, amp: 0.42 })
@@ -53,7 +55,7 @@ export function buildShowcaseAudioCues(segments, bpm = 120) {
     } else {
       // Style showcase segment: beat-1 drop!
       cues.push({ timeSec: cursor, type: 'drop' })
-      const steps = Math.floor(dur / (beat * 0.5))
+      const steps = Math.min(2000, Math.floor(dur / (safeBeat * 0.5)))
       const notes = [261.63, 329.63, 392.0, 440.0, 523.25, 659.25]
       for (let s = 1; s < steps; s++) {
         const st = cursor + s * beat * 0.5
@@ -80,7 +82,8 @@ export function composeStyleShowcaseHtml({
   const safeSegments = Array.isArray(segments) && segments.length ? segments : getDefaultShowcaseSegments()
   let totalDur = 0
   const timeline = safeSegments.map((s, idx) => {
-    const dur = Math.max(0.2, Number(s.durationSec) || 1.5)
+    const rawItemDur = Number(s?.durationSec)
+    const dur = Number.isFinite(rawItemDur) && rawItemDur > 0 ? Math.max(0.2, Math.min(600, rawItemDur)) : 1.5
     const item = { ...s, index: idx, startSec: totalDur, durationSec: dur, endSec: totalDur + dur }
     totalDur += dur
     return item
@@ -88,6 +91,10 @@ export function composeStyleShowcaseHtml({
   const commonScript = createBeatSyncedCommonScript()
   const payloadJson = JSON.stringify({ width, height, fps, totalDur, accentColor, timeline })
     .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -498,7 +505,7 @@ export function buildGridShowcaseLayout({
   return {
     ok: true,
     id: 'grid-showcase',
-    layout: GRID_SHOWCASE_PRESETS[layout] ? layout : '4x3',
+    layout: (typeof layout === 'string' && Object.prototype.hasOwnProperty.call(GRID_SHOWCASE_PRESETS, layout)) ? layout : '4x3',
     title,
     canvas: { width, height, padPx, gapPx },
     grid: { cols, rows, maxTiles, occupiedCount: tiles.filter(t => t.occupied).length },

@@ -49,8 +49,8 @@ export function buildProResMasterCommand({
   profile = '422-hq',
   ffmpegPath = 'ffmpeg',
 } = {}) {
-  const spec = PRORES_PROFILES[profile] || PRORES_PROFILES['422-hq']
-  const key = PRORES_PROFILES[profile] ? profile : '422-hq'
+  const key = (typeof profile === 'string' && Object.prototype.hasOwnProperty.call(PRORES_PROFILES, profile)) ? profile : '422-hq'
+  const spec = PRORES_PROFILES[key]
   const args = [
     '-y',
     '-i', String(inputPath || 'input.mp4'),

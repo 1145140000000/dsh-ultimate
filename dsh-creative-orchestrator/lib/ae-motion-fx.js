@@ -230,7 +230,7 @@ export const AE_EFFECT_CATALOG = Object.freeze({
 })
 
 export function evaluateMotionRecipe(recipeId, timeSec, params = {}, seed = 1) {
-  const def = MOTION_RECIPE_CATALOG[recipeId]
+  const def = (typeof recipeId === 'string' && Object.prototype.hasOwnProperty.call(MOTION_RECIPE_CATALOG, recipeId)) ? MOTION_RECIPE_CATALOG[recipeId] : null
   if (!def) throw new Error(`unknown motion recipe: ${recipeId}`)
   const cfg = clampParamsToBounds(def, params)
   const t = Math.max(0, Number.isFinite(Number(timeSec)) ? Number(timeSec) : 0)
@@ -356,7 +356,7 @@ export function composeRigRecipes(layers = [], timeSec = 0, seed = 1) {
 }
 
 export function evaluateAeEffectFrame(effectId, progress01, params = {}) {
-  const def = AE_EFFECT_CATALOG[effectId]
+  const def = (typeof effectId === 'string' && Object.prototype.hasOwnProperty.call(AE_EFFECT_CATALOG, effectId)) ? AE_EFFECT_CATALOG[effectId] : null
   if (!def) throw new Error(`unknown AE effect: ${effectId}`)
   const cfg = clampParamsToBounds(def, params)
   const p = clamp01(progress01)

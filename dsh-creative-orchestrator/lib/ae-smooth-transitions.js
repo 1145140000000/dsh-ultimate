@@ -327,7 +327,7 @@ export const KIRO_HARD_CUT_TO_AE_MAP = Object.freeze({
 
 export function resolveTransitionConflictPolicy({ transitionId, preferSmoothAe = true } = {}) {
   const id = String(transitionId || '').trim()
-  const replacement = KIRO_HARD_CUT_TO_AE_MAP[id] || null
+  const replacement = (id && Object.prototype.hasOwnProperty.call(KIRO_HARD_CUT_TO_AE_MAP, id)) ? KIRO_HARD_CUT_TO_AE_MAP[id] : null
   if (preferSmoothAe && replacement) {
     return {
       ok: true,

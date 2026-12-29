@@ -511,6 +511,8 @@ select option { background-color: #0d1422; color: #f4f8ff; }
             <button type="button" class="btn" style="padding:3px 10px;font-size:11px" data-tw-preset="ref-manga-desk">漫画桌面叙事</button>
             <button type="button" class="btn" style="padding:3px 10px;font-size:11px" data-tw-preset="ref-retro-ascii">复古系统ASCII梗</button>
             <button type="button" class="btn" style="padding:3px 10px;font-size:11px" data-tw-preset="ref-color-pop-beat">灰底色彩卡点</button>
+            <button type="button" class="btn" style="padding:3px 10px;font-size:11px" data-tw-preset="ref-exam-umbrella-decay">答题卡红伞崩解</button>
+            <button type="button" class="btn" style="padding:3px 10px;font-size:11px" data-tw-preset="ref-summer-blueprint-pv">夏日蓝图歌词PV</button>
           </div>
           <div style="display:grid;grid-template-columns:210px 1fr 240px;gap:14px;align-items:start">
             <div style="display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:10px">
@@ -1486,11 +1488,21 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
   if (saveMrBtn) {
     saveMrBtn.addEventListener('click', async () => {
       const val = document.getElementById('mediaRootsInput')?.value || '';
+      const roots = val.split(',').map(s => s.trim()).filter(Boolean);
       saveMrBtn.textContent = '保存中…';
+      let ok = false;
       try {
-        await window.DSHDashboardBridge.post('/api/studio/media-roots?roots=' + encodeURIComponent(val));
-        await refresh();
-      } finally { saveMrBtn.textContent = '已保存'; setTimeout(() => { saveMrBtn.textContent = '保存 mediaRoots'; }, 1500); }
+        const res = await window.DSHDashboardBridge.post('/api/studio/media-roots', { roots });
+        ok = res?.ok !== false;
+        if (!ok && typeof toast === 'function') toast('保存 mediaRoots 失败：' + (res?.error || '未知错误'));
+        if (ok) await refresh();
+      } catch (err) {
+        ok = false;
+        if (typeof toast === 'function') toast('保存 mediaRoots 失败：' + (err?.message || err));
+      } finally {
+        saveMrBtn.textContent = ok ? '已保存' : '保存失败';
+        setTimeout(() => { saveMrBtn.textContent = '保存 mediaRoots'; }, 1500);
+      }
     });
   }
   refreshLiveRendersAndRoots();
@@ -1506,10 +1518,6 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
   let playing = false;
   let rafId = null;
   let curT = 0;
-  const statusBadge = $('previewStatusBadge');
-  let debounceTimer = null;
-  let loadedOnce = false;
-  function setPreviewStatus(msg) { if (statusBadge) statusBadge.textContent = msg; }
   const statusBadge = $('previewStatusBadge');
   let debounceTimer = null;
   let loadedOnce = false;
@@ -1683,6 +1691,8 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
     'ref-manga-desk': { title: 'LOOK BACK', subtitle: 'DESK & SOCIAL UI CUT', accent: '#FACC15', bgHex: '#0F3D2E', stiffness: 330, damping: 22, glow: 28, parallax: 24, fgCard: true, note: '临场叙事：绿切割垫四格手稿开场，混剪社媒 UI、黄色警戒带与像素墨镜玩梗弹入' },
     'ref-retro-ascii': { title: 'IS IT SAFE?', subtitle: '3DS MAX / WIN9X ASCII', accent: '#F59E0B', bgHex: '#0B0E0F', stiffness: 420, damping: 20, glow: 46, parallax: 16, fgCard: true, note: '崩溃玩梗：ASCII 巨手 + Abort|Retry|Fail 弹窗 + 琥珀色 Win95 关机屏反转叙事' },
     'ref-color-pop-beat': { title: 'CEDAR SHED', subtitle: 'SELECTIVE COLOR POP', accent: '#FACC15', bgHex: '#16181C', stiffness: 350, damping: 22, glow: 42, parallax: 22, fgCard: false, note: '色彩卡点：灰底背景上逐拍点亮花朵/雨伞/建筑网格窗，穿插 1 拍纯白剪影闪切后全彩爆发' },
+    'ref-exam-umbrella-decay': { title: 'EXAM SHEET DECAY', subtitle: 'RED UMBRELLA METAPHOR', accent: '#C8232C', bgHex: '#FAFAF8', stiffness: 260, damping: 24, glow: 12, parallax: 18, fgCard: true, note: '元叙事隐喻：白纸红框答题卡文字与定位点逐一剥落坠落，砸穿前景朱红雨伞形成撕裂孔洞，折纸纸飞机斜穿收尾' },
+    'ref-summer-blueprint-pv': { title: '花に亡霊 / BLUEPRINT', subtitle: 'SUMMER LINE-ART PV', accent: '#4F63FF', bgHex: '#FFFFFF', stiffness: 210, damping: 20, glow: 28, parallax: 34, fgCard: false, note: '排版歌词 PV：橙红胶片漏光开场切极净纯白靛蓝线稿（时钟/螺旋楼梯/斜向青色齿孔带），穿插逆光奔跑与黑底宋体片尾' },
   };
   let activePresetBg = '#07090F';
   let activePresetNote = '';
@@ -1778,9 +1788,61 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
       const actEl = $('activeRunsBox');
       if (actEl) {
         if (ov.activeRuns?.length) {
+          const renderRunReceiptBadges = (r) => {
+            const target = r.renderTarget === 'colab' ? 'colab' : (r.renderTarget === 'local' ? 'local' : '');
+            const presets = Array.isArray(r.usedPresets) ? r.usedPresets.filter(Boolean) : [];
+            const trans = Array.isArray(r.usedTransitions) ? r.usedTransitions.filter(Boolean) : [];
+            const parts = [];
+            if (target) {
+              const tColor = target === 'colab' ? '#38bdf8' : '#94a3b8';
+              parts.push('<span class="badge" style="font-size:10px;border-color:' + tColor + ';color:' + tColor + '">' + esc(target) + '</span>');
+            }
+            const fmtTip = (arr) => arr.length > 6 ? arr.slice(0, 6).join(', ') + ' … (+' + (arr.length - 6) + ')' : arr.join(', ');
+            if (presets.length > 0) {
+              parts.push('<span class="badge" style="font-size:10px;border-color:#34d399;color:#6ee7b7" title="' + esc(fmtTip(presets)) + '">预设:' + presets.length + '</span>');
+            } else if (Array.isArray(r.usedPresets)) {
+              parts.push('<span class="badge" style="font-size:10px;border-color:#f59e0b;color:#fcd34d">0 预设复用</span>');
+            }
+            if (trans.length > 0) {
+              parts.push('<span class="badge" style="font-size:10px;border-color:#a78bfa;color:#c4b5fd" title="' + esc(fmtTip(trans)) + '">转场:' + trans.length + '</span>');
+            }
+            if (r.artTextHint === true) {
+              parts.push('<span class="badge" style="font-size:10px;border-color:#f472b6;color:#f9a8d4">艺术字提示</span>');
+            }
+            const g = r.antiPptGate;
+            if (g && (g.status === 'passed' || g.passed === true)) {
+              const gScore = Number.isFinite(Number(g.score)) ? Math.round(Number(g.score)) : '';
+              const gWarn = Array.isArray(g.warnings) && g.warnings.length ? g.warnings.join('; ') : '';
+              const gLabel = gScore !== '' ? '闸门:' + gScore + '分' : '闸门通过';
+              parts.push('<span class="badge" style="font-size:10px;border-color:#34d399;color:#6ee7b7"' + (gWarn ? ' title="' + esc(gWarn) + '"' : '') + '>' + esc(gLabel) + '</span>');
+            } else if (g && (g.status === 'failed' || g.passed === false)) {
+              const gScore = Number.isFinite(Number(g.score)) ? Math.round(Number(g.score)) : '';
+              const gViol = Array.isArray(g.violations) && g.violations.length ? g.violations.join('; ') : '';
+              const gLabel = gScore !== '' ? '未过闸门:' + gScore + '分' : '未过闸门';
+              parts.push('<span class="badge" style="font-size:10px;border-color:#f87171;color:#fca5a5"' + (gViol ? ' title="' + esc(gViol) + '"' : '') + '>' + esc(gLabel) + '</span>');
+            } else {
+              parts.push('<span class="badge" style="font-size:10px;border-color:#94a3b8;color:#cbd5e1">闸门未核验</span>');
+            }
+            const st = r.stageTelemetry;
+            if (st && typeof st === 'object') {
+              if (Number.isFinite(Number(st.staticFrameRatio))) {
+                const sfPct = Math.round(Number(st.staticFrameRatio) * 100);
+                const sfColor = sfPct <= 5 ? '#34d399' : '#f59e0b';
+                const sfText = sfPct <= 5 ? '#6ee7b7' : '#fcd34d';
+                parts.push('<span class="badge" style="font-size:10px;border-color:' + sfColor + ';color:' + sfText + '">静帧:' + esc(sfPct) + '%</span>');
+              }
+              if (Number.isFinite(Number(st.maskTransitionsObserved))) {
+                parts.push('<span class="badge" style="font-size:10px;border-color:#818cf8;color:#c7d2fe">遮罩:' + esc(Math.round(Number(st.maskTransitionsObserved))) + '</span>');
+              }
+              if (Number.isFinite(Number(st.heroPathArcLen))) {
+                parts.push('<span class="badge" style="font-size:10px;border-color:#38bdf8;color:#7dd3fc">弧长:' + esc(Math.round(Number(st.heroPathArcLen))) + '</span>');
+              }
+            }
+            return parts.length ? ' <span style="display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:4px">' + parts.join('') + '</span>' : '';
+          };
           actEl.innerHTML = ov.activeRuns.map(r => {
             const rep = Number(r.repeatCount) > 1 ? ` <span class="badge">×${r.repeatCount}</span>` : '';
-            return '<div style="margin-bottom:6px"><b>' + esc(r.command || 'cli') + '</b> · ' + esc(r.stage || r.status || '') + ' (' + esc(r.percent || 0) + '%)' + rep + '</div>';
+            return '<div style="margin-bottom:6px"><b>' + esc(r.command || 'cli') + '</b> · ' + esc(r.stage || r.status || '') + ' (' + esc(r.percent || 0) + '%)' + rep + renderRunReceiptBadges(r) + '</div>';
           }).join('');
         } else {
   $('overviewShowProbes')?.addEventListener('change', loadProjectsAndRules);
@@ -1817,6 +1879,20 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
     const rBox = $('studioRulesBox');
     if (rl?.ok && rBox) {
       rBox.innerHTML = '';
+      const renderEffectiveBadge = (es) => {
+        if (!es) return;
+        let el = document.getElementById('effectiveSwitchStatus');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'effectiveSwitchStatus';
+          el.style.cssText = 'grid-column:1 / -1;font-size:11px;font-family:monospace;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(56,189,248,0.08);color:#bae6fd;margin-bottom:4px;';
+          rBox.prepend(el);
+        }
+        const artTxt = es.artTextHint?.enabled ? '开启(仅软提示)' : '关闭';
+        const colabTxt = es.colabRenderHint?.enabled ? (es.colabRenderHint?.colabConfigured ? '开启(已配置远端)' : '开启(未配置→回退本机)') : '关闭';
+        el.textContent = `真实生效态：艺术字=${artTxt} · Colab提示=${colabTxt} · 默认渲染目标=${es.renderTarget || 'local'}`;
+      };
+      renderEffectiveBadge(rl.effectiveSwitches);
       const groupLabels = { core: '核心规则与引导', analysis: '分析生态', channel: '协同与渲染通道', production: '生产约束', personalize: '个性化建议（非硬约束）' };
       const kindLabels = { hard: '硬规则', guide: '引导', suggest: '仅建议' };
       const byGroup = new Map();
@@ -1838,7 +1914,15 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
           cb.checked = !!r.enabled;
           cb.dataset.rule = r.id;
           cb.addEventListener('change', async () => {
-            await bridge.post('/api/studio/rules?id=' + encodeURIComponent(cb.dataset.rule) + '&enabled=' + (cb.checked ? 'true' : 'false'));
+            const nextChecked = cb.checked;
+            try {
+              const updatedRule = await bridge.post('/api/studio/rules?id=' + encodeURIComponent(cb.dataset.rule) + '&enabled=' + (nextChecked ? 'true' : 'false'));
+              if (updatedRule?.effectiveSwitches) renderEffectiveBadge(updatedRule.effectiveSwitches);
+            } catch (err) {
+              cb.checked = !nextChecked;
+              const swEl = document.getElementById('effectiveSwitchStatus');
+              if (swEl) swEl.textContent = '开关保存失败（已回滚）：' + (err?.message || String(err));
+            }
           });
           const badge = document.createElement('span');
           badge.style.cssText = 'font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.1);opacity:.85;white-space:nowrap;';

@@ -14,7 +14,7 @@
 import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -22,44 +22,80 @@ import { promisify } from 'node:util'
 import { verifyRemotePacket } from '../dsh-creative-orchestrator/lib/remote-worker-protocol.js'
 
 const execFileAsync = promisify(execFile)
-const SAFE_JOB_ID_RE = /^[a-zA-Z0-9._-]+$/
+const SAFE_JOB_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/
 const DEFAULT_MAX_BODY_BYTES = 64 * 1024 * 1024
 
 export function isSafeJobId(jobId) {
-  return typeof jobId === 'string' && jobId.length > 0 && jobId.length <= 128 && SAFE_JOB_ID_RE.test(jobId) && !jobId.includes('..')
+  return typeof jobId === 'string' && jobId.length > 0 && jobId.length <= 128 && SAFE_JOB_ID_RE.test(jobId) && !jobId.includes('..') && !jobId.includes('\0')
+}
+
+function redactAeWorkerError(message, secret) {
+  let text = String(message || 'worker-error')
+  if (secret && String(secret).length >= 4) {
+    text = text.split(String(secret)).join('[REDACTED]')
+  }
+  return text
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1[REDACTED]')
+    .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b/g, '[REDACTED]')
+    .replace(/([?&](?:access_token|token)=)[^&#\s]+/gi, '$1[REDACTED]')
+    .slice(0, 500)
+}
+
+async function readRegularFileBase64(filePath) {
+  const st = await lstat(filePath)
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw new Error('refusing symlink or non-regular output file')
+  }
+  return (await readFile(filePath)).toString('base64')
 }
 
 function readJsonBody(req, maxBytes = DEFAULT_MAX_BODY_BYTES) {
   return new Promise((resolvePromise, reject) => {
+    const contentLength = Number(req.headers?.['content-length'])
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      const err = new Error('payload too large')
+      err.statusCode = 413
+      reject(err)
+      req.resume()
+      return
+    }
     const chunks = []
     let total = 0
+    let done = false
+    const fail = (err) => {
+      if (done) return
+      done = true
+      reject(err)
+    }
     req.on('data', chunk => {
+      if (done) return
       total += chunk.length
       if (total > maxBytes) {
         const err = new Error('payload too large')
         err.statusCode = 413
-        reject(err)
+        fail(err)
         req.destroy()
         return
       }
       chunks.push(chunk)
     })
     req.on('end', () => {
+      if (done) return
       try {
         const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
           const err = new Error('invalid JSON object body')
           err.statusCode = 400
-          reject(err)
-          return
+          return fail(err)
         }
+        done = true
         resolvePromise(parsed)
       } catch (err) {
         err.statusCode = 400
-        reject(err)
+        fail(err)
       }
     })
-    req.on('error', reject)
+    req.on('error', fail)
   })
 }
 
@@ -93,7 +129,7 @@ export function discoverAfterEffectsBinaries() {
 function ensureJsxSavesProject(jsx, aepPath) {
   const src = String(jsx || '')
   if (/app\.project\.save\s*\(/.test(src)) return src
-  const escaped = String(aepPath).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  const escaped = String(aepPath).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029').replace(/\0/g, '')
   return `${src}\n// Injected by dsh-ae-worker to persist project for aerender\n(function(){ var _f = new File("${escaped}"); if (_f.parent && !_f.parent.exists) _f.parent.create(); app.project.save(_f); })();\n`
 }
 
@@ -153,6 +189,10 @@ export function startAeWorkerServer({
         }
 
         await mkdir(jobDir, { recursive: true })
+        const jobDirStat = await lstat(jobDir)
+        if (jobDirStat.isSymbolicLink() || !jobDirStat.isDirectory()) {
+          return sendJson(400, { ok: false, error: 'invalid-job-dir' })
+        }
         const jsxPath = join(jobDir, 'ae_job.jsx')
         const aepPath = join(jobDir, 'ae_project.aep')
         const outMp4 = join(jobDir, 'ae_output.mp4')
@@ -208,7 +248,7 @@ export function startAeWorkerServer({
               : 'aerender binary not found on host to render MP4',
             aepExists: true,
             mp4Exists: false,
-            aepBase64: (await readFile(aepPath)).toString('base64'),
+            aepBase64: await readRegularFileBase64(aepPath),
           })
         }
 
@@ -217,12 +257,12 @@ export function startAeWorkerServer({
           jobId: rawJobId,
           aepExists,
           mp4Exists,
-          aepBase64: (await readFile(aepPath)).toString('base64'),
-          mp4Base64: mp4Exists ? (await readFile(outMp4)).toString('base64') : null,
+          aepBase64: await readRegularFileBase64(aepPath),
+          mp4Base64: mp4Exists ? await readRegularFileBase64(outMp4) : null,
         })
       } catch (err) {
         const status = Number.isInteger(err?.statusCode) ? err.statusCode : 500
-        return sendJson(status, { ok: false, error: err?.message || String(err) })
+        return sendJson(status, { ok: false, error: redactAeWorkerError(err?.message || String(err), secret) })
       }
     }
 
@@ -236,7 +276,8 @@ export function startAeWorkerServer({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const portIdx = process.argv.indexOf('--port')
-  const port = portIdx >= 0 ? Number(process.argv[portIdx + 1]) || 8899 : Number(process.env.PORT || 8899)
+  const rawPort = portIdx >= 0 ? Number(process.argv[portIdx + 1]) : Number(process.env.PORT || 8899)
+  const port = Number.isInteger(rawPort) && rawPort >= 1 && rawPort <= 65535 ? rawPort : 8899
   startAeWorkerServer({ port }).then(({ host: h, port: p }) => {
     console.log(JSON.stringify({ ok: true, worker: 'dsh-ae-worker', listening: `http://${h}:${p}` }))
   })

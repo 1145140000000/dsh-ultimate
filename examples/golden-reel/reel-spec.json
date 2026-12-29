@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "golden-reel-blueprint-v310",
+  "title": "DSH-Ultimate Golden Reel Blueprint (128 BPM)",
+  "status": "blueprint-only",
+  "renderedMp4": null,
+  "note": "黄金蓝图基准规格：用于验证防 PPT 闸门与复现链路，不包含或伪造已渲染 MP4。",
+  "durationSec": 12,
+  "bpm": 128,
+  "maxStaticHoldSec": 0.9,
+  "realAssetCount": 4,
+  "artTextEnabled": true,
+  "artTextUsed": true,
+  "usedPresets": [
+    "apple-obsidian-hero",
+    "glsl-black-hole",
+    "kinetic-os-tunnel"
+  ],
+  "usedTransitions": [
+    "ae-whip-pan",
+    "ae-zoom-blur",
+    "ae-luma-fade"
+  ],
+  "assetsSpec": [
+    { "id": "hero-cutout", "kind": "cutout-png", "source": "local-or-fetched-real-subject", "placeholder": true },
+    { "id": "bg-plate-01", "kind": "photo-plate", "source": "real-environment-photo", "placeholder": true },
+    { "id": "bg-plate-02", "kind": "video-broll", "source": "real-motion-clip", "placeholder": true },
+    { "id": "surface-texture", "kind": "texture-map", "source": "grain-or-brushed-metal", "placeholder": true }
+  ],
+  "shots": [
+    { "id": "s01", "durationSec": 0.9, "preset": "apple-obsidian-hero", "transitionOut": "ae-whip-pan", "artText": true },
+    { "id": "s02", "durationSec": 1.1, "preset": "kinetic-os-tunnel", "transitionOut": "ae-zoom-blur", "artText": false },
+    { "id": "s03", "durationSec": 1.2, "preset": "glsl-black-hole", "transitionOut": "ae-luma-fade", "artText": true },
+    { "id": "s04", "durationSec": 1.4, "preset": "apple-obsidian-hero", "transitionOut": "ae-whip-pan", "artText": false },
+    { "id": "s05", "durationSec": 1.0, "preset": "kinetic-os-tunnel", "transitionOut": "ae-zoom-blur", "artText": true },
+    { "id": "s06", "durationSec": 1.3, "preset": "glsl-black-hole", "transitionOut": "ae-luma-fade", "artText": false },
+    { "id": "s07", "durationSec": 1.2, "preset": "apple-obsidian-hero", "transitionOut": "ae-whip-pan", "artText": false },
+    { "id": "s08", "durationSec": 1.4, "preset": "kinetic-os-tunnel", "transitionOut": "ae-zoom-blur", "artText": true },
+    { "id": "s09", "durationSec": 1.1, "preset": "glsl-black-hole", "transitionOut": "ae-luma-fade", "artText": false },
+    { "id": "s10", "durationSec": 1.4, "preset": "apple-obsidian-hero", "transitionOut": null, "artText": true }
+  ]
+}

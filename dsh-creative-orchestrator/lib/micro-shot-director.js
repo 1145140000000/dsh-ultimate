@@ -117,7 +117,7 @@ export function buildMicroShotPlan({
   const defaultMaxShotSec = (genre === 'architecture' || genre === 'documentary') ? 3.5 : 2.5
   const effectiveMaxShotSec = Number.isFinite(Number(maxShotSec)) && Number(maxShotSec) > 0 ? Number(maxShotSec) : defaultMaxShotSec
   const baseDur3d = Math.min(effectiveMaxShotSec, Math.max(0.95, Math.min(1.85, beatSec * 2.5)))
-  const colorLock = COLOR_LOCKS[palette] || COLOR_LOCKS['klein-paper']
+  const colorLock = (typeof palette === 'string' && Object.prototype.hasOwnProperty.call(COLOR_LOCKS, palette)) ? COLOR_LOCKS[palette] : COLOR_LOCKS['klein-paper']
   const providedImages = Array.isArray(imageAssets) ? imageAssets : []
 
   const shots = []

@@ -12,8 +12,21 @@ import { join } from 'node:path'
 import { MOTION_LIBS_DIR, MOTION_LIBRARY_CATALOG } from './motion-libs.js'
 import { COLOR_LOCKS } from './micro-shot-director.js'
 
+function hasOwn(obj, key) {
+  return typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key)
+}
+
+function safeJsonForScript(v) {
+  return JSON.stringify(v)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
 function readOptionalLib(id) {
-  const spec = MOTION_LIBRARY_CATALOG[id]
+  const spec = hasOwn(MOTION_LIBRARY_CATALOG, id) ? MOTION_LIBRARY_CATALOG[id] : null
   if (!spec) return ''
   const p = join(MOTION_LIBS_DIR, spec.filename)
   return existsSync(p) ? readFileSync(p, 'utf8').replace(/<\/script/gi, '<\\/script') : ''
@@ -27,7 +40,7 @@ export function buildMatterDropHtml({
   durationSec = 4,
   palette = 'klein-paper',
 } = {}) {
-  const pal = COLOR_LOCKS[palette] || COLOR_LOCKS['klein-paper']
+  const pal = hasOwn(COLOR_LOCKS, palette) ? COLOR_LOCKS[palette] : COLOR_LOCKS['klein-paper']
   const list = Array.isArray(words) && words.length ? words : ['FUTURE', 'IS', 'NOW']
   const matterInline = readOptionalLib('matter-js')
   const items = list.map((w, i) => ({
@@ -45,14 +58,14 @@ export function buildMatterDropHtml({
   ${matterInline ? `<script>${matterInline}</script>` : ''}
   <div id="stage"></div>
   <script>
-  const ITEMS = ${JSON.stringify(items)};
+  const ITEMS = ${safeJsonForScript(items)};
   const stage = document.getElementById('stage');
   const els = ITEMS.map((it, idx) => {
     const el = document.createElement('div');
     el.className = 'pill';
     el.textContent = it.text;
-    el.style.background = idx % 2 === 0 ? ${JSON.stringify(pal.accent)} : ${JSON.stringify(pal.paper)};
-    el.style.color = idx % 2 === 0 ? ${JSON.stringify(pal.paper)} : ${JSON.stringify(pal.bg)};
+    el.style.background = idx % 2 === 0 ? ${safeJsonForScript(pal.accent)} : ${safeJsonForScript(pal.paper)};
+    el.style.color = idx % 2 === 0 ? ${safeJsonForScript(pal.paper)} : ${safeJsonForScript(pal.bg)};
     stage.appendChild(el);
     return el;
   });
@@ -88,7 +101,7 @@ export function buildRoughSketchHtml({
   durationSec = 4,
   palette = 'klein-paper',
 } = {}) {
-  const pal = COLOR_LOCKS[palette] || COLOR_LOCKS['klein-paper']
+  const pal = hasOwn(COLOR_LOCKS, palette) ? COLOR_LOCKS[palette] : COLOR_LOCKS['klein-paper']
   const roughInline = readOptionalLib('roughjs')
   const safeTitle = String(title || '').replace(/</g, '&lt;')
   const c0 = String(callouts?.[0] || 'ORBIT').replace(/</g, '&lt;')

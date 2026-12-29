@@ -35,7 +35,7 @@ export function buildWordTimedCaptions({
   preset = 'karaoke',
   asrWordTimings = null,
 } = {}) {
-  const style = CAPTION_STYLE_PRESETS[preset] || CAPTION_STYLE_PRESETS.karaoke
+  const style = (typeof preset === 'string' && Object.prototype.hasOwnProperty.call(CAPTION_STYLE_PRESETS, preset)) ? CAPTION_STYLE_PRESETS[preset] : CAPTION_STYLE_PRESETS.karaoke
   const start = Math.max(0, Number(startSec) || 0)
   const duration = Math.max(0.2, Number(durationSec) || 3)
   const warnings = []

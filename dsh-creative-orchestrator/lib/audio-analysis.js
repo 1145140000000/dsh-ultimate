@@ -48,11 +48,14 @@ export function annotateAudioSections(sections=[],durationSec){
 export function beatPhase(timeSec,beatGrid){if(!finite(timeSec)||!beatGrid?.ok||!finite(beatGrid.beatSec))return {known:false,phase:null,beatIndex:null};const raw=(Number(timeSec)-beatGrid.offsetSec)/beatGrid.beatSec;return {known:true,phase:((raw%1)+1)%1,beatIndex:Math.floor(raw),bar:Math.floor(raw/4)+1,beat:((Math.floor(raw)%4)+4)%4+1}}
 
 export function buildThreeBandMotionCurves({ durationSec = 10, fps = 30, bpm = 120, beats = null, onsets = null } = {}) {
-  const dur = Math.max(0.5, Number(durationSec) || 10)
-  const rate = Math.max(1, Math.min(120, Number(fps) || 30))
-  const safeBpm = Math.max(30, Math.min(300, Number(bpm) || 120))
+  const rawDur = Number(durationSec)
+  const dur = Number.isFinite(rawDur) && rawDur > 0 ? Math.max(0.5, Math.min(3600, rawDur)) : 10
+  const rawRate = Number(fps)
+  const rate = Number.isFinite(rawRate) && rawRate > 0 ? Math.max(1, Math.min(120, rawRate)) : 30
+  const rawBpm = Number(bpm)
+  const safeBpm = Number.isFinite(rawBpm) && rawBpm > 0 ? Math.max(30, Math.min(300, rawBpm)) : 120
   const beatSec = 60 / safeBpm
-  const totalFrames = Math.max(1, Math.ceil(dur * rate))
+  const totalFrames = Math.max(1, Math.min(432000, Math.ceil(dur * rate)))
   const beatTimes = Array.isArray(beats) && beats.length
     ? beats.map(b => Number(b?.timeSec ?? b)).filter(Number.isFinite)
     : Array.from({ length: Math.ceil(dur / beatSec) }, (_, i) => i * beatSec)

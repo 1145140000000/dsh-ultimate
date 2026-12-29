@@ -258,6 +258,8 @@
   @keyframes v315MangaDesk { 0%, 100% { transform: rotate(-3deg) translateY(2px); } 50% { transform: rotate(3deg) translateY(-4px); } }
   @keyframes v315RetroAscii { 0%, 45% { color: #f59e0b; text-shadow: 0 0 6px #f59e0b; transform: translateY(0); } 50%, 72% { color: #34d399; text-shadow: 0 0 8px #34d399; transform: translateY(-2px); } 78%, 94% { color: #60a5fa; text-shadow: 0 0 8px #1d4ed8; transform: translateY(1px); } 100% { color: #f59e0b; text-shadow: 0 0 6px #f59e0b; } }
   @keyframes v315ColorPop { 0%, 24% { filter: grayscale(1) brightness(0.9); transform: scale(0.96); } 30% { filter: grayscale(1) brightness(2.6) contrast(2.2); transform: scale(1.06); } 48%, 84% { filter: grayscale(0) saturate(1.45); transform: scale(1); } 100% { filter: grayscale(1) brightness(0.9); transform: scale(0.96); } }
+  @keyframes v316ExamDecay { 0%, 15% { transform: translateY(0) rotate(0deg); opacity: 1; } 55% { transform: translateY(10px) rotate(-3deg); opacity: 0.92; filter: contrast(1.08); } 80% { transform: translateY(22px) rotate(6deg); opacity: 0.35; } 100% { transform: translateY(0) rotate(0deg); opacity: 1; } }
+  @keyframes v316BlueprintPv { 0%, 18% { background: linear-gradient(125deg, #0b090a 45%, #ea580c 100%); color: #fff; } 26%, 78% { background: repeating-linear-gradient(-28deg, #fff 0 18px, rgba(56,189,248,0.16) 18px 22px); color: #4f63ff; } 88%, 100% { background: #050508; color: #e2e8f0; } }
   @keyframes v304ColorWorld { 0%, 24% { background: #78350f; } 25%, 49% { background: #0e7490; } 50%, 74% { background: #a21caf; } 75%, 100% { background: #e5e7eb; } }
   .v304-section { margin: 16px 0 18px; padding: 14px; border-radius: 14px; border: 1px solid rgba(56,189,248,0.22); background: rgba(10,16,28,0.68); }
   .v304-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -342,11 +344,11 @@
         <section class="v304-section" id="v304AestheticLibrary">
           <div class="v304-head">
             <div>
-              <div style="font-size:13px;font-weight:800;color:#e0f2fe">参考片审美拆解 · 创意梗配方（19 条实拆代表作 · 含 v3.0.15 七部新片）</div>
+              <div style="font-size:13px;font-weight:800;color:#e0f2fe">参考片审美拆解 · 创意梗配方（21 条实拆代表作 · 含 v3.0.16 两部 Drive 新片）</div>
               <div style="font-size:11px;color:#94a3b8;margin-top:2px">不止配色与风格，直接拆出「好玩点 / 视觉梗 / 切镜数据 / 复刻技法」，一键灌入右侧 Prompt Builder</div>
             </div>
             <div class="v303-chip-row" id="v304FilterRow">
-              <button type="button" class="v303-chip active" data-v304-cat="all">全部 (19)</button>
+              <button type="button" class="v303-chip active" data-v304-cat="all">全部 (21)</button>
               <button type="button" class="v303-chip" data-v304-cat="gag">剪辑梗</button>
               <button type="button" class="v303-chip" data-v304-cat="mask">材质遮罩</button>
               <button type="button" class="v303-chip" data-v304-cat="type">留白排版</button>
@@ -447,8 +449,8 @@
           <select id="gridSelect"><option value="">不使用</option><option value="2x2">2×2</option><option value="3x3">3×3</option><option value="4x3">4×3</option></select>
         </div>
       </div>
-      <label class="toggle-line"><input type="checkbox" id="behindToggle" /> 启用 behindSubject 人物后置大字景深层</label>
-      <label class="toggle-line"><input type="checkbox" id="colabToggle" /> 附注 Colab 远端渲染分工（CPU 2D / T4 3D）</label>
+      <label class="toggle-line"><input type="checkbox" id="behindToggle" /> 附注 behindSubject 后置大字景深层（仅写入 Prompt 软提示）</label>
+      <label class="toggle-line"><input type="checkbox" id="colabToggle" /> 附注 Colab 远端渲染分工（仅写入 Prompt 软提示；真实配置见控制台）</label>
       <div>
         <div class="field-label">节奏速度</div>
         <div class="v303-chip-row" data-pb-group="tempo">
@@ -1207,11 +1209,53 @@ const V304_DRIVE_RECIPES = [
     preview: '<div style="display:grid;grid-template-columns:repeat(4,18px);gap:4px">' + ['#facc15','#ef4444','#38bdf8','#c27b66','#22c55e','#f472b6','#fb923c','#a78bfa'].map((c,i) => '<div style="height:18px;border-radius:4px;background:' + c + ';animation:v315ColorPop 2.4s ease-in-out ' + ((i*0.18).toFixed(2)) + 's infinite"></div>').join('') + '</div>'
   },
   {
+    id: 'ref-exam-umbrella-decay', cat: 'meta', name: '答题卡崩解与红伞隐喻', source: 'Video_1798294972305_518.mp4',
+    technique: 'exam-sheet-umbrella-decay', pacing: '12.3s · 3:4 竖屏 · 印刷字符剥落→击穿红伞→纸飞机掠过', palette: '#FAFAF8 / #C8232C / #B83B48 / #1F2328 / #9CA3AF', accent: '#C8232C', bg: '#FAFAF8',
+    fps: 30, tempo: 'medium', springFeel: 'heavy', glow: 'minimal', camera: 'static',
+    funPoint: '写实「普通高中招生考试」答题卡上的数字、条码与填涂格逐一剥落坠落，砸穿前景朱红手绘雨伞形成撕裂孔洞，最后只剩空红框底纸与一架透明灰纸折纸飞机斜穿飞过。',
+    preview: '<div style="width:100%;height:100%;background:#fafaf8;border:1px solid #b83b48;border-radius:4px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;flex-direction:column;font-family:monospace;color:#1f2328"><div style="position:absolute;top:5px;left:8px;font-size:8px;letter-spacing:.12em;color:#b83b48;animation:v316ExamDecay 2.6s ease-in infinite">018 / 2706 ■</div><div style="position:absolute;top:8px;right:10px;font-size:8px;color:#1f2328;animation:v316ExamDecay 2.2s ease-in 0.4s infinite">A B C D</div><div style="width:48px;height:22px;background:#c8232c;border-radius:28px 28px 4px 4px;position:relative;box-shadow:inset 8px 6px 0 -4px #fafaf8,inset -10px 8px 0 -6px #fafaf8"></div><div style="width:2px;height:14px;background:#4b5563"></div></div>'
+  },
+  {
+    id: 'ref-summer-blueprint-pv', cat: 'type', name: '夏日白蓝紫藤蓝图歌词 PV', source: 'Video_1798294975818_381.mp4',
+    technique: 'summer-blueprint-lyric-pv', pacing: '24.2s · 16:9 横屏 · 漏光暗场→极净蓝图线稿→逆光奔跑→黑底片尾', palette: '#FFFFFF / #4F63FF / #9381FF / #38BDF8 / #EA580C / #050508', accent: '#4F63FF', bg: '#FFFFFF',
+    fps: 30, tempo: 'medium', springFeel: 'airy', glow: 'soft', camera: 'drift',
+    funPoint: '黑底橙红胶片漏光开场切入纯白底靛蓝/紫藤线稿（电线杆、罗马时钟、螺旋楼梯、斜向青色胶片齿孔带与像素透明棋盘格拼贴），中段穿插高曝光夏日逆光白裙奔跑镜头，纯黑底白宋体「花に亡霊」收尾。',
+    preview: '<div style="width:100%;height:100%;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-direction:column;font-weight:900;font-size:10px;letter-spacing:.16em;position:relative;overflow:hidden;animation:v316BlueprintPv 3.6s ease-in-out infinite"><div>教えて / BLUEPRINT</div><div style="font-size:7px;font-weight:600;opacity:.75;margin-top:2px;border-top:1px solid currentColor;padding-top:2px">16:9 · FILM STRIP</div></div>'
+  },
+  {
     id: 'ref-single-temp-trailer', cat: 'light', name: '单色温世界极速预告', source: '03 deepseek harness v4',
     technique: 'cinema-trailer-95', pacing: '0.62s/镜 · 94.3 cuts/min', palette: '#78350F → #0E7490 → #A21CAF → #E5E7EB', accent: '#22D3EE', bg: '#0e1726',
     fps: 24, tempo: 'fast', springFeel: 'heavy', glow: 'vivid', camera: 'push-in',
     funPoint: '每镜锁死单一色温世界（琥珀尘埃→冷青雾→霓虹品红→骨白），靠色温急转而不是廉价闪白撑住极速节奏。',
     preview: '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:11px;letter-spacing:.14em;text-shadow:0 1px 6px rgba(0,0,0,.6);animation:v304ColorWorld 2.5s steps(1) infinite">0.62s / CUT</div>'
+  },
+  {
+    id: 'pastel-scrapbook-amv', cat: 'motion', name: '马卡龙手账拼贴 AMV', source: 'v3.0.60 灵感配方',
+    technique: 'scrapbook-collage-pop', pacing: '1.10s/镜 · 撕纸贴纸错峰弹入', palette: '#FBCFE8 / #FEF3C7 / #1F2937', accent: '#F472B6', bg: '#fef3c7',
+    fps: 24, tempo: 'normal', springFeel: 'bouncy', glow: 'soft', camera: 'parallax',
+    funPoint: '撕纸贴纸边界 + 胶带角标 + 柔和粉彩纸纹，适合人物/萌物手账风快剪。',
+    preview: '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#1f2937;font-weight:900;font-size:11px;letter-spacing:.08em">SCRAPBOOK</div>'
+  },
+  {
+    id: 'noir-magenta-lyric', cat: 'light', name: '暗夜品红歌词爆点', source: 'v3.0.60 灵感配方',
+    technique: 'noir-kinetic-lyric', pacing: '0.85s/镜 · 黑场霓虹反差卡点', palette: '#EC4899 / #09090B', accent: '#EC4899', bg: '#09090b',
+    fps: 30, tempo: 'fast', springFeel: 'crisp', glow: 'vivid', camera: 'push-in',
+    funPoint: '纯黑底色叠加品红辉光与大字重错位歌词，鼓点瞬时触发轻度色散与对比度抬升。',
+    preview: '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#f9a8d4;font-weight:900;font-size:11px;letter-spacing:.12em">MAGENTA</div>'
+  },
+  {
+    id: 'canvas-meta-editor', cat: 'motion', name: '画布元编辑器演示风', source: 'v3.0.60 灵感配方',
+    technique: 'ui-canvas-zoom-rig', pacing: '1.35s/镜 · 节点缩放与光标联动', palette: '#38BDF8 / #0F172A', accent: '#38BDF8', bg: '#0f172a',
+    fps: 30, tempo: 'normal', springFeel: 'crisp', glow: 'balanced', camera: 'dolly-orbit',
+    funPoint: '以 3D 摄像机穿梭软件画布/时间轴节点，配合 SVG 罗盘标尺与弹性路径演示工作流。',
+    preview: '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#bae6fd;font-weight:900;font-size:11px;letter-spacing:.1em">META UI</div>'
+  },
+  {
+    id: 'cinema-trailer-95', cat: 'light', name: '95 拍影院极速预告', source: 'v3.0.60 灵感配方',
+    technique: 'trailer-sub-drop-cut', pacing: '0.63s/镜 · 重低音黑帧呼吸切镜', palette: '#F59E0B / #020617', accent: '#F59E0B', bg: '#020617',
+    fps: 24, tempo: 'fast', springFeel: 'heavy', glow: 'vivid', camera: 'push-in',
+    funPoint: '参考 95 BPM 影院预告节奏：短促黑场断拍 + 强低频冲击 + 景深推进，适合高燃开场。',
+    preview: '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fde68a;font-weight:900;font-size:11px;letter-spacing:.12em">TRAILER 95</div>'
   },
 ];
 
@@ -1231,11 +1275,61 @@ function renderV304Recipes() {
       </div>
       <div class="v304-meta"><b>好玩点：</b>${r.funPoint}</div>
       <div class="v304-meta" style="opacity:.85"><b>配色：</b>${r.palette} · <b>节奏：</b>${r.pacing}</div>
-      <button type="button" class="v304-apply" data-v304-apply="${r.id}">一键套用此配方到 Prompt Builder</button>
+      <div style="display:flex;gap:6px;margin-top:auto">
+        <button type="button" class="v304-apply" style="flex:1;margin-top:0" data-v304-apply="${r.id}">一键套用此配方到 Prompt Builder</button>
+        <button type="button" class="btn-secondary" style="padding:5px 8px;font-size:11px;border-radius:8px;white-space:nowrap" data-v304-export="${r.id}">导出舞台 HTML</button>
+      </div>
     </div>
   `).join('');
 }
 
+function triggerHtmlDownload(filename, html) {
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 200);
+}
+
+async function exportV320RecipeStageHtml(recipe) {
+  const title = document.getElementById('topicInput')?.value?.trim() || recipe.name;
+  const durationSec = Math.max(1, Math.min(300, Number(document.getElementById('durInput')?.value) || 8));
+  const target = document.getElementById('colabToggle')?.checked ? 'colab' : 'local';
+  const csrf = window.__DSH_CSRF_TOKEN__ || '';
+  if (location.protocol !== 'file:' && csrf) {
+    try {
+      const res = await fetch('/api/studio/scaffold-stage', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-dsh-csrf-token': csrf },
+        body: JSON.stringify({ preset: recipe.id, title, durationSec, renderTarget: target }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok || !data.html) {
+        toast(`导出失败：${data.error || ('HTTP ' + res.status)}`);
+        return;
+      }
+      triggerHtmlDownload(data.filename || `dsh-stage-${recipe.id}.html`, data.html);
+      toast(`已导出「${recipe.name}」舞台 HTML`);
+    } catch (err) {
+      toast(`导出失败：${err?.message || err}`);
+    }
+    return;
+  }
+  const safeEsc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeHex = (v, fb) => /^#[0-9a-fA-F]{3,8}$/.test(String(v ?? '').trim()) ? String(v).trim() : fb;
+  const safeTitle = String(title || recipe.name || recipe.id).slice(0, 120);
+  const bgHex = safeHex(recipe.bg, '#0b1020');
+  const accHex = safeHex(recipe.accent, '#38bdf8');
+  const receipt = { preset: recipe.id, technique: recipe.technique || '', renderTarget: target, artTextHint: false, colabRenderHint: target === 'colab' };
+  const metaJson = JSON.stringify({ ...receipt, schema: 'dsh.stage-scaffold.v1', durationSec, tempo: recipe.tempo || 'normal', springFeel: recipe.springFeel || 'crisp', glow: recipe.glow || 'balanced', camera: recipe.camera || 'push-in', pacing: recipe.pacing || '' })
+    .replace(/</g, '\u003c').replace(/>/g, '\u003e').replace(/&/g, '\u0026').replace(/\u2028/g, '\u2028').replace(/\u2029/g, '\u2029');
+  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8" /><meta name="dsh-stage-receipt" content="${safeEsc(JSON.stringify(receipt))}" /><title>${safeEsc(safeTitle)} · ${safeEsc(recipe.id)}</title><style>*{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;overflow:hidden;background:${bgHex};color:#f8fafc;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.orbit{position:absolute;width:360px;height:360px;border-radius:50%;border:1.5px dashed ${accHex}66;pointer-events:none}.card{position:relative;z-index:2;padding:28px 32px;border-radius:16px;border:2px solid ${accHex};background:rgba(10,15,28,.82);max-width:680px}</style></head><body><div class="orbit" id="orbitRing"></div><div class="card" id="card"><h1>${safeEsc(safeTitle)}</h1><p style="margin-top:8px;opacity:.85">${safeEsc(recipe.funPoint || recipe.pacing || '')}</p><p style="margin-top:10px;font:12px monospace">preset:${safeEsc(recipe.id)} · motion:${safeEsc(recipe.tempo || 'normal')}/${safeEsc(recipe.springFeel || 'crisp')}/${safeEsc(recipe.camera || 'push-in')} · target:${safeEsc(target)} · offline</p></div><script>var M=${metaJson};window.renderFrame=function(t){var ts=Number(t);if(!isFinite(ts)||ts<0)ts=0;var p=Math.min(1,ts/(M.durationSec||8));var c=document.getElementById('card'),o=document.getElementById('orbitRing');if(c)c.style.transform='translateY('+(Math.sin(p*Math.PI*2)*10).toFixed(2)+'px)';if(o)o.style.transform='rotate('+(p*180).toFixed(2)+'deg)';return {t:ts,progress:p,preset:M.preset,renderTarget:M.renderTarget,tempo:M.tempo,camera:M.camera};};window.renderFrame(0);${'</'}script></body></html>`;
+  triggerHtmlDownload(`dsh-stage-${recipe.id}.html`, html);
+  toast(`已用离线模式导出「${recipe.name}」舞台 HTML`);
+}
 function applyV304RecipeToBuilder(recipe) {
   if (!recipe) return;
   activeRecipe = recipe;
@@ -1285,6 +1379,13 @@ document.addEventListener('click', (e) => {
   const applyBtn = e.target.closest('[data-v304-apply]');
   if (applyBtn) {
     applyV304RecipeToBuilder(V304_DRIVE_RECIPES.find(r => r.id === applyBtn.dataset.v304Apply));
+    return;
+  }
+  const exportBtn = e.target.closest('[data-v304-export]');
+  if (exportBtn) {
+    const recipe = V304_DRIVE_RECIPES.find(r => r.id === exportBtn.dataset.v304Export);
+    if (!recipe) return;
+    exportV320RecipeStageHtml(recipe);
     return;
   }
 });

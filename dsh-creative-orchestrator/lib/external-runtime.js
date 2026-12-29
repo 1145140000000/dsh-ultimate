@@ -136,7 +136,7 @@ function runCommandAsync(command, args, { timeout, maxBuffer = MAX_OUTPUT_BYTES 
 }
 
 function normalizeHostname(rawHostname) {
-  return String(rawHostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+  return String(rawHostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '')
 }
 
 function isLoopbackHost(hostname) {
@@ -150,7 +150,7 @@ function isPrivateOrReservedHost(hostname) {
   const host = normalizeHostname(hostname)
   if (!host) return true
   if (isLoopbackHost(host)) return true
-  if (host === '0.0.0.0' || host === '::' || host === 'metadata.google.internal') return true
+  if (host === '0.0.0.0' || host === '::' || host === '0:0:0:0:0:0:0:0' || host === '0:0:0:0:0:0:0:1' || host === 'metadata.google.internal') return true
   if (host.endsWith('.local') || host.endsWith('.internal')) return true
   if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) return true
   const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
@@ -164,9 +164,15 @@ function isPrivateOrReservedHost(hostname) {
     return false
   }
   if (host.includes(':')) {
-    if (host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('::ffff:127.') || host.startsWith('::ffff:10.') || host.startsWith('::ffff:192.168.') || host.startsWith('::ffff:169.254.')) return true
-    const mapped = host.match(/^::ffff:(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+    if (host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) return true
+    const mapped = host.match(/^(?:0{1,4}:){0,5}ffff:(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/) || host.match(/^::ffff:(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
     if (mapped) return isPrivateOrReservedHost(`${mapped[1]}.${mapped[2]}.${mapped[3]}.${mapped[4]}`)
+    const mappedHex = host.match(/^(?:0{1,4}:){0,5}ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/) || host.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/)
+    if (mappedHex) {
+      const hi = parseInt(mappedHex[1], 16)
+      const lo = parseInt(mappedHex[2], 16)
+      return isPrivateOrReservedHost(`${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`)
+    }
   }
   return false
 }
@@ -290,6 +296,9 @@ export function buildGeminiCliArgs({ prompt, outputFormat = 'json', model = null
   }
   if (Array.isArray(includeDirs) && includeDirs.length > 0) {
     const dirs = includeDirs.map(d => String(d ?? '').trim()).filter(Boolean)
+    if (dirs.some(d => d.includes('\0'))) {
+      return { ok: false, error: 'includeDirs must not contain null bytes' }
+    }
     if (dirs.length > 0) args.push('--include-directories', dirs.join(','))
   }
   return { ok: true, command: 'gemini', args, outputFormat: fmt }

@@ -32,12 +32,22 @@ function jsonResponse(status, body) {
 }
 
 async function readJsonBody(request) {
+  const contentLength = Number(request.headers?.get?.('content-length'))
+  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BODY_BYTES) {
+    return { __error: 'too-large' }
+  }
   const text = await request.text()
-  if (Buffer.byteLength(text, 'utf8') > MAX_JSON_BODY_BYTES) return undefined
+  if (Buffer.byteLength(text, 'utf8') > MAX_JSON_BODY_BYTES) {
+    return { __error: 'too-large' }
+  }
   try {
-    return JSON.parse(text)
+    const parsed = JSON.parse(text)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { __error: 'malformed' }
+    }
+    return parsed
   } catch {
-    return undefined
+    return { __error: 'malformed' }
   }
 }
 
@@ -129,7 +139,10 @@ export function createSvgMotionBridge(settings, options = {}) {
       const rejection = guard(request)
       if (rejection !== undefined) return rejection
       const body = await readJsonBody(request)
-      if (body === undefined) {
+      if (body?.__error === 'too-large') {
+        return jsonResponse(413, { ok: false, code: 'payload-too-large', message: 'JSON body exceeds 64 KiB limit' })
+      }
+      if (body?.__error === 'malformed' || body === undefined) {
         return jsonResponse(400, { ok: false, code: 'malformed', message: 'malformed JSON body' })
       }
       return jsonResponse(200, await run(body))

@@ -28,11 +28,24 @@ export function buildWebhookPayload({
 
 
 function isBlockedSsrfHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '')
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '')
   if (!h) return true
-  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true
-  if (h === '::1' || h === '0:0:0:0:0:0:0:1' || h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd')) return true
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h === 'metadata.google.internal') return true
+  if (h === '::' || h === '::1' || h === '0:0:0:0:0:0:0:0' || h === '0:0:0:0:0:0:0:1' || h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd')) return true
+  const v4Mapped = /^(?:0{1,4}:){0,5}ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(h) || /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(h)
+  if (v4Mapped) return isBlockedSsrfHost(v4Mapped[1])
+  const v4MappedHex = /^(?:0{1,4}:){0,5}ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h) || /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h)
+  if (v4MappedHex) {
+    const hi = parseInt(v4MappedHex[1], 16)
+    const lo = parseInt(v4MappedHex[2], 16)
+    return isBlockedSsrfHost(`${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`)
+  }
   if (h === '0.0.0.0' || h.startsWith('127.') || h.startsWith('169.254.') || h.startsWith('10.') || h.startsWith('192.168.')) return true
+  const m100 = /^100\.(\d+)\./.exec(h)
+  if (m100) {
+    const second = Number(m100[1])
+    if (second >= 64 && second <= 127) return true
+  }
   const m172 = /^172\.(\d+)\./.exec(h)
   if (m172) {
     const second = Number(m172[1])
@@ -53,6 +66,9 @@ export async function sendRenderWebhook({
   allowPrivateNetwork = false,
 } = {}) {
   const urlStr = String(webhookUrl || '').trim()
+  if (/[\u0000-\u001f\u007f]/.test(urlStr)) {
+    return { ok: false, code: 'invalid-webhook-url', error: 'webhookUrl must not contain control characters' }
+  }
   if (!/^https?:\/\//i.test(urlStr)) {
     return { ok: false, code: 'invalid-webhook-url', error: 'webhookUrl must start with http:// or https://' }
   }
@@ -74,9 +90,17 @@ export async function sendRenderWebhook({
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
+      ...(allowPrivateNetwork ? {} : { redirect: 'manual' }),
     })
+    if (!allowPrivateNetwork && resp.status >= 300 && resp.status < 400) {
+      return { ok: false, code: 'ssrf-redirect-blocked', status: resp.status, provider, error: `Refusing redirect from webhook target (HTTP ${resp.status})` }
+    }
     return { ok: resp.ok, status: resp.status, provider, payload }
   } catch (err) {
-    return { ok: false, code: 'webhook-failed', error: String(err.message || err), provider }
+    const rawMsg = String(err.message || err)
+    const redacted = rawMsg.split(urlStr).join(`${parsedUrl.origin}/[redacted]`).replace(/https?:\/\/[^\s"'<>]+/gi, m => {
+      try { return `${new URL(m).origin}/[redacted]` } catch { return '[redacted-url]' }
+    })
+    return { ok: false, code: 'webhook-failed', error: redacted, provider }
   }
 }

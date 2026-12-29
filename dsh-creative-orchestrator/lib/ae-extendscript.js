@@ -57,6 +57,15 @@ function escapeJsxString(str) {
     .replace(/"/g, '\\"')
     .replace(/\r/g, '\\r')
     .replace(/\n/g, '\\n')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+    .replace(/\0/g, '\\0')
+}
+
+function finiteClamp(val, fallback, min, max) {
+  const n = Number(val)
+  const safe = Number.isFinite(n) ? n : fallback
+  return Math.max(min, Math.min(max, safe))
 }
 
 function buildOutputModuleTemplateJsx(outputPath, outputModuleTemplate = '') {
@@ -85,9 +94,13 @@ function buildSaveProjectJsx(saveProjectPath = '') {
 
 function hexToAeRgb(hex = '#ffffff') {
   const clean = String(hex || '#ffffff').replace(/^#/, '')
-  const r = ((parseInt(clean.slice(0, 2) || 'ff', 16) || 255) / 255).toFixed(4)
-  const g = ((parseInt(clean.slice(2, 4) || 'ff', 16) || 255) / 255).toFixed(4)
-  const b = ((parseInt(clean.slice(4, 6) || 'ff', 16) || 255) / 255).toFixed(4)
+  const parseChan = (slice, fb) => {
+    const n = parseInt(slice, 16)
+    return (Number.isFinite(n) ? Math.max(0, Math.min(255, n)) : fb) / 255
+  }
+  const r = parseChan(clean.slice(0, 2), 255).toFixed(4)
+  const g = parseChan(clean.slice(2, 4), 255).toFixed(4)
+  const b = parseChan(clean.slice(4, 6), 255).toFixed(4)
   return `[${r}, ${g}, ${b}]`
 }
 
@@ -108,10 +121,10 @@ export function buildAeExtendScript({
   outputModuleTemplate = '',
   saveProjectPath = '',
 } = {}) {
-  const w = Math.max(64, Math.min(7680, Number(width) || 1920))
-  const h = Math.max(64, Math.min(4320, Number(height) || 1080))
-  const r = Math.max(1, Math.min(120, Number(fps) || 30))
-  const dur = Math.max(0.5, Math.min(600, Number(durationSec) || 6))
+  const w = finiteClamp(width, 1920, 64, 7680)
+  const h = finiteClamp(height, 1080, 64, 4320)
+  const r = finiteClamp(fps, 30, 1, 120)
+  const dur = finiteClamp(durationSec, 6, 0.5, 600)
   const fx = AE_POST_FX_PRESETS[postFx] || AE_POST_FX_PRESETS.halation
   const safeComp = escapeJsxString(compName)
   const safeTitle = escapeJsxString(title)
@@ -274,7 +287,7 @@ export function buildAeRenderCommand({
   return {
     bin: String(aerenderPath),
     args,
-    command: `${aerenderPath} ${args.map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' ')}`,
+    command: `${aerenderPath} ${args.map(a => (/[\s"\\]/.test(a) ? `"${a.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : a)).join(' ')}`,
   }
 }
 
@@ -321,10 +334,10 @@ export function buildAeEditTimelineScript({
   if (!list.length) {
     return { ok: false, error: 'clips must contain at least 1 clip' }
   }
-  const w = Math.max(64, Math.min(7680, Number(width) || 1920))
-  const h = Math.max(64, Math.min(4320, Number(height) || 1080))
-  const r = Math.max(1, Math.min(120, Number(fps) || 30))
-  const safeBpm = Math.max(40, Math.min(240, Number(bpm) || 128))
+  const w = finiteClamp(width, 1920, 64, 7680)
+  const h = finiteClamp(height, 1080, 64, 4320)
+  const r = finiteClamp(fps, 30, 1, 120)
+  const safeBpm = finiteClamp(bpm, 128, 40, 240)
   const beatSec = 60 / safeBpm
   const defaultCutSec = Math.max(0.6, Number((beatSec * Math.max(1, Number(beatsPerCut) || 4)).toFixed(3)))
   const safeTrans = AE_EDIT_TRANSITIONS.includes(transition) ? transition : 'whip-pan'
@@ -527,14 +540,14 @@ export function buildAeMultiCompRenderQueueSnippet(comps = []) {
   const sanitized = rows
     .filter(c => c && typeof c.name === 'string' && c.name.trim())
     .map(c => {
-      const safeName = escapeJsxString(c.name.trim())
-      const rawOut = String(c.outputPath || `${c.name.trim()}.mov`)
+      const cleanName = c.name.trim().replace(/\0/g, '')
+      const rawOut = String(c.outputPath || `${cleanName}.mov`).replace(/\0/g, '')
       const safeOutPath = rawOut
         .replace(/\\/g, '/')
         .split('/')
         .filter(seg => seg && seg !== '..' && seg !== '.')
         .join('/')
-      return { name: safeName, outputPath: escapeJsxString(safeOutPath || 'output.mov') }
+      return { name: cleanName, outputPath: safeOutPath || 'output.mov' }
     })
   const lines = [
     '(function(){',

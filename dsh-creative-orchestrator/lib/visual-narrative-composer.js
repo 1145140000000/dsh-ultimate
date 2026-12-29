@@ -149,7 +149,8 @@ const clamp01 = x => Math.max(0, Math.min(1, x));
 const easeOutCubic = x => 1 - Math.pow(1 - clamp01(x), 3);
 const easeInOutCubic = x => { const t = clamp01(x); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 const easeSpring = x => { const t = clamp01(x); return 1 - Math.exp(-6.5 * t) * Math.cos(10.5 * t); };
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeSvgHref = u => { const s = String(u ?? '').trim(); return (/^(https?:|data:image\\/)/i.test(s) || /^\\/(?!\\/)/.test(s) || s.startsWith('./')) ? esc(s) : ''; };
 
 // Deterministic seeded particles (background depth accent only, never the sole subject)
 const PARTICLES = Array.from({ length: 24 }, (_, i) => {
@@ -271,7 +272,7 @@ function renderMode(shot, p, t, audio) {
       return \`<line x1="\${(Math.cos(ang) * r1).toFixed(1)}" y1="\${(Math.sin(ang) * r1).toFixed(1)}" x2="\${(Math.cos(ang) * r2).toFixed(1)}" y2="\${(Math.sin(ang) * r2).toFixed(1)}" stroke="\${i % 3 === 0 ? P_ACC : P_INK}" stroke-opacity="\${i % 3 === 0 ? 0.85 : 0.3}" stroke-width="\${i % 3 === 0 ? 2.5 : 1.2}"/>\`;
     }).join('');
     const specimen = shot.content.mediaUri
-      ? \`<image href="\${esc(shot.content.mediaUri)}" x="-175" y="-175" width="350" height="350" preserveAspectRatio="xMidYMid meet" filter="url(#studio-shadow)"/>\`
+      ? \`<image href="\${safeSvgHref(shot.content.mediaUri)}" x="-175" y="-175" width="350" height="350" preserveAspectRatio="xMidYMid meet" filter="url(#studio-shadow)"/>\`
       : \`<g filter="url(#studio-shadow)">
           <rect x="-132" y="-132" width="264" height="264" rx="44" fill="url(#studio-bevel)" stroke="\${P_ACC}" stroke-width="2.5" transform="rotate(\${(p * 18 - 9).toFixed(2)})"/>
           <rect x="-92" y="-92" width="184" height="184" rx="30" fill="\${P_BG}" stroke="\${P_INK}" stroke-opacity="0.35" stroke-width="1.5" transform="rotate(\${(-p * 12 + 6).toFixed(2)})"/>
@@ -310,7 +311,7 @@ function renderMode(shot, p, t, audio) {
     const lx = Math.round(splitX * 0.12), lw = Math.round(splitX * 0.76);
     const rx = Math.round(splitX + (W - splitX) * 0.12), rw = Math.round((W - splitX) * 0.76);
     const leftVisual = shot.content.mediaUri
-      ? \`<image href="\${esc(shot.content.mediaUri)}" x="\${lx + 16}" y="395" width="\${lw - 32}" height="310" preserveAspectRatio="xMidYMid slice"/>\`
+      ? \`<image href="\${safeSvgHref(shot.content.mediaUri)}" x="\${lx + 16}" y="395" width="\${lw - 32}" height="310" preserveAspectRatio="xMidYMid slice"/>\`
       : \`<rect x="\${lx + 32}" y="420" width="\${lw - 64}" height="18" rx="9" fill="\${P_INK}" fill-opacity="0.28"/>
          <rect x="\${lx + 32}" y="464" width="\${Math.round((lw - 64) * 0.65)}" height="18" rx="9" fill="\${P_INK}" fill-opacity="0.18"/>\`;
     return \`
@@ -356,11 +357,12 @@ function renderMode(shot, p, t, audio) {
 
   if (mode === 'data-visualization') {
     const hasMetrics = Boolean(shot.content.hasVerifiedMetrics && Array.isArray(shot.content.metrics));
-    const vals = hasMetrics ? shot.content.metrics : shot.content.nodes.map((_, idx) => (idx + 1) * 20);
+    const rawVals = hasMetrics ? shot.content.metrics : shot.content.nodes.map((_, idx) => (idx + 1) * 20);
+    const vals = rawVals.length ? rawVals.map(v => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; }) : [20, 40, 60];
     const baseX = 240, baseY = 820, chartW = 1440, chartH = 420;
     const step = chartW / vals.length;
     const bars = vals.map((v, i) => {
-      const h = Math.round((v / 100) * chartH * e2);
+      const h = Math.round((Math.min(100, v) / 100) * chartH * e2);
       const x = Math.round(baseX + i * step + 30);
       const y = baseY - h;
       const label = hasMetrics ? (Math.round(v * e2) + '%') : esc(shot.content.nodes[i] || ('Phase 0' + (i + 1)));
@@ -410,7 +412,7 @@ function renderMode(shot, p, t, audio) {
 
   if (mode === 'annotated-callout') {
     const mediaLayer = shot.content.mediaUri
-      ? \`<image href="\${esc(shot.content.mediaUri)}" x="620" y="340" width="620" height="440" preserveAspectRatio="xMidYMid slice"/>\`
+      ? \`<image href="\${safeSvgHref(shot.content.mediaUri)}" x="620" y="340" width="620" height="440" preserveAspectRatio="xMidYMid slice"/>\`
       : \`<rect x="650" y="370" width="560" height="380" rx="14" fill="url(#studio-bevel)" opacity="0.5"/>
          <path d="M740,650 L870,510 L990,590 L1140,430" fill="none" stroke="\${P_ACC}" stroke-width="5" stroke-linecap="round"/>\`;
     return \`<rect x="0" y="0" width="\${W}" height="\${H}" fill="\${P_SURF}"/>\${parallaxBackdrop(t, p)}
@@ -459,7 +461,7 @@ function renderMode(shot, p, t, audio) {
     if (shot.content.mediaUri) {
       const mediaEl = shot.content.mediaType === 'video'
         ? \`<foreignObject x="0" y="0" width="\${W}" height="\${H}"><video xmlns="http://www.w3.org/1999/xhtml" src="\${esc(shot.content.mediaUri)}" muted="true" playsinline="true" style="width:100%;height:100%;object-fit:cover"></video></foreignObject>\`
-        : \`<image href="\${esc(shot.content.mediaUri)}" x="-24" y="-24" width="\${W + 48}" height="\${H + 48}" preserveAspectRatio="xMidYMid slice"/>\`;
+        : \`<image href="\${safeSvgHref(shot.content.mediaUri)}" x="-24" y="-24" width="\${W + 48}" height="\${H + 48}" preserveAspectRatio="xMidYMid slice"/>\`;
       return \`<rect x="0" y="0" width="\${W}" height="\${H}" fill="\${P_BG}"/>
         <g transform="translate(\${(W * 0.5 + panX).toFixed(1)},\${(H * 0.5 + panY).toFixed(1)}) scale(\${zoom.toFixed(4)}) translate(\${-W * 0.5},\${-H * 0.5})">
           \${mediaEl}

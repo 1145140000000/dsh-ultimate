@@ -32,9 +32,9 @@ test('v29 blender multi-pass emits viewLook, OPEN_EXR_MULTILAYER, Light Groups, 
   assert.match(script, /key_obj\.lightgroup = 'Key'/)
   assert.match(script, /scene\.world\.lightgroup = 'World'/)
   assert.match(script, /CompositorNodeMixRGB/)
-  assert.match(script, /"Key":1\.32/)
-  assert.match(script, /"Rim":1\.2/)
-  assert.match(script, /"World":0\.64/)
+  assert.match(script, /"Key":\s*1\.32/)
+  assert.match(script, /"Rim":\s*1\.2/)
+  assert.match(script, /"World":\s*0\.64/)
 
   const tmpPy = join(tmpdir(), `dsh-v29-blender-check-${Date.now()}.py`)
   writeFileSync(tmpPy, script, 'utf8')

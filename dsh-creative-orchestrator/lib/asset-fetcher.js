@@ -91,7 +91,7 @@ export function isBlockedIpAddress(rawIp, options = {}) {
 }
 
 function isBlockedHostname(hostname, options = {}) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '')
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '')
   if (!h || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return true
   if (isIP(h)) return isBlockedIpAddress(h, options)
   return false
@@ -232,15 +232,24 @@ export async function fetchPublicAssetToMediaRoot({
     throw new Error('no accessible directory found in configured mediaRoots')
   }
 
-  const targetDir = outputDir ? resolve(String(outputDir)) : join(validRoot, 'fetched-assets')
+  const rawOutDir = outputDir ? String(outputDir) : ''
+  if (rawOutDir.includes('\0')) {
+    throw new Error('outputDir must not contain null bytes')
+  }
+  const resolvedRoots = roots.map(r => resolve(r))
+  const targetDir = rawOutDir ? resolve(rawOutDir) : join(validRoot, 'fetched-assets')
+  if (!canonRoots.some(r => r && inside(r, targetDir)) && !resolvedRoots.some(r => inside(r, targetDir))) {
+    throw new Error(`outputDir escapes configured mediaRoots: ${targetDir}`)
+  }
   await mkdir(targetDir, { recursive: true })
   const canonDir = await realpath(targetDir)
   if (!canonRoots.some(r => r && inside(r, canonDir))) {
     throw new Error(`outputDir escapes configured mediaRoots: ${targetDir}`)
   }
 
-  const boundedTimeout = Math.max(2000, Math.min(60000, Number(timeoutMs) || 20000))
-  const redirectCap = Math.max(0, Math.min(10, Number(maxRedirects) || 5))
+  const boundedTimeout = Math.max(2000, Math.min(60000, Number.isFinite(Number(timeoutMs)) ? Number(timeoutMs) : 20000))
+  const redirectCap = Math.max(0, Math.min(10, Number.isFinite(Number(maxRedirects)) ? Math.trunc(Number(maxRedirects)) : 5))
+  const boundedMaxBytes = Math.max(1, Math.min(200 * 1024 * 1024, Number.isFinite(Number(maxBytes)) ? Math.trunc(Number(maxBytes)) : 10 * 1024 * 1024))
   const usePinnedTransport = fetchImpl === globalThis.fetch
   let res = null
   for (let hop = 0; hop <= redirectCap; hop++) {
@@ -279,13 +288,15 @@ export async function fetchPublicAssetToMediaRoot({
     throw new Error(`unsupported asset content-type: ${rawCt}`)
   }
 
-  const buf = await readResponseWithLimit(res, maxBytes)
+  const buf = await readResponseWithLimit(res, boundedMaxBytes)
   if (buf.length < 1) throw new Error('fetched asset is empty')
 
   const sha256 = createHash('sha256').update(buf).digest('hex')
   const inferredExt = MIME_TO_EXT[rawCt] || extname(currentUrl.pathname) || '.bin'
-  const rawName = String(filename || `asset-${sha256.slice(0, 12)}${inferredExt}`).replace(/[^a-zA-Z0-9._-]/g, '_')
-  const safeName = extname(rawName) ? rawName : `${rawName}${inferredExt}`
+  const rawName = String(filename || `asset-${sha256.slice(0, 12)}${inferredExt}`).replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+$/, `asset-${sha256.slice(0, 12)}`)
+  const safeName = (rawName === '' || rawName === '.' || rawName === '..')
+    ? `asset-${sha256.slice(0, 12)}${inferredExt}`
+    : (extname(rawName) ? rawName : `${rawName}${inferredExt}`)
   const filePath = join(canonDir, safeName)
 
   // Guard against pre-existing symlink and write atomically via unique wx temp file

@@ -245,6 +245,11 @@ export function renderChatUiHtml({
   const compiled = buildChatTimelineScript(events)
   const badgeText = modelBadge || theme.defaultModelBadge
   const payloadJson = JSON.stringify({ theme, contactName, badgeText, compiled })
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">

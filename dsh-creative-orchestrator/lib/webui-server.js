@@ -38,6 +38,8 @@ import { createLoopRoundPlan } from './multi-ai-loop.js'
 
 import { sendRenderWebhook } from './im-notifier.js'
 import { STUDIO_RULE_TOGGLES, RULE_PRESETS, setRuleToggle, applyRulePreset } from './rules-and-prompts.js'
+import { upsertCliRun, readCliRuns, resolveEffectiveSwitchState } from './cli-run-tracker.js'
+import { listShowcaseRecipes, buildScaffoldStageHtml } from './stage-scaffold.js'
 import {
   getStudioConfig,
   loadStudioConfig,
@@ -351,6 +353,9 @@ export async function startCreativeWebUiServer({
     '/api/studio/notify-webhook',
     '/api/studio/update',
     '/api/studio/cli-runs/prune',
+    '/api/studio/cli-runs',
+    '/api/studio/scaffold-stage',
+    '/api/studio/frame-review/export',
   ])
 
   const server = createServer(async (req, res) => {
@@ -396,7 +401,8 @@ export async function startCreativeWebUiServer({
         if (!resources.ok) {
           res.writeHead(503, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
           if (req.method === 'HEAD') { res.end(); return }
-          res.end(`<!doctype html><html><body style="font-family:sans-serif;padding:24px;background:#0f172a;color:#f8fafc"><h1>503 Studio UI Unavailable</h1><p>${resources.error}</p><p>${resources.remediation}</p></body></html>`)
+          const escH = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+          res.end(`<!doctype html><html><body style="font-family:sans-serif;padding:24px;background:#0f172a;color:#f8fafc"><h1>503 Studio UI Unavailable</h1><p>${escH(resources.error)}</p><p>${escH(resources.remediation)}</p></body></html>`)
           return
         }
         const html = loadDashboardHtml(resources, csrfToken)
@@ -555,6 +561,7 @@ export async function startCreativeWebUiServer({
             }
             let parsed = {}
             try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { json(res, 400, { ok: false, error: 'request body must be a JSON object' }); return }
             const action = String(parsed.action || 'check')
             let result
             if (action === 'apply') result = await updater?.apply?.({ includeNotes: true, dryRun: parsed.dryRun === true, force: parsed.force === true, allowPrerelease: parsed.allowPrerelease === true, timeoutMs: parsed.timeoutMs })
@@ -699,7 +706,12 @@ export async function startCreativeWebUiServer({
           videoUrl: url.searchParams.get('video') || '',
           videoLabel: url.searchParams.get('label') || 'DSH 审片标注台',
         })
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+        })
         res.end(htmlPage)
         return
       }
@@ -713,7 +725,10 @@ export async function startCreativeWebUiServer({
         }
         let payload = {}
         try { payload = rawBody ? JSON.parse(rawBody) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON body' }); return }
-        const built = buildStructuredReviewPrompt(payload.annotations || [], { videoLabel: payload.videoLabel || '未命名成片' })
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) { json(res, 400, { ok: false, error: 'request body must be a JSON object' }); return }
+        if (payload.annotations !== undefined && !Array.isArray(payload.annotations)) { json(res, 400, { ok: false, error: 'annotations must be an array' }); return }
+        const videoLabel = typeof payload.videoLabel === 'string' && payload.videoLabel.trim() ? payload.videoLabel.trim().slice(0, 200) : '未命名成片'
+        const built = buildStructuredReviewPrompt(payload.annotations || [], { videoLabel })
         json(res, 200, built)
         return
       }
@@ -808,7 +823,7 @@ export async function startCreativeWebUiServer({
           const resPreset = applyRulePreset(presetId)
           if (!resPreset) { json(res, 400, { ok: false, error: `unknown preset: ${presetId}` }); return }
           updateStudioConfig({ rules: resPreset.applied }, resolvedDataRoot)
-          json(res, 200, { ok: true, preset: resPreset.presetId, presets: Object.values(RULE_PRESETS).map(p => ({ id: p.id, label: p.label, description: p.description })), rules: Object.values(STUDIO_RULE_TOGGLES) })
+          json(res, 200, { ok: true, preset: resPreset.presetId, presets: Object.values(RULE_PRESETS).map(p => ({ id: p.id, label: p.label, description: p.description })), rules: Object.values(STUDIO_RULE_TOGGLES), effectiveSwitches: resolveEffectiveSwitchState(getStudioConfig(), STUDIO_RULE_TOGGLES) })
           return
         }
         const ruleId = url.searchParams.get('id')
@@ -819,7 +834,7 @@ export async function startCreativeWebUiServer({
           setRuleToggle(ruleId, nextEnabled)
           persistRuleToggle(ruleId, nextEnabled, resolvedDataRoot)
         }
-        json(res, 200, { ok: true, presets: Object.values(RULE_PRESETS).map(p => ({ id: p.id, label: p.label, description: p.description })), rules: Object.values(STUDIO_RULE_TOGGLES) })
+        json(res, 200, { ok: true, presets: Object.values(RULE_PRESETS).map(p => ({ id: p.id, label: p.label, description: p.description })), rules: Object.values(STUDIO_RULE_TOGGLES), effectiveSwitches: resolveEffectiveSwitchState(getStudioConfig(), STUDIO_RULE_TOGGLES) })
         return
       }
 
@@ -833,15 +848,16 @@ export async function startCreativeWebUiServer({
           }
           let parsed = {}
           try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { json(res, 400, { ok: false, error: 'request body must be a JSON object' }); return }
           try {
             const updated = updateStudioConfig(parsed, resolvedDataRoot)
-            json(res, 200, { ok: true, config: updated })
+            json(res, 200, { ok: true, config: updated, effectiveSwitches: resolveEffectiveSwitchState(updated, STUDIO_RULE_TOGGLES) })
           } catch (err) {
             json(res, 400, { ok: false, error: err?.message || String(err) })
           }
           return
         }
-        json(res, 200, { ok: true, config: getStudioConfig() })
+        { const cfg = getStudioConfig(); json(res, 200, { ok: true, config: cfg, effectiveSwitches: resolveEffectiveSwitchState(cfg, STUDIO_RULE_TOGGLES) }) }
         return
       }
 
@@ -893,6 +909,97 @@ export async function startCreativeWebUiServer({
           { id: 'rules', title: '规则与提示词开关', status: 'done', detail: `已启用 ${Object.values(STUDIO_RULE_TOGGLES).filter(r => r.enabled).length} / ${Object.keys(STUDIO_RULE_TOGGLES).length} 项` },
         ]
         json(res, 200, { ok: true, steps, doctor: diag, config: cfg })
+        return
+      }
+
+      if (path === '/api/studio/scaffold-stage') {
+        if (reqMethod !== 'POST') {
+          json(res, 405, { ok: false, error: 'scaffold-stage requires POST with csrf token' }, { allow: 'POST' })
+          return
+        }
+        let body = ''
+        for await (const chunk of req) {
+          body += chunk
+          if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+        }
+        let parsed = {}
+        try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          json(res, 400, { ok: false, error: 'request body must be a JSON object' })
+          return
+        }
+        const presetId = String(parsed.preset || '').trim()
+        const recipes = listShowcaseRecipes()
+        const recipe = recipes.find(r => r.id === presetId)
+        if (!recipe) {
+          json(res, 400, { ok: false, error: `unknown preset: ${presetId || '(empty)'}` })
+          return
+        }
+        loadStudioConfig(resolvedDataRoot, STUDIO_RULE_TOGGLES)
+        const sw = resolveEffectiveSwitchState(getStudioConfig(), STUDIO_RULE_TOGGLES)
+        const renderTarget = String(parsed.renderTarget || parsed.target || sw.renderTarget || 'local').toLowerCase()
+        try {
+          const rawMotionProfile = parsed.motionProfile !== undefined && parsed.motionProfile !== null && parsed.motionProfile !== ''
+            ? String(parsed.motionProfile)
+            : undefined
+          const html = buildScaffoldStageHtml(recipe, {
+            title: parsed.title,
+            renderTarget,
+            durationSec: parsed.durationSec || parsed.duration,
+            motionProfile: rawMotionProfile,
+            artTextHint: sw.artTextHint.enabled,
+            colabRenderHint: sw.colabRenderHint.enabled,
+          })
+          json(res, 200, {
+            ok: true,
+            preset: recipe.id,
+            technique: recipe.technique,
+            renderTarget,
+            ...(rawMotionProfile ? { motionProfile: rawMotionProfile } : {}),
+            artTextHint: sw.artTextHint.enabled,
+            colabRenderHint: sw.colabRenderHint.enabled,
+            filename: `dsh-stage-${recipe.id}.html`,
+            html,
+          })
+        } catch (err) {
+          json(res, 400, { ok: false, error: err?.message || String(err) })
+        }
+        return
+      }
+
+      if (path === '/api/studio/cli-runs') {
+        loadStudioConfig(resolvedDataRoot, STUDIO_RULE_TOGGLES)
+        const cfg = getStudioConfig()
+        const effectiveSwitches = resolveEffectiveSwitchState(cfg, STUDIO_RULE_TOGGLES)
+        if (reqMethod === 'POST') {
+          let body = ''
+          for await (const chunk of req) {
+            body += chunk
+            if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+          }
+          let parsed = {}
+          try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { json(res, 400, { ok: false, error: 'request body must be a JSON object' }); return }
+          try {
+            const run = await upsertCliRun(resolvedDataRoot, parsed, {
+              defaults: {
+                artTextHint: effectiveSwitches.artTextHint.enabled,
+                colabRenderHint: effectiveSwitches.colabRenderHint.enabled,
+                renderTarget: effectiveSwitches.renderTarget,
+              },
+            })
+            json(res, 200, { ok: true, run, effectiveSwitches })
+          } catch (err) {
+            json(res, 400, { ok: false, error: err?.message || String(err) })
+          }
+          return
+        }
+        const rawRuns = await readCliRuns(resolvedDataRoot)
+        json(res, 200, {
+          ok: true,
+          runs: rawRuns.map(x => resolveCliRunDisplayStatus(x)),
+          effectiveSwitches,
+        })
         return
       }
 
@@ -990,10 +1097,28 @@ export async function startCreativeWebUiServer({
 
       if (path === '/api/studio/notify-webhook') {
         if (reqMethod !== 'POST') { json(res, 405, { ok: false, error: 'notify-webhook requires POST with csrf token' }, { allow: 'POST' }); return }
-        const webhookUrl = url.searchParams.get('webhookUrl') || ''
-        const provider = url.searchParams.get('provider') || 'generic'
-        const title = url.searchParams.get('title') || 'DSH Ultimate 3.0 渲染完成'
-        const outputPath = url.searchParams.get('outputPath') || ''
+        let rawBody = ''
+        for await (const chunk of req) {
+          rawBody += chunk
+          if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+        }
+        let parsed = null
+        if (rawBody.trim()) {
+          try { parsed = JSON.parse(rawBody) } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            json(res, 400, { ok: false, error: 'request body must be a JSON object' })
+            return
+          }
+        }
+        const src = parsed || {}
+        const webhookUrl = String(src.webhookUrl ?? url.searchParams.get('webhookUrl') ?? '').trim()
+        const provider = String(src.provider ?? url.searchParams.get('provider') ?? 'generic').trim() || 'generic'
+        const title = String(src.title ?? url.searchParams.get('title') ?? 'DSH Ultimate 3.0 渲染完成').trim() || 'DSH Ultimate 3.0 渲染完成'
+        const outputPath = String(src.outputPath ?? url.searchParams.get('outputPath') ?? '').trim()
+        if (!webhookUrl) {
+          json(res, 400, { ok: false, code: 'missing-webhook-url', error: 'webhookUrl is required' })
+          return
+        }
         const resHook = await sendRenderWebhook({ webhookUrl, provider, title, outputPath })
         json(res, resHook.ok ? 200 : 400, resHook)
         return
@@ -1007,12 +1132,54 @@ export async function startCreativeWebUiServer({
       }
 
       if (path === '/api/studio/media-roots') {
-        const rootsParam = url.searchParams.get('roots')
-        if (rootsParam !== null && typeof bridge.setMediaRoots === 'function') {
-          if (reqMethod !== 'POST') { json(res, 405, { ok: false, error: 'setMediaRoots requires POST with csrf token' }, { allow: 'POST' }); return }
-          const roots = rootsParam.split(',').map(s => s.trim()).filter(Boolean)
-          const saved = await bridge.setMediaRoots(roots)
-          json(res, 200, { ok: true, mediaRoots: saved })
+        if (reqMethod === 'POST') {
+          let rawBody = ''
+          for await (const chunk of req) {
+            rawBody += chunk
+            if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+          }
+          let parsed = null
+          if (rawBody.trim()) {
+            try { parsed = JSON.parse(rawBody) } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              json(res, 400, { ok: false, error: 'request body must be a JSON object' })
+              return
+            }
+          }
+          const rootsParam = url.searchParams.get('roots')
+          let rootsInput = null
+          if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'roots')) rootsInput = parsed.roots
+          else if (rootsParam !== null) rootsInput = rootsParam
+          if (rootsInput !== null && typeof bridge.setMediaRoots === 'function') {
+            let roots
+            if (Array.isArray(rootsInput)) {
+              if (!rootsInput.every(x => typeof x === 'string')) {
+                json(res, 400, { ok: false, error: 'roots entries must be strings' })
+                return
+              }
+              roots = rootsInput.map(s => s.trim()).filter(Boolean)
+            } else if (typeof rootsInput === 'string') {
+              roots = rootsInput.split(',').map(s => s.trim()).filter(Boolean)
+            } else {
+              json(res, 400, { ok: false, error: 'roots must be an array of strings or comma-separated string' })
+              return
+            }
+            if (roots.some(s => s.includes('\0'))) {
+              json(res, 400, { ok: false, error: 'roots entries must not contain null bytes' })
+              return
+            }
+            const saved = await bridge.setMediaRoots(roots)
+            json(res, 200, { ok: true, mediaRoots: saved })
+            return
+          }
+          if (rootsInput === null) {
+            json(res, 400, { ok: false, error: 'roots is required' })
+            return
+          }
+        }
+        const rootsParamGet = url.searchParams.get('roots')
+        if (rootsParamGet !== null && typeof bridge.setMediaRoots === 'function') {
+          json(res, 405, { ok: false, error: 'setMediaRoots requires POST with csrf token' }, { allow: 'POST' })
           return
         }
         const cur = typeof bridge.getMediaRoots === 'function' ? await bridge.getMediaRoots() : []
@@ -1068,39 +1235,56 @@ export async function startCreativeWebUiServer({
       }
 
       if (path === '/api/studio/sources') {
-        const action = url.searchParams.get('action') || ''
+        let bodyObj = null
+        if (reqMethod === 'POST') {
+          let rawBody = ''
+          for await (const chunk of req) {
+            rawBody += chunk
+            if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+          }
+          if (rawBody.trim()) {
+            try { bodyObj = JSON.parse(rawBody) } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+            if (!bodyObj || typeof bodyObj !== 'object' || Array.isArray(bodyObj)) {
+              json(res, 400, { ok: false, error: 'request body must be a JSON object' })
+              return
+            }
+          }
+        }
+        const src = bodyObj || {}
+        const action = String(src.action ?? url.searchParams.get('action') ?? '').trim()
         if (['addAudio', 'removeAudio', 'addKazumi', 'removeKazumi'].includes(action) && reqMethod !== 'POST') {
           json(res, 405, { ok: false, error: 'source mutation requires POST with csrf token' }, { allow: 'POST' }); return
         }
         let actionResult = null
         if (action === 'addAudio') {
+          const sourceUrlVal = src.sourceUrl ?? url.searchParams.get('sourceUrl') ?? undefined
           actionResult = mediaRegistry.addAudioSource({
-            name: url.searchParams.get('name') || '',
-            format: url.searchParams.get('format') || 'musicfree',
-            sourceUrl: url.searchParams.get('sourceUrl') || undefined,
+            name: String(src.name ?? url.searchParams.get('name') ?? ''),
+            format: String(src.format ?? url.searchParams.get('format') ?? 'musicfree'),
+            sourceUrl: sourceUrlVal !== undefined ? String(sourceUrlVal) : undefined,
           })
         } else if (action === 'removeAudio') {
-          actionResult = mediaRegistry.removeAudioSource(url.searchParams.get('id') || '')
+          actionResult = mediaRegistry.removeAudioSource(String(src.id ?? url.searchParams.get('id') ?? ''))
         } else if (action === 'addKazumi') {
           actionResult = mediaRegistry.addKazumiRepo({
-            id: url.searchParams.get('id') || '',
-            name: url.searchParams.get('name') || '',
-            indexUrl: url.searchParams.get('indexUrl') || '',
+            id: String(src.id ?? url.searchParams.get('id') ?? ''),
+            name: String(src.name ?? url.searchParams.get('name') ?? ''),
+            indexUrl: String(src.indexUrl ?? url.searchParams.get('indexUrl') ?? ''),
           })
         } else if (action === 'removeKazumi') {
-          actionResult = mediaRegistry.removeKazumiRepo(url.searchParams.get('id') || '')
+          actionResult = mediaRegistry.removeKazumiRepo(String(src.id ?? url.searchParams.get('id') ?? ''))
         }
-        const checkVideo = url.searchParams.get('classifyUrl')
+        const checkVideo = src.classifyUrl ?? url.searchParams.get('classifyUrl')
         const autoPolicy = evaluateAutoMusicPolicy({
           autoMusicEnabled: Boolean(STUDIO_RULE_TOGGLES.autoMusicSelect?.enabled),
-          userUploadedAudio: url.searchParams.get('userUploadedAudio') === '1',
-          userSpecifiedMusic: url.searchParams.get('userSpecifiedMusic') === '1',
+          userUploadedAudio: src.userUploadedAudio === true || src.userUploadedAudio === '1' || url.searchParams.get('userUploadedAudio') === '1',
+          userSpecifiedMusic: src.userSpecifiedMusic === true || src.userSpecifiedMusic === '1' || url.searchParams.get('userSpecifiedMusic') === '1',
         })
         json(res, actionResult && actionResult.ok === false ? 400 : 200, {
           ...mediaRegistry.snapshot(),
           actionResult,
           autoMusicPolicy: autoPolicy,
-          classifiedUrl: checkVideo ? classifyVideoPlatformUrl(checkVideo) : null,
+          classifiedUrl: checkVideo ? classifyVideoPlatformUrl(String(checkVideo)) : null,
         })
         return
       }
@@ -1115,23 +1299,40 @@ export async function startCreativeWebUiServer({
       }
 
       if (path === '/api/studio/review-notes') {
-        const action = url.searchParams.get('action') || ''
+        let bodyObj = null
+        if (reqMethod === 'POST') {
+          let rawBody = ''
+          for await (const chunk of req) {
+            rawBody += chunk
+            if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+          }
+          if (rawBody.trim()) {
+            try { bodyObj = JSON.parse(rawBody) } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+            if (!bodyObj || typeof bodyObj !== 'object' || Array.isArray(bodyObj)) {
+              json(res, 400, { ok: false, error: 'request body must be a JSON object' })
+              return
+            }
+          }
+        }
+        const src = bodyObj || {}
+        const action = String(src.action ?? url.searchParams.get('action') ?? '').trim()
         if (['add', 'resolve', 'clear'].includes(action) && reqMethod !== 'POST') {
           json(res, 405, { ok: false, error: 'review-notes mutation requires POST with csrf token' }, { allow: 'POST' }); return
         }
         if (action === 'add') {
           const created = createFrameReviewNote({
-            frame: Number(url.searchParams.get('frame') || 0),
-            fps: Number(url.searchParams.get('fps') || 30),
-            elementSelector: url.searchParams.get('elementSelector') || '',
-            sourceHint: url.searchParams.get('sourceHint') || '',
-            severity: url.searchParams.get('severity') || 'normal',
-            comment: url.searchParams.get('comment') || '',
+            frame: Number(src.frame ?? url.searchParams.get('frame') ?? 0),
+            fps: Number(src.fps ?? url.searchParams.get('fps') ?? 30),
+            elementSelector: String(src.elementSelector ?? url.searchParams.get('elementSelector') ?? ''),
+            sourceHint: String(src.sourceHint ?? url.searchParams.get('sourceHint') ?? ''),
+            severity: String(src.severity ?? url.searchParams.get('severity') ?? 'normal'),
+            comment: String(src.comment ?? url.searchParams.get('comment') ?? ''),
           })
           if (!created.ok) { json(res, 400, created); return }
           frameReviewNotes.push(created.note)
         } else if (action === 'resolve') {
-          const target = frameReviewNotes.find(n => n.id === url.searchParams.get('id'))
+          const targetId = String(src.id ?? url.searchParams.get('id') ?? '')
+          const target = frameReviewNotes.find(n => n.id === targetId)
           if (target) target.status = 'resolved'
         } else if (action === 'clear') {
           frameReviewNotes.length = 0

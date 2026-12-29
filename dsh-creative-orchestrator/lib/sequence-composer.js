@@ -782,8 +782,8 @@ export function buildSequenceTimelineHtml({
   </style></head><body>
   <div class="stage">${shotLayersHtml}<div id="miniMeter" style="position:absolute;right:24px;bottom:18px;display:flex;gap:3px;height:22px;align-items:flex-end;opacity:.55;pointer-events:none;">${Array.from({length:10},()=>`<span class="mm" style="width:3px;height:6px;background:${pal.paper};display:block;"></span>`).join("")}</div><div class="vignette"></div><div class="flash" id="flash"></div></div>
   <script>
-  const SEQ = ${JSON.stringify(seq)};
-  const PAL = ${JSON.stringify(pal)};
+  const SEQ = ${JSON.stringify(seq).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')};
+  const PAL = ${JSON.stringify(pal).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')};
   function drawHero(canvas, kind, lp, tt, isLight){
     const ctx = canvas.getContext('2d');
     const w = canvas.width, h = canvas.height, cx = w * 0.56, cy = h * 0.46;

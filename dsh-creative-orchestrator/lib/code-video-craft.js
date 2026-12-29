@@ -80,7 +80,7 @@ export const CRAFT_GUIDES = Object.freeze({
 
 export function listCraftGuides(craftId = null) {
   if (craftId) {
-    const g = CRAFT_GUIDES[craftId]
+    const g = (typeof craftId === 'string' && Object.prototype.hasOwnProperty.call(CRAFT_GUIDES, craftId)) ? CRAFT_GUIDES[craftId] : null
     if (!g) return { ok: false, error: `unknown craft guide: ${craftId}`, available: Object.keys(CRAFT_GUIDES) }
     return { ok: true, guide: clone(g) }
   }
@@ -94,7 +94,7 @@ export function buildVideoProductionSpec(input = {}) {
   const idea = String(input.idea || input.topic || '').trim()
   if (!idea) return { ok: false, error: 'idea (or topic) is required to build production spec' }
 
-  const craftId = input.craftType && CRAFT_GUIDES[input.craftType] ? input.craftType : 'motion-graphics'
+  const craftId = (typeof input.craftType === 'string' && Object.prototype.hasOwnProperty.call(CRAFT_GUIDES, input.craftType)) ? input.craftType : 'motion-graphics'
   const guide = CRAFT_GUIDES[craftId]
   const durationSec = Math.max(2, Math.min(300, Number(input.durationSec) || 12))
   const fps = Math.max(12, Math.min(60, Number(input.fps) || 30))

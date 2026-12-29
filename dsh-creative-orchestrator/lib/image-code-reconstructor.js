@@ -91,8 +91,11 @@ export function buildCodeReconstructedSceneHtml({
   }))
 
   const hasUnderlay = typeof sourceImageDataUri === 'string' && sourceImageDataUri.startsWith('data:')
-  const underlayAlpha = safeMode === 'crop-isolate' ? 1 : Math.max(0, Math.min(0.6, Number(underlayOpacity) || 0.16))
-  const tilt = Number(perspectiveTiltDeg) || 0
+  const rawUnderlay = Number(underlayOpacity)
+  const underlayAlpha = safeMode === 'crop-isolate' ? 1 : Math.max(0, Math.min(0.6, Number.isFinite(rawUnderlay) ? rawUnderlay : 0.16))
+  const rawTilt = Number(perspectiveTiltDeg)
+  const tilt = Number.isFinite(rawTilt) ? Math.max(-180, Math.min(180, rawTilt)) : 0
+  const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
   const polyClip = typeof maskClipPath === 'string' && maskClipPath.trim()
     ? maskClipPath
     : (crop ? `circle(26% at ${cropBox.xPct + cropBox.wPct / 2}% ${cropBox.yPct + cropBox.hPct / 2}%)` : 'none')
@@ -118,12 +121,12 @@ export function buildCodeReconstructedSceneHtml({
     <div class="vignette"></div>
   </div>
   <script>
-  const MODE = ${JSON.stringify(safeMode)};
-  const PAL = ${JSON.stringify(pal)};
-  const CROP = ${JSON.stringify(cropBox)};
+  const MODE = ${safeJson(safeMode)};
+  const PAL = ${safeJson(pal)};
+  const CROP = ${safeJson(cropBox)};
   const TILT = ${tilt};
-  const ELEMENTS = ${JSON.stringify(safeElements)};
-  const ROUTES = ${JSON.stringify(safeRoutes)};
+  const ELEMENTS = ${safeJson(safeElements)};
+  const ROUTES = ${safeJson(safeRoutes)};
   const DUR = ${dur};
   const bgCv = document.getElementById('bgCv');
   const bctx = bgCv.getContext('2d');

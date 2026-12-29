@@ -62,6 +62,9 @@ async function systemctlUser(args, timeout = 10000) {
 /** 脱敏：隧道 token / runId 这类长十六进制串不得出现在返回值里 */
 function maskSecrets(text) {
   return String(text)
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1<masked-token>')
+    .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b/g, '<masked-token>')
+    .replace(/([?&](?:access_token|token)=)[^&#\s]+/gi, '$1<masked-token>')
     .replace(/[a-f0-9]{24,}/gi, '<masked-id>')
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '<masked-id>')
 }
@@ -347,7 +350,10 @@ async function walk(root, budget) {
  * @param {{root: string, publicUrl?: string, port?: number}} opts
  */
 export async function productMapping(opts = {}) {
-  const rootInput = opts.root || path.join(os.homedir(), '下载')
+  const rootInput = String(opts.root || path.join(os.homedir(), '下载'))
+  if (rootInput.includes('\0')) {
+    return { ok: false, code: 'invalid-root', root: null, groups: [], note: '路径包含非法空字节。' }
+  }
   const root = path.resolve(rootInput)
 
   let stat = null
@@ -599,6 +605,9 @@ async function managedProcessAction(provider, action, opts = {}) {
   } else if (provider === 'frpc') {
     bin = 'frpc'
     const cfg = opts.configPath ? String(opts.configPath) : path.join(os.homedir(), '.dsh', 'atomstudy', 'frpc.toml')
+    if (cfg.includes('\0') || cfg.startsWith('-')) {
+      return { ok: false, provider, action, activeAfter: false, code: 'invalid-config-path', detail: 'frpc 配置文件路径非法' }
+    }
     args = ['-c', cfg]
   }
 

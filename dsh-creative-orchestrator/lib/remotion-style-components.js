@@ -31,18 +31,22 @@ export function listSceneComponentTemplates() {
   return Object.values(SCENE_COMPONENT_TEMPLATES)
 }
 
+function hasOwn(obj, key) {
+  return typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key)
+}
+
 export function resolveTemplateAndVariant(templateId = 'Hypercut2DStage', variant = null) {
   const rawId = String(templateId || 'Hypercut2DStage')
-  if (MASTER_COMPONENT_TEMPLATES[rawId]) {
+  if (hasOwn(MASTER_COMPONENT_TEMPLATES, rawId)) {
     const master = MASTER_COMPONENT_TEMPLATES[rawId]
     const validVariant = master.variants.find(v => v.id === variant)?.id || master.defaultVariant
-    const renderKey = VARIANT_TO_LEGACY[validVariant] || (master.id === 'ChatDramaStage' ? 'ChatDramaStage' : 'KineticTitleHero')
+    const renderKey = (hasOwn(VARIANT_TO_LEGACY, validVariant) && VARIANT_TO_LEGACY[validVariant]) || (master.id === 'ChatDramaStage' ? 'ChatDramaStage' : 'KineticTitleHero')
     return { masterId: master.id, variant: validVariant, renderKey, master }
   }
-  const mapped = LEGACY_TO_MASTER[rawId] || LEGACY_TO_MASTER.KineticTitleHero
+  const mapped = hasOwn(LEGACY_TO_MASTER, rawId) ? LEGACY_TO_MASTER[rawId] : LEGACY_TO_MASTER.KineticTitleHero
   const master = MASTER_COMPONENT_TEMPLATES[mapped.masterId]
   const resolvedVariant = variant && master.variants.some(v => v.id === variant) ? variant : mapped.variant
-  const renderKey = VARIANT_TO_LEGACY[resolvedVariant] || rawId
+  const renderKey = (hasOwn(VARIANT_TO_LEGACY, resolvedVariant) && VARIANT_TO_LEGACY[resolvedVariant]) || (hasOwn(SCENE_COMPONENT_TEMPLATES, rawId) ? rawId : 'KineticTitleHero')
   return { masterId: master.id, variant: resolvedVariant, renderKey, master }
 }
 
@@ -62,7 +66,7 @@ export function buildComponentSceneHtml({
   durationSec = 4,
 } = {}) {
   const { masterId, variant: resolvedVariant, renderKey, master } = resolveTemplateAndVariant(templateId, variant || props?.variant)
-  const legacyTpl = SCENE_COMPONENT_TEMPLATES[renderKey]
+  const legacyTpl = hasOwn(SCENE_COMPONENT_TEMPLATES, renderKey) ? SCENE_COMPONENT_TEMPLATES[renderKey] : null
   const baseDefaults = legacyTpl ? legacyTpl.defaultProps : master.defaultProps
   const merged = { ...baseDefaults, ...(props && typeof props === 'object' ? props : {}) }
   if (masterId === 'ChatDramaStage' && !props?.themeId) merged.themeId = resolvedVariant
@@ -86,6 +90,11 @@ export function buildComponentSceneHtml({
     heroFontPx,
     subFontPx,
   })
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
 
   // Round 8 visual framing fixes scoped strictly to affected templates so unchanged templates stay byte-identical
   const isBentoFramingTarget = renderKey === 'BentoGridSpotlight'

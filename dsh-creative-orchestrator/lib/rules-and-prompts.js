@@ -219,7 +219,7 @@ export function listRuleToggles() {
 }
 
 export function setRuleToggle(id, enabled) {
-  if (!STUDIO_RULE_TOGGLES[id]) return null
+  if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(STUDIO_RULE_TOGGLES, id)) return null
   STUDIO_RULE_TOGGLES[id].enabled = Boolean(enabled)
   return { ...STUDIO_RULE_TOGGLES[id] }
 }
@@ -234,7 +234,7 @@ export function buildDynamicDirectorPrompt({
   colabConfigured = false,
   pipelineMode = PIPELINE_MODES.GUIDED,
 } = {}) {
-  const on = (id) => Boolean(toggles?.[id]?.enabled)
+  const on = (id) => Boolean(toggles && Object.prototype.hasOwnProperty.call(toggles, id) && toggles[id]?.enabled)
   const resolvedMode = resolvePipelineMode(pipelineMode)
   const modeHeader = resolvedMode === PIPELINE_MODES.STUDIO
     ? '- **当前模式：自由工作站（studio）** — 开放全部工具与实验性渲染；UI 与 3D 质量门控仅作提示，不阻塞出片。'
@@ -408,11 +408,12 @@ export const RULE_PRESETS = {
 }
 
 export function applyRulePreset(presetId) {
+  if (typeof presetId !== 'string' || !Object.prototype.hasOwnProperty.call(RULE_PRESETS, presetId)) return null
   const preset = RULE_PRESETS[presetId]
   if (!preset) return null
   const applied = {}
   for (const [k, v] of Object.entries(preset.values)) {
-    if (STUDIO_RULE_TOGGLES[k]) {
+    if (Object.prototype.hasOwnProperty.call(STUDIO_RULE_TOGGLES, k)) {
       STUDIO_RULE_TOGGLES[k].enabled = Boolean(v)
       applied[k] = Boolean(v)
     }

@@ -121,7 +121,7 @@ export function compileBeatLockedPostFxFilter({
   enableVignette = true,
 } = {}) {
   const parts = []
-  const curveFilter = COLOR_CURVE_PRESETS[colorCurvePreset]
+  const curveFilter = (typeof colorCurvePreset === 'string' && Object.prototype.hasOwnProperty.call(COLOR_CURVE_PRESETS, colorCurvePreset)) ? COLOR_CURVE_PRESETS[colorCurvePreset] : null
   if (curveFilter) parts.push(curveFilter)
 
   const beats = (Array.isArray(beatTimes) ? beatTimes : [])
@@ -186,7 +186,7 @@ export function buildSmooth3dCameraFollowTrack(nodes = [], { curve = 'smooth-s-c
       label: String(n.label || ''),
     }))
     .sort((a, b) => a.timeSec - b.timeSec)
-  const bezier = CURVE_PRESETS[curve] || CURVE_PRESETS['smooth-s-curve']
+  const bezier = (typeof curve === 'string' && Object.prototype.hasOwnProperty.call(CURVE_PRESETS, curve)) ? CURVE_PRESETS[curve] : CURVE_PRESETS['smooth-s-curve']
   const ratio = clamp(transitionRatio, 0.15, 0.85)
 
   return function sampleCameraAt(tSec) {

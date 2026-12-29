@@ -10,7 +10,7 @@
  */
 
 import { lstat, realpath } from 'node:fs/promises'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { runProcess } from './process-supervisor.js'
 import { COLOR_CURVE_PRESETS, compileBeatLockedPostFxFilter, compileBezierSpeedRampSetpts } from './keyframe-curves.js'
 
@@ -124,9 +124,10 @@ export function buildBeatCutEditPlan({
   const safeW = evenDim(width, 1280)
   const safeH = evenDim(height, 720)
   const safeFps = Math.round(clamp(fps, 1, 120))
-  const safeBpm = Math.max(40, Math.min(240, Number(bpm) || 128))
+  const safeBpm = clamp(Number.isFinite(Number(bpm)) ? Number(bpm) : 128, 40, 240)
   const beatSec = 60 / safeBpm
-  const defaultCutSec = Math.max(0.6, Number((beatSec * Math.max(1, Number(beatsPerCut) || 4)).toFixed(3)))
+  const safeBeats = clamp(Number.isFinite(Number(beatsPerCut)) ? Number(beatsPerCut) : 4, 1, 64)
+  const defaultCutSec = Math.max(0.6, Number((beatSec * safeBeats).toFixed(3)))
   const safeSpeedRamp = VALID_SPEED_RAMPS.has(speedRamp) ? speedRamp : 'linear'
   const safeTrans = XFADE_TRANSITIONS.includes(transition) ? transition : 'circleopen'
   const rawTrans = transitionSec === 0 ? 0 : (Number.isFinite(Number(transitionSec)) ? Number(transitionSec) : 0.25)
@@ -138,9 +139,9 @@ export function buildBeatCutEditPlan({
 
   const warnings = []
   const timelineClips = list.map((c, idx) => {
-    const startSec = Math.max(0, Number(c.startSec) || 0)
-    const rawDur = Number(c.durationSec) || defaultCutSec
-    const clippedDur = Math.max(0.5, rawDur)
+    const startSec = Number.isFinite(Number(c.startSec)) ? Math.max(0, Number(c.startSec)) : 0
+    const rawDur = Number.isFinite(Number(c.durationSec)) && Number(c.durationSec) > 0 ? Number(c.durationSec) : defaultCutSec
+    const clippedDur = clamp(rawDur, 0.5, 3600)
     if (rawDur < 0.5) warnings.push(`clip[${idx}].durationSec clamped from ${rawDur} to 0.5`)
     const endSec = Number((startSec + clippedDur).toFixed(3))
     const reqRamp = c.speedRamp || safeSpeedRamp
@@ -242,9 +243,21 @@ export async function executePostEdit({
     throw new TypeError('allowedRoots must contain at least one authorized directory')
   }
   const roots = await Promise.all(allowedRoots.map(r => realpath(resolve(r))))
-  const resolvedOut = resolve(String(outputPath || ''))
+  const rawOut = String(outputPath || '').trim()
+  if (!rawOut || rawOut.includes('\0')) {
+    throw new TypeError('valid outputPath without null bytes is required')
+  }
+  const resolvedOut = resolve(rawOut)
   if (!roots.some(r => inside(r, resolvedOut))) {
     throw new Error('outputPath is outside allowedRoots')
+  }
+  const outParentCanon = await realpath(dirname(resolvedOut)).catch(() => null)
+  if (!outParentCanon || !roots.some(r => inside(r, outParentCanon))) {
+    throw new Error('outputPath parent escapes allowedRoots')
+  }
+  const outLst = await lstat(resolvedOut).catch(() => null)
+  if (outLst && outLst.isSymbolicLink()) {
+    throw new Error('outputPath must not be a symbolic link')
   }
 
   const args = [overwrite ? '-y' : '-n']

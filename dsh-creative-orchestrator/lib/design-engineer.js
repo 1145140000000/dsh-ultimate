@@ -230,7 +230,11 @@ export function composeAppleMotionHtml({
   const spec = buildGraphicDesignSpec({ topic: title, style, springPreset, durationSec, calloutCount: 2 })
   const pal = spec.palette
   const sp = spec.springPhysics
-  const totalFrames = Math.max(1, Math.ceil(durationSec * fps))
+  const safeDurationSec = Number.isFinite(Number(durationSec)) && Number(durationSec) > 0 ? Math.min(600, Number(durationSec)) : 6
+  const safeFps = Number.isFinite(Number(fps)) && Number(fps) > 0 ? Math.min(120, Math.round(Number(fps))) : 30
+  durationSec = safeDurationSec
+  fps = safeFps
+  const totalFrames = Math.max(1, Math.min(72000, Math.ceil(durationSec * fps)))
 
   const threeBand = buildThreeBandMotionCurves({ durationSec, fps, bpm })
   const frames = []
@@ -286,7 +290,7 @@ export function composeAppleMotionHtml({
   </div>
 </div>
 <script>
-const FRAMES = ${JSON.stringify(frames)};
+const FRAMES = ${JSON.stringify(frames).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')};
 const CIRC = ${circ.toFixed(2)};
 window.renderAt = (t) => {
   const idx = Math.max(0, Math.min(FRAMES.length - 1, Math.round((Number(t) || 0) * ${fps})));

@@ -95,8 +95,14 @@ export function synthesizeBeatAudio({
   cues = [],
   seed = 2026,
 } = {}) {
-  const preset = MOOD_BGM_PRESETS[mood] || MOOD_BGM_PRESETS['hype-edm']
-  const effectiveBpm = Math.max(40, Math.min(240, Number(bpm) || preset.defaultBpm))
+  const preset = (typeof mood === 'string' && Object.prototype.hasOwnProperty.call(MOOD_BGM_PRESETS, mood)) ? MOOD_BGM_PRESETS[mood] : MOOD_BGM_PRESETS['hype-edm']
+  const rawBpm = Number(bpm)
+  const effectiveBpm = Number.isFinite(rawBpm) && rawBpm > 0 ? Math.max(40, Math.min(240, rawBpm)) : preset.defaultBpm
+  const rawDur = Number(durationSec)
+  const safeDurationSec = Number.isFinite(rawDur) && rawDur > 0 ? Math.max(0.5, Math.min(600, rawDur)) : 12
+  const rawRate = Number(sampleRate)
+  sampleRate = Number.isFinite(rawRate) && rawRate > 0 ? Math.max(8000, Math.min(96000, Math.round(rawRate))) : 44100
+  durationSec = safeDurationSec
   const totalSamples = Math.max(1, Math.round(durationSec * sampleRate))
   const music = new Float64Array(totalSamples)
   const drums = new Float64Array(totalSamples)
@@ -432,7 +438,8 @@ const FALLBACK_ARRANGEMENTS = Object.freeze({
 export function buildRichFallbackBgmOptions({ mood = 'guzheng-cyber', durationSec = 15, bpm = null } = {}) {
   const safeMood = Object.prototype.hasOwnProperty.call(FALLBACK_ARRANGEMENTS, mood) ? mood : 'guzheng-cyber'
   const arr = FALLBACK_ARRANGEMENTS[safeMood]
-  const safeDur = Math.max(1, Math.min(600, Number(durationSec) || 15))
+  const rawFallbackDur = Number(durationSec)
+  const safeDur = Number.isFinite(rawFallbackDur) && rawFallbackDur > 0 ? Math.max(1, Math.min(600, rawFallbackDur)) : 15
   const safeBpm = Number.isFinite(Number(bpm)) && Number(bpm) >= 60 ? Number(bpm) : arr.bpm
   return {
     mood: safeMood,

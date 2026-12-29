@@ -407,7 +407,7 @@ const PRINCIPLE_PROFILES = Object.freeze({
 })
 
 export function buildTwelvePrinciplesSpec(profile = 'editorial-cinema') {
-  const key = PRINCIPLE_PROFILES[profile] ? profile : 'editorial-cinema'
+  const key = (typeof profile === 'string' && Object.prototype.hasOwnProperty.call(PRINCIPLE_PROFILES, profile)) ? profile : 'editorial-cinema'
   const p = PRINCIPLE_PROFILES[key]
   return {
     schemaVersion: 1,

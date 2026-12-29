@@ -1,8 +1,54 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve, relative, extname } from 'node:path'
 
 const DEFAULT_SUBFOLDERS = ['renders', 'audio', 'cutouts', 'analysis', 'logs']
 const MAX_TOOL_LOGS = 200
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+const SAFE_SUBFOLDER_RE = /^[a-zA-Z0-9._-]+$/
+
+function isPlainObject(v) {
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v)
+}
+
+function sanitizeRulesObject(raw) {
+  const out = {}
+  if (!isPlainObject(raw)) return out
+  for (const [k, v] of Object.entries(raw)) {
+    if (FORBIDDEN_KEYS.has(k) || k.includes('\0')) continue
+    if (typeof v === 'boolean') out[k] = v
+  }
+  return out
+}
+
+function sanitizeSubfolders(raw) {
+  if (!Array.isArray(raw)) return [...DEFAULT_SUBFOLDERS]
+  const clean = []
+  for (const item of raw) {
+    if (typeof item !== 'string') continue
+    const trimmed = item.trim()
+    if (!trimmed || trimmed === '.' || trimmed === '..' || trimmed.includes('..') || trimmed.includes('\0') || !SAFE_SUBFOLDER_RE.test(trimmed)) continue
+    if (!clean.includes(trimmed)) clean.push(trimmed)
+  }
+  return clean.length > 0 ? clean : [...DEFAULT_SUBFOLDERS]
+}
+
+function validateColabEndpoint(raw) {
+  const nextEndpoint = String(raw || '').trim()
+  if (!nextEndpoint) return ''
+  if (nextEndpoint.includes('\0') || /[\r\n]/.test(nextEndpoint)) {
+    throw new Error('Colab endpoint contains invalid control characters')
+  }
+  let parsed
+  try {
+    parsed = new URL(nextEndpoint)
+  } catch {
+    throw new Error('Colab endpoint must be a valid http:// or https:// URL')
+  }
+  if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) {
+    throw new Error('Colab endpoint must start with http:// or https://')
+  }
+  return nextEndpoint
+}
 let _toolLogs = []
 let _boundDataRoot = null
 let _explicitOutputDir = false
@@ -14,10 +60,20 @@ function recordStoreError(op, err) {
 }
 
 function atomicWriteJson(targetPath, data) {
+  if (String(targetPath || '').includes('\0')) {
+    throw new Error('Refusing path with null byte')
+  }
   const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`
   try {
     mkdirSync(resolve(targetPath, '..'), { recursive: true })
-    writeFileSync(tmpPath, JSON.stringify(data, null, 2) + '\n', 'utf8')
+    try {
+      if (lstatSync(targetPath).isSymbolicLink()) {
+        throw new Error('Refusing to overwrite symlinked config file')
+      }
+    } catch (statErr) {
+      if (statErr?.code !== 'ENOENT') throw statErr
+    }
+    writeFileSync(tmpPath, JSON.stringify(data, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 })
     renameSync(tmpPath, targetPath)
   } catch (err) {
     try { rmSync(tmpPath, { force: true }) } catch {}
@@ -89,18 +145,33 @@ export function loadStudioConfig(dataRoot, ruleTogglesRef = null) {
     const p = getStudioConfigPath(dataRoot)
     if (existsSync(p)) {
       const parsed = JSON.parse(readFileSync(p, 'utf8'))
-      if (parsed && typeof parsed === 'object') {
-        if (parsed.outputDir && typeof parsed.outputDir === 'string') {
+      if (isPlainObject(parsed)) {
+        const nextOutputDir = (typeof parsed.outputDir === 'string' && parsed.outputDir.trim() && !parsed.outputDir.includes('\0'))
+          ? resolve(parsed.outputDir.trim())
+          : _configState.outputDir
+        if (typeof parsed.outputDir === 'string' && parsed.outputDir.trim() && !parsed.outputDir.includes('\0')) {
           _explicitOutputDir = true
+        }
+        const parsedColab = isPlainObject(parsed.colab) ? parsed.colab : {}
+        let safeEndpoint = _configState.colab.endpoint
+        if (typeof parsedColab.endpoint === 'string') {
+          try { safeEndpoint = validateColabEndpoint(parsedColab.endpoint) } catch {}
         }
         _configState = {
           ..._configState,
-          ...parsed,
-          colab: { ..._configState.colab, ...(parsed.colab || {}) },
-          rules: { ...(_configState.rules || {}), ...(parsed.rules || {}) },
-          subfolders: Array.isArray(parsed.subfolders) && parsed.subfolders.length > 0
-            ? parsed.subfolders
-            : [...DEFAULT_SUBFOLDERS],
+          outputDir: nextOutputDir,
+          colab: {
+            ..._configState.colab,
+            enabled: parsedColab.enabled !== undefined ? Boolean(parsedColab.enabled) : _configState.colab.enabled,
+            defaultFor3d: parsedColab.defaultFor3d !== undefined ? Boolean(parsedColab.defaultFor3d) : _configState.colab.defaultFor3d,
+            preferLocalAe: parsedColab.preferLocalAe !== undefined ? Boolean(parsedColab.preferLocalAe) : _configState.colab.preferLocalAe,
+            endpoint: safeEndpoint,
+            tokenSet: parsedColab.tokenSet !== undefined ? Boolean(parsedColab.tokenSet) : _configState.colab.tokenSet,
+            notebookHint: typeof parsedColab.notebookHint === 'string' ? parsedColab.notebookHint : _configState.colab.notebookHint,
+          },
+          rules: { ...(_configState.rules || {}), ...sanitizeRulesObject(parsed.rules) },
+          subfolders: sanitizeSubfolders(parsed.subfolders),
+          updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : _configState.updatedAt,
         }
         if (ruleTogglesRef && _configState.rules) {
           for (const [k, v] of Object.entries(_configState.rules)) {
@@ -147,30 +218,36 @@ export function resolveConfiguredRenderRoot(fallbackDataRoot) {
 }
 
 export function persistRuleToggle(ruleId, enabled, dataRoot) {
-  if (!ruleId) return
+  if (!ruleId || typeof ruleId !== 'string' || FORBIDDEN_KEYS.has(ruleId) || ruleId.includes('\0')) return
   _configState.rules = { ...(_configState.rules || {}), [ruleId]: Boolean(enabled) }
   _configState.updatedAt = new Date().toISOString()
   saveConfigToDisk(dataRoot)
 }
 
 export function updateStudioConfig(patch = {}, dataRoot) {
+  if (!isPlainObject(patch)) {
+    throw new TypeError('Studio config patch must be a plain object')
+  }
   if (dataRoot) _boundDataRoot = resolve(dataRoot)
   if (patch.outputDir && typeof patch.outputDir === 'string') {
-    const nextDir = resolve(patch.outputDir.trim())
+    const rawDir = patch.outputDir.trim()
+    if (rawDir.includes('\0')) {
+      throw new Error('Refusing outputDir with null byte')
+    }
+    const nextDir = resolve(rawDir)
     const blocked = new Set(['/', '/etc', '/usr', '/bin', '/sbin', '/lib', '/lib64', '/proc', '/sys', '/dev', '/boot', '/root'])
-    if (blocked.has(nextDir) || /^[a-zA-Z]:\\(?:Windows|Program Files|System32)?$/i.test(nextDir)) {
+    let canonDir = nextDir
+    try { canonDir = realpathSync(nextDir) } catch {}
+    if (blocked.has(nextDir) || blocked.has(canonDir) || /^[a-zA-Z]:\\(?:Windows|Program Files|System32)?$/i.test(nextDir)) {
       throw new Error(`Refusing unsafe system outputDir: ${nextDir}`)
     }
     _configState.outputDir = nextDir
     _explicitOutputDir = true
     ensureOutputSubfolders(nextDir, _configState.subfolders)
   }
-  if (patch.colab && typeof patch.colab === 'object') {
+  if (patch.colab !== undefined && isPlainObject(patch.colab)) {
     const c = patch.colab
-    const nextEndpoint = c.endpoint !== undefined ? String(c.endpoint || '').trim() : _configState.colab.endpoint
-    if (nextEndpoint && !/^https?:\/\//i.test(nextEndpoint)) {
-      throw new Error('Colab endpoint must start with http:// or https://')
-    }
+    const nextEndpoint = c.endpoint !== undefined ? validateColabEndpoint(c.endpoint) : _configState.colab.endpoint
     _configState.colab = {
       ..._configState.colab,
       enabled: c.enabled !== undefined ? Boolean(c.enabled) : _configState.colab.enabled,
@@ -180,8 +257,8 @@ export function updateStudioConfig(patch = {}, dataRoot) {
       tokenSet: c.tokenSet !== undefined ? Boolean(c.tokenSet) : _configState.colab.tokenSet,
     }
   }
-  if (patch.rules && typeof patch.rules === 'object') {
-    _configState.rules = { ...(_configState.rules || {}), ...patch.rules }
+  if (patch.rules !== undefined && isPlainObject(patch.rules)) {
+    _configState.rules = { ...(_configState.rules || {}), ...sanitizeRulesObject(patch.rules) }
   }
   _configState.updatedAt = new Date().toISOString()
   saveConfigToDisk(dataRoot)
@@ -189,10 +266,11 @@ export function updateStudioConfig(patch = {}, dataRoot) {
 }
 
 export function ensureOutputSubfolders(rootDir = _configState.outputDir, subfolders = _configState.subfolders) {
+  const safeSubfolders = sanitizeSubfolders(subfolders)
   const created = []
   try {
     mkdirSync(rootDir, { recursive: true })
-    for (const sub of subfolders) {
+    for (const sub of safeSubfolders) {
       const target = join(rootDir, sub)
       if (!existsSync(target)) {
         mkdirSync(target, { recursive: true })
@@ -200,7 +278,7 @@ export function ensureOutputSubfolders(rootDir = _configState.outputDir, subfold
       }
     }
   } catch {}
-  return { rootDir, subfolders: [...subfolders], created }
+  return { rootDir, subfolders: [...safeSubfolders], created }
 }
 
 export function listMappedOutputFiles({ rootDir = _configState.outputDir, limit = 120 } = {}) {

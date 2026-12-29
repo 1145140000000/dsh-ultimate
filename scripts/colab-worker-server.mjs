@@ -14,15 +14,40 @@ import http from 'node:http'
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { createReadStream } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { createRemoteJobTracker, verifyRemotePacket } from '../dsh-creative-orchestrator/lib/remote-worker-protocol.js'
 
 const STUDIO_CLI_PATH = fileURLToPath(new URL('../dsh-creative-orchestrator/bin/dsh-studio.mjs', import.meta.url))
-const SAFE_JOB_ID_RE = /^[a-zA-Z0-9._-]+$/
+const SAFE_JOB_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/
+const MAX_BODY_BYTES = 10 * 1024 * 1024
+
+function clampFiniteInt(val, fallback, min, max) {
+  const n = Number(val)
+  if (!Number.isFinite(n)) return fallback
+  return Math.max(min, Math.min(max, Math.round(n)))
+}
+
+function redactWorkerError(message, secret) {
+  let text = String(message || 'worker-error')
+  if (secret && String(secret).length >= 4) {
+    text = text.split(String(secret)).join('[REDACTED]')
+  }
+  return text
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1[REDACTED]')
+    .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b/g, '[REDACTED]')
+    .replace(/([?&](?:access_token|token)=)[^&#\s]+/gi, '$1[REDACTED]')
+    .slice(0, 500)
+}
+
+function makeHttpError(status, message) {
+  const err = new Error(message)
+  err.statusCode = status
+  return err
+}
 
 const execFileAsync = promisify(execFile)
 
@@ -50,27 +75,46 @@ async function probeCapabilities() {
   }
 }
 
-function readJsonBody(req, maxBytes = 10 * 1024 * 1024) {
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolvePromise, reject) => {
+    const contentLength = Number(req.headers?.['content-length'])
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      reject(makeHttpError(413, 'payload too large'))
+      req.resume()
+      return
+    }
     const chunks = []
     let total = 0
+    let done = false
+    const fail = (err) => {
+      if (done) return
+      done = true
+      reject(err)
+    }
     req.on('data', chunk => {
+      if (done) return
       total += chunk.length
       if (total > maxBytes) {
-        reject(new Error('payload too large'))
+        fail(makeHttpError(413, 'payload too large'))
         req.destroy()
         return
       }
       chunks.push(chunk)
     })
     req.on('end', () => {
+      if (done) return
       try {
-        resolvePromise(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'))
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return fail(makeHttpError(400, 'invalid-json-object'))
+        }
+        done = true
+        resolvePromise(parsed)
       } catch (err) {
-        reject(err)
+        fail(makeHttpError(400, 'invalid-json'))
       }
     })
-    req.on('error', reject)
+    req.on('error', (err) => fail(makeHttpError(400, err?.message || 'request-error')))
   })
 }
 
@@ -100,15 +144,19 @@ export function createColabWorkerServer({
       try {
         body = await readJsonBody(req)
       } catch (err) {
-        return json(400, { ok: false, error: err.message })
+        const status = err?.statusCode === 413 ? 413 : 400
+        return json(status, { ok: false, error: err?.message || 'invalid-json' })
       }
       const verified = verifyRemotePacket(body, secret)
       if (!verified.ok) {
         return json(401, { ok: false, error: verified.reason })
       }
       const { packet } = body
-      if (!packet?.jobId || typeof packet.jobId !== 'string' || !SAFE_JOB_ID_RE.test(packet.jobId) || packet.jobId.includes('..')) {
+      if (!packet?.jobId || typeof packet.jobId !== 'string' || !SAFE_JOB_ID_RE.test(packet.jobId) || packet.jobId.includes('..') || packet.jobId.includes('\0')) {
         return json(400, { ok: false, error: 'invalid-job-id' })
+      }
+      if (jobs.has(packet.jobId)) {
+        return json(409, { ok: false, error: 'duplicate-job-id' })
       }
       const tracker = createRemoteJobTracker(packet)
       const record = { packet, tracker, outputPath: null, sha256: null, bytes: 0 }
@@ -120,8 +168,15 @@ export function createColabWorkerServer({
         try {
           tracker.heartbeat({ nextState: 'rendering', progress: 15 })
           const baseDir = workRoot ? resolve(workRoot) : (createdTempBase = await mkdtemp(join(tmpdir(), 'dsh-colab-job-')))
-          const jobDir = join(baseDir, packet.jobId)
+          const jobDir = resolve(baseDir, packet.jobId)
+          if (!jobDir.startsWith(baseDir + sep)) {
+            throw new Error('job directory escapes workRoot')
+          }
           await mkdir(jobDir, { recursive: true })
+          const jobDirStat = await lstat(jobDir)
+          if (jobDirStat.isSymbolicLink() || !jobDirStat.isDirectory()) {
+            throw new Error('job directory must be a regular directory')
+          }
           const outFile = join(jobDir, 'output.mp4')
 
           if (typeof executeJob === 'function') {
@@ -130,19 +185,25 @@ export function createColabWorkerServer({
             const pyPath = join(jobDir, 'scene.py')
             await writeFile(pyPath, body.blenderCode, 'utf8')
             const blenderBin = process.env.DSH_BLENDER_PATH || 'blender'
-            await execFileAsync(blenderBin, ['-b', '-P', pyPath, '--', '1', String(body.totalFrames || 120), join(jobDir, 'frame_####.png')], { timeout: 1800000 })
-            await execFileAsync('ffmpeg', ['-y', '-framerate', String(body.fps || 30), '-i', join(jobDir, 'frame_%04d.png'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile], { timeout: 600000 })
+            const totalFrames = clampFiniteInt(body.totalFrames, 120, 1, 100000)
+            const fps = clampFiniteInt(body.fps, 30, 1, 240)
+            await execFileAsync(blenderBin, ['-b', '-P', pyPath, '--', '1', String(totalFrames), join(jobDir, 'frame_####.png')], { timeout: 1800000 })
+            await execFileAsync('ffmpeg', ['-y', '-framerate', String(fps), '-i', join(jobDir, 'frame_%04d.png'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile], { timeout: 600000 })
           } else if (typeof body.html === 'string' && body.html.trim()) {
             const htmlPath = join(jobDir, 'scene.html')
             await writeFile(htmlPath, body.html, 'utf8')
-            await execFileAsync(process.execPath, [STUDIO_CLI_PATH, 'render', '--html', htmlPath, '--out', outFile, '--parallel', String(process.env.DSH_RENDER_WORKERS || 4)], { timeout: 1800000 })
+            const workers = clampFiniteInt(process.env.DSH_RENDER_WORKERS, 4, 1, 64)
+            await execFileAsync(process.execPath, [STUDIO_CLI_PATH, 'render', '--html', htmlPath, '--out', outFile, '--parallel', String(workers)], { timeout: 1800000 })
           } else {
             throw new Error('job missing blenderCode, html, or custom executeJob handler')
           }
 
           tracker.heartbeat({ nextState: 'verifying', progress: 92 })
+          const st = await lstat(outFile)
+          if (st.isSymbolicLink() || !st.isFile()) {
+            throw new Error('artifact output must be a regular file')
+          }
           const buf = await readFile(outFile)
-          const st = await stat(outFile)
           record.outputPath = outFile
           record.bytes = st.size
           record.sha256 = createHash('sha256').update(buf).digest('hex')
@@ -151,7 +212,7 @@ export function createColabWorkerServer({
           if (createdTempBase) {
             await rm(createdTempBase, { recursive: true, force: true }).catch(() => {})
           }
-          tracker.heartbeat({ nextState: 'failed', err: err?.message || String(err) })
+          tracker.heartbeat({ nextState: 'failed', err: redactWorkerError(err?.message || String(err), secret) })
         }
       })
       return
@@ -173,7 +234,10 @@ export function createColabWorkerServer({
       const rec = jobs.get(jobId)
       if (!rec || !rec.outputPath) return json(404, { ok: false, error: 'artifact-not-ready' })
       try {
-        const st = await stat(rec.outputPath)
+        const st = await lstat(rec.outputPath)
+        if (st.isSymbolicLink() || !st.isFile()) {
+          return json(404, { ok: false, error: 'artifact-invalid' })
+        }
         res.writeHead(200, {
           'content-type': 'video/mp4',
           'content-length': String(st.size),

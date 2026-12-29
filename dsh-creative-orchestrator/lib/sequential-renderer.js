@@ -19,7 +19,8 @@ export function buildSequentialPhysicsTrailsHtml({
   palette = 'klein-paper',
   seed = 20261127,
 } = {}) {
-  const pal = COLOR_LOCKS[palette] || COLOR_LOCKS['klein-paper']
+  const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+  const pal = (typeof palette === 'string' && Object.prototype.hasOwnProperty.call(COLOR_LOCKS, palette)) ? COLOR_LOCKS[palette] : COLOR_LOCKS['klein-paper']
   const safeTitle = String(title || '').replace(/</g, '&lt;')
   const safeSub = String(subtitle || '').replace(/</g, '&lt;')
 
@@ -45,7 +46,7 @@ export function buildSequentialPhysicsTrailsHtml({
     r: 2.5 + rand() * 4.5,
     accent: i % 3 === 0,
   }));
-  ctx.fillStyle = ${JSON.stringify(pal.bg)};
+  ctx.fillStyle = ${safeJson(pal.bg)};
   ctx.fillRect(0, 0, ${width}, ${height});
 
   window.stepFrame = function(dt, frameIndex, audioControls){
@@ -71,14 +72,15 @@ export function buildSequentialPhysicsTrailsHtml({
 
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = p.accent ? ${JSON.stringify(pal.accent)} : ${JSON.stringify(pal.paper)};
+      ctx.fillStyle = p.accent ? ${safeJson(pal.accent)} : ${safeJson(pal.paper)};
       ctx.fill();
     }
   };
   // Random-seek fallback steps deterministically from 0 if called via renderFrame(t)
   let lastFrame = -1;
   window.renderFrame = function(t){
-    const target = Math.max(0, Math.round((Number(t) || 0) * ${fps}));
+    const numT = Number(t);
+    const target = Number.isFinite(numT) && numT > 0 ? Math.min(72000, Math.round(numT * ${fps})) : 0;
     if (target <= lastFrame) return;
     while (lastFrame < target) {
       lastFrame++;

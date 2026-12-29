@@ -206,7 +206,12 @@ export function buildWebglPostShaderBundle({
  */
 export function buildWebglPostOverlayScript(options = {}) {
   const bundle = buildWebglPostShaderBundle(options)
-  const serialized = JSON.stringify(bundle).replace(/</g, '\\u003c')
+  const serialized = JSON.stringify(bundle)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
   return `<script data-dsh-webgl-post="1">
 window.__DSH_webglPostFx=${serialized};
 window.__DSH_webglPostFxSupported=function(){

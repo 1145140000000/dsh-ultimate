@@ -48,6 +48,7 @@ export function buildToolsPanelHtml() {
     </nav>
   </header>
 
+  <div id="toolsStatusBanner" role="status" aria-live="polite" style="display:none;max-width:1180px;margin:0 auto 12px;padding:10px 14px;border-radius:10px;font-size:13px;border:1px solid #334155;"></div>
   <main class="grid">
     <section class="card">
       <h2>快速设置开关</h2>
@@ -167,9 +168,79 @@ export function buildToolsPanelHtml() {
   </main>
 
 <script>
+function showToolsStatus(msg, isError = false) {
+  const el = document.getElementById('toolsStatusBanner');
+  if (!el) return;
+  if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.style.display = 'block';
+  el.style.background = isError ? '#450a0a' : '#052e16';
+  el.style.borderColor = isError ? '#b91c1c' : '#15803d';
+  el.style.color = isError ? '#fecaca' : '#bbf7d0';
+  el.textContent = String(msg);
+}
+
+async function getJsonChecked(url, label = '读取失败', targetEl = null) {
+  let res;
+  try {
+    res = await fetch(url);
+  } catch (err) {
+    const msg = label + '：' + (err?.message || err);
+    if (targetEl) targetEl.textContent = msg;
+    showToolsStatus(msg, true);
+    return null;
+  }
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    const msg = label + '：响应不是合法 JSON（HTTP ' + res.status + '）';
+    if (targetEl) targetEl.textContent = msg;
+    showToolsStatus(msg, true);
+    return null;
+  }
+  if (!res.ok || data?.ok === false) {
+    const detail = data?.error || ('HTTP ' + res.status);
+    const msg = label + '：' + detail;
+    if (targetEl) targetEl.textContent = msg;
+    showToolsStatus(msg, true);
+    return null;
+  }
+  return data;
+}
+
+async function postJsonChecked(url, payload = null, label = '操作失败') {
+  const opts = {
+    method: 'POST',
+    headers: { 'x-dsh-csrf-token': window.__DSH_CSRF_TOKEN__ || '' },
+  };
+  if (payload !== null) {
+    opts.headers['content-type'] = 'application/json';
+    opts.body = JSON.stringify(payload);
+  }
+  let res;
+  try {
+    res = await fetch(url, opts);
+  } catch (err) {
+    const msg = label + '：' + (err?.message || err);
+    showToolsStatus(msg, true);
+    throw new Error(msg);
+  }
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (!res.ok || data?.ok === false || data?.actionResult?.ok === false) {
+    const detail = data?.actionResult?.error || data?.error || ('HTTP ' + res.status);
+    const msg = label + '：' + detail;
+    showToolsStatus(msg, true);
+    throw new Error(msg);
+  }
+  showToolsStatus('');
+  return data;
+}
+
 async function loadRules() {
-  const d = await (await fetch('/api/studio/rules')).json();
   const box = document.getElementById('rulesBox');
+  const d = await getJsonChecked('/api/studio/rules', '读取规则失败', box);
+  if (!d) return;
   box.innerHTML = '';
   (d.rules || []).forEach(r => {
     const row = document.createElement('div');
@@ -180,8 +251,18 @@ async function loadRules() {
     btn.className = r.enabled ? 'on' : '';
     btn.textContent = r.enabled ? '已开启' : '已关闭';
     btn.onclick = async () => {
-      await fetch('/api/studio/rules?id=' + encodeURIComponent(r.id) + '&enabled=' + (!r.enabled), { method: 'POST', headers: { 'x-dsh-csrf-token': window.__DSH_CSRF_TOKEN__ || '' } });
-      loadRules();
+      const prevClass = btn.className;
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      try {
+        await postJsonChecked('/api/studio/rules?id=' + encodeURIComponent(r.id) + '&enabled=' + (!r.enabled), null, '切换规则失败');
+        await loadRules();
+      } catch {
+        btn.className = prevClass;
+        btn.textContent = prevText;
+      } finally {
+        btn.disabled = false;
+      }
     };
     row.append(label, btn);
     box.appendChild(row);
@@ -190,7 +271,13 @@ async function loadRules() {
 
 async function loadSources(extra = '') {
   const isMut = extra && /action=/.test(extra);
-  const d = await (await fetch('/api/studio/sources' + extra, isMut ? { method: 'POST', headers: { 'x-dsh-csrf-token': window.__DSH_CSRF_TOKEN__ || '' } } : undefined)).json();
+  let d;
+  if (isMut) {
+    d = await postJsonChecked('/api/studio/sources' + extra, null, '音源操作失败');
+  } else {
+    d = await getJsonChecked('/api/studio/sources' + extra, '读取音源失败');
+    if (!d) return null;
+  }
   const ab = document.getElementById('audioSourcesBox');
   ab.innerHTML = '';
   const policyRow = document.createElement('div');
@@ -211,8 +298,13 @@ async function loadSources(extra = '') {
     const del = document.createElement('button');
     del.textContent = '移除';
     del.onclick = async () => {
-      await fetch('/api/studio/sources?action=removeAudio&id=' + encodeURIComponent(s.id), { method: 'POST', headers: { 'x-dsh-csrf-token': window.__DSH_CSRF_TOKEN__ || '' } });
-      loadSources();
+      del.disabled = true;
+      try {
+        await postJsonChecked('/api/studio/sources', { action: 'removeAudio', id: s.id }, '移除音源失败');
+        await loadSources();
+      } catch {
+        del.disabled = false;
+      }
     };
     row.appendChild(del);
     ab.appendChild(row);
@@ -230,8 +322,13 @@ async function loadSources(extra = '') {
       const del = document.createElement('button');
       del.textContent = '移除';
       del.onclick = async () => {
-        await fetch('/api/studio/sources?action=removeKazumi&id=' + encodeURIComponent(k.id));
-        loadSources();
+        del.disabled = true;
+        try {
+          await postJsonChecked('/api/studio/sources', { action: 'removeKazumi', id: k.id }, '移除仓库失败');
+          await loadSources();
+        } catch {
+          del.disabled = false;
+        }
       };
       row.appendChild(del);
     }
@@ -241,8 +338,9 @@ async function loadSources(extra = '') {
 }
 
 async function loadLearning() {
-  const d = await (await fetch('/api/studio/learning')).json();
   const box = document.getElementById('learnBox');
+  const d = await getJsonChecked('/api/studio/learning', '读取学习库失败', box);
+  if (!d) return;
   if (!d.notes || !d.notes.length) {
     box.innerHTML = '<div class="row"><span style="color:#94a3b8">暂无归档笔记（渲染完成后将按分类写入 .md）</span></div>';
     return;
@@ -256,8 +354,9 @@ async function loadLearning() {
     const btn = document.createElement('button');
     btn.textContent = '查看';
     btn.onclick = async () => {
-      const note = await (await fetch('/api/studio/learning?file=' + encodeURIComponent(n.relativePath))).json();
-      document.getElementById('learnPreview').textContent = note.content || '(空)';
+      const pre = document.getElementById('learnPreview');
+      const note = await getJsonChecked('/api/studio/learning?file=' + encodeURIComponent(n.relativePath), '读取笔记失败', pre);
+      if (note) pre.textContent = note.content || '(空)';
     };
     row.append(label, btn);
     box.appendChild(row);
@@ -265,18 +364,22 @@ async function loadLearning() {
 }
 
 async function loadGuide() {
-  const d = await (await fetch('/api/studio/aesthetic-guide?hasLocation=1')).json();
-  document.getElementById('guideOut').textContent = JSON.stringify({
-    workflow: d.workflow.map(w => w.step + '. ' + w.title),
-    streetViewTop1: d.streetViewPriority[0],
+  const out = document.getElementById('guideOut');
+  const d = await getJsonChecked('/api/studio/aesthetic-guide?hasLocation=1', '读取审美指南失败', out);
+  if (!d) return;
+  out.textContent = JSON.stringify({
+    workflow: (d.workflow || []).map(w => w.step + '. ' + w.title),
+    streetViewTop1: (d.streetViewPriority || [])[0] || null,
     crossEndAiPolicy: d.crossEndAiPolicy,
   }, null, 2);
 }
 
 document.getElementById('btnClassify').onclick = async () => {
   const u = document.getElementById('videoUrl').value.trim();
+  const out = document.getElementById('classifyOut');
   const d = await loadSources('?classifyUrl=' + encodeURIComponent(u));
-  document.getElementById('classifyOut').textContent = JSON.stringify(d.classifiedUrl || { ok: false }, null, 2);
+  if (!d) { out.textContent = '识别失败，请查看上方状态提示。'; return; }
+  out.textContent = JSON.stringify(d.classifiedUrl || { ok: false }, null, 2);
 };
 
 document.getElementById('btnAddSrc').onclick = async () => {
@@ -284,10 +387,12 @@ document.getElementById('btnAddSrc').onclick = async () => {
   const format = document.getElementById('srcFormat').value;
   const sourceUrl = document.getElementById('srcUrl').value.trim();
   if (!name) return;
-  await fetch('/api/studio/sources?action=addAudio&name=' + encodeURIComponent(name) + '&format=' + encodeURIComponent(format) + '&sourceUrl=' + encodeURIComponent(sourceUrl));
-  document.getElementById('srcName').value = '';
-  document.getElementById('srcUrl').value = '';
-  loadSources();
+  try {
+    await postJsonChecked('/api/studio/sources', { action: 'addAudio', name, format, sourceUrl }, '添加音源失败');
+    document.getElementById('srcName').value = '';
+    document.getElementById('srcUrl').value = '';
+    await loadSources();
+  } catch {}
 };
 
 document.getElementById('btnAddKz').onclick = async () => {
@@ -295,11 +400,13 @@ document.getElementById('btnAddKz').onclick = async () => {
   const name = document.getElementById('kzName').value.trim();
   const indexUrl = document.getElementById('kzUrl').value.trim();
   if (!id || !indexUrl) return;
-  await fetch('/api/studio/sources?action=addKazumi&id=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(name || id) + '&indexUrl=' + encodeURIComponent(indexUrl));
-  document.getElementById('kzId').value = '';
-  document.getElementById('kzName').value = '';
-  document.getElementById('kzUrl').value = '';
-  loadSources();
+  try {
+    await postJsonChecked('/api/studio/sources', { action: 'addKazumi', id, name: name || id, indexUrl }, '添加仓库失败');
+    document.getElementById('kzId').value = '';
+    document.getElementById('kzName').value = '';
+    document.getElementById('kzUrl').value = '';
+    await loadSources();
+  } catch {}
 };
 
 loadRules();
@@ -307,7 +414,9 @@ loadSources();
 loadLearning();
 loadGuide();
 async function loadPrevis(moveId = 'CAM06-Orbit', route = 'pill-video') {
-  const d = await (await fetch('/api/studio/camera-previs?moveId=' + encodeURIComponent(moveId) + '&route=' + encodeURIComponent(route))).json();
+  const out = document.getElementById('cameraPrevisOut');
+  const d = await getJsonChecked('/api/studio/camera-previs?moveId=' + encodeURIComponent(moveId) + '&route=' + encodeURIComponent(route), '读取运镜预演失败', out);
+  if (!d) return;
   const sel = document.getElementById('moveSelect');
   if (sel && sel.options.length === 0) {
     (d.moves || []).forEach(m => {
@@ -323,7 +432,9 @@ document.getElementById('btnGenPrevis').onclick = () => {
   loadPrevis(document.getElementById('moveSelect').value, document.getElementById('routeSelect').value);
 };
 async function loadContracts(contractId = 'platform-export', platform = 'bilibili') {
-  const d = await (await fetch('/api/studio/contracts?contractId=' + encodeURIComponent(contractId) + '&platform=' + encodeURIComponent(platform))).json();
+  const out = document.getElementById('contractsOut');
+  const d = await getJsonChecked('/api/studio/contracts?contractId=' + encodeURIComponent(contractId) + '&platform=' + encodeURIComponent(platform), '读取 FFmpeg 契约失败', out);
+  if (!d) return;
   document.getElementById('contractsOut').textContent = JSON.stringify({
     verbs: (d.verbs || []).map(v => v.verb),
     jianyingEditOps: d.jianyingEditOps || [],
@@ -334,30 +445,45 @@ async function loadContracts(contractId = 'platform-export', platform = 'bilibil
 document.getElementById('btnPreviewContract').onclick = () => {
   loadContracts(document.getElementById('contractSelect').value, document.getElementById('platformSelect').value);
 };
-async function loadReviewNotes(query = '') {
-  const d = await (await fetch('/api/studio/review-notes' + query)).json();
+async function loadReviewNotes(payload = null) {
+  let d;
+  if (payload) {
+    d = await postJsonChecked('/api/studio/review-notes', payload, '审片备注操作失败');
+  } else {
+    d = await getJsonChecked('/api/studio/review-notes', '读取审片备注失败', document.getElementById('reviewNotesOut'));
+    if (!d) return false;
+  }
   document.getElementById('reviewNotesOut').textContent = JSON.stringify({
     summary: d.summary,
     notes: d.notes || [],
   }, null, 2);
+  return true;
 }
-document.getElementById('btnAddNote').onclick = () => {
+document.getElementById('btnAddNote').onclick = async () => {
   const comment = document.getElementById('rnComment').value.trim();
   if (!comment) return;
-  const q = '?action=add'
-    + '&frame=' + encodeURIComponent(document.getElementById('rnFrame').value || '0')
-    + '&fps=' + encodeURIComponent(document.getElementById('rnFps').value || '30')
-    + '&severity=' + encodeURIComponent(document.getElementById('rnSeverity').value)
-    + '&elementSelector=' + encodeURIComponent(document.getElementById('rnSelector').value.trim())
-    + '&comment=' + encodeURIComponent(comment);
-  document.getElementById('rnComment').value = '';
-  loadReviewNotes(q);
+  const payload = {
+    action: 'add',
+    frame: Number(document.getElementById('rnFrame').value || '0'),
+    fps: Number(document.getElementById('rnFps').value || '30'),
+    severity: document.getElementById('rnSeverity').value,
+    elementSelector: document.getElementById('rnSelector').value.trim(),
+    comment,
+  };
+  try {
+    const ok = await loadReviewNotes(payload);
+    if (ok) document.getElementById('rnComment').value = '';
+  } catch {}
 };
-document.getElementById('btnClearNotes').onclick = () => loadReviewNotes('?action=clear');
+document.getElementById('btnClearNotes').onclick = async () => {
+  try { await loadReviewNotes({ action: 'clear' }); } catch {}
+};
 loadReviewNotes();
 loadContracts();
 async function loadBlenderQa(start = -20, end = 70, views = 5) {
-  const d = await (await fetch('/api/studio/blender-qa?arcStartDeg=' + encodeURIComponent(start) + '&arcEndDeg=' + encodeURIComponent(end) + '&views=' + encodeURIComponent(views))).json();
+  const out = document.getElementById('blenderQaOut');
+  const d = await getJsonChecked('/api/studio/blender-qa?arcStartDeg=' + encodeURIComponent(start) + '&arcEndDeg=' + encodeURIComponent(end) + '&views=' + encodeURIComponent(views), '读取 Blender QA 失败', out);
+  if (!d) return;
   document.getElementById('blenderQaOut').textContent = JSON.stringify({
     verificationStatus: d.sampleValidation?.verificationStatus,
     anglesDeg: d.arcPlan?.anglesDeg,
@@ -370,7 +496,9 @@ document.getElementById('btnBlenderQa').onclick = () => {
   loadBlenderQa(document.getElementById('bqStart').value, document.getElementById('bqEnd').value, document.getElementById('bqViews').value);
 };
 async function loadWebChannel() {
-  const d = await (await fetch('/api/studio/webchannel')).json();
+  const out = document.getElementById('webchannelOut');
+  const d = await getJsonChecked('/api/studio/webchannel', '读取多 AI 通道失败', out);
+  if (!d) return;
   document.getElementById('webchannelOut').textContent = JSON.stringify({
     policyStatus: d.policyStatus,
     channels: d.channels,

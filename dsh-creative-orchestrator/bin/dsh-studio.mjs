@@ -12,10 +12,16 @@
 
 import { cpus, homedir } from 'node:os'
 import { execFile } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { resolveChromiumExecutable } from '../lib/chromium-discovery.js'
+import { upsertCliRun, upsertCliRunSync, resolveEffectiveSwitchState } from '../lib/cli-run-tracker.js'
+import { loadStudioConfig } from '../lib/studio-config-store.js'
+import { listShowcaseRecipes, buildScaffoldStageHtml, writeScaffoldStageFile } from '../lib/stage-scaffold.js'
+import { assertValidMotionProfile } from '../lib/motion-choreographer.js'
+import { sanitizeLayerBindings } from '../lib/secondary-fx-layer.js'
 import { bootstrapMotionLibraries, listMotionLibraries } from '../lib/motion-libs.js'
 import { buildMicroShotPlan } from '../lib/micro-shot-director.js'
 import { buildGraphicDesignSpec } from '../lib/design-engineer.js'
@@ -25,6 +31,10 @@ import { buildGlslShaderHtml, buildOsWindowTunnelHtml, buildSplitGridHtml } from
 import { buildMatterDropHtml, buildRoughSketchHtml, buildAnimeMorphHtml } from '../lib/library-templates.js'
 import { buildSequentialPhysicsTrailsHtml } from '../lib/sequential-renderer.js'
 import { auditHtmlSceneLayout } from '../lib/pre-render-audit.js'
+import { evaluateAntiPptGate } from '../lib/anti-ppt-gate.js'
+import { auditStageMotionTelemetry } from '../lib/stage-motion-telemetry.js'
+import { buildRenderCapturePlan } from '../lib/render-capture-plan.js'
+import { buildCaptureExecutionSpec } from '../lib/frame-capture-runner.js'
 import { createChromiumWebGLRendererAdapter } from '../lib/chromium-webgl-renderer.js'
 import { runProcess } from '../lib/process-supervisor.js'
 import { buildBeatCutEditPlan, executePostEdit } from '../lib/post-editor.js'
@@ -39,21 +49,111 @@ const execFileAsync = promisify(execFile)
 
 let activeCliRun = null
 
-function recordCliRunSync(dataRoot, entry) {
-  const root = resolve(String(dataRoot || join(homedir(), '.dsh', 'creative-orchestrator')))
-  const file = join(root, 'cli-runs.json')
+function getCliSwitchDefaults(dataRoot) {
   try {
-    if (!existsSync(root)) mkdirSync(root, { recursive: true })
-    let list = []
-    try { list = JSON.parse(readFileSync(file, 'utf8')) } catch {}
-    if (!Array.isArray(list)) list = []
-    const now = new Date().toISOString()
-    const payload = { ...entry, pid: entry.pid ?? process.pid }
-    const idx = list.findIndex(x => x && x.id === payload.id)
-    if (idx >= 0) list[idx] = { ...list[idx], ...payload, updatedAt: now }
-    else list.unshift({ ...payload, startedAt: now, updatedAt: now })
-    writeFileSync(file, JSON.stringify(list.slice(0, 30), null, 2), 'utf8')
-  } catch {}
+    const cfg = loadStudioConfig(dataRoot)
+    const sw = resolveEffectiveSwitchState(cfg)
+    return {
+      pid: process.pid,
+      artTextHint: sw.artTextHint.enabled,
+      colabRenderHint: sw.colabRenderHint.enabled,
+      renderTarget: sw.renderTarget,
+    }
+  } catch {
+    return { pid: process.pid, artTextHint: false, colabRenderHint: true, renderTarget: 'local' }
+  }
+}
+
+function inspectStudioConfigFile(dataRoot) {
+  const cfgPath = join(resolve(String(dataRoot || join(homedir(), '.dsh', 'creative-orchestrator'))), 'studio-config.json')
+  if (!existsSync(cfgPath)) {
+    return { exists: false, path: cfgPath, parseError: null, raw: null, endpointValid: false, endpointError: null }
+  }
+  let rawText
+  try {
+    rawText = readFileSync(cfgPath, 'utf8')
+  } catch (err) {
+    return { exists: true, path: cfgPath, parseError: err?.message || String(err), raw: null, endpointValid: false, endpointError: null }
+  }
+  let parsed
+  try {
+    parsed = JSON.parse(rawText)
+  } catch (err) {
+    return { exists: true, path: cfgPath, parseError: `invalid JSON: ${err?.message || err}`, raw: null, endpointValid: false, endpointError: null }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { exists: true, path: cfgPath, parseError: 'studio-config.json root must be a JSON object', raw: null, endpointValid: false, endpointError: null }
+  }
+  const rawEp = parsed.colab && typeof parsed.colab === 'object' ? parsed.colab.endpoint : undefined
+  if (rawEp === undefined || rawEp === null || (typeof rawEp === 'string' && !rawEp.trim())) {
+    return { exists: true, path: cfgPath, parseError: null, raw: parsed, endpointValid: false, endpointError: null }
+  }
+  if (typeof rawEp !== 'string' || rawEp.includes('\0') || /[\r\n]/.test(rawEp)) {
+    return { exists: true, path: cfgPath, parseError: null, raw: parsed, endpointValid: false, endpointError: 'colab.endpoint contains invalid characters' }
+  }
+  try {
+    const u = new URL(rawEp.trim())
+    if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname) {
+      return { exists: true, path: cfgPath, parseError: null, raw: parsed, endpointValid: false, endpointError: 'colab.endpoint must use http:// or https:// protocol' }
+    }
+    return { exists: true, path: cfgPath, parseError: null, raw: parsed, endpointValid: true, endpointError: null }
+  } catch {
+    return { exists: true, path: cfgPath, parseError: null, raw: parsed, endpointValid: false, endpointError: 'colab.endpoint is not a valid URL' }
+  }
+}
+
+function resolveColabRoutingGate(dataRoot, rawTarget = '', allowLocalFallback = false) {
+  const cfgFile = inspectStudioConfigFile(dataRoot)
+  const cfg = loadStudioConfig(dataRoot)
+  const sw = resolveEffectiveSwitchState(cfg)
+  const target = (String(rawTarget || '').trim() || sw.renderTarget || 'local').toLowerCase()
+  if (cfgFile.exists && cfgFile.parseError) {
+    const blocked = target === 'local' && !allowLocalFallback
+    return {
+      cfg,
+      cfgFile,
+      sw,
+      target,
+      colabRequested: false,
+      colabConfigured: false,
+      blocked,
+      fallbackUsed: Boolean(target === 'local' && allowLocalFallback),
+      reason: blocked
+        ? `studio-config.json 损坏（${cfgFile.parseError}），为防绕过 Colab 路由门禁已默认阻断本机渲染。请修复配置文件或显式添加 --allow-local-fallback。`
+        : null,
+    }
+  }
+  const colabRequested = Boolean(
+    cfgFile.raw?.colab?.enabled === true ||
+    cfgFile.raw?.rules?.colabRemoteDefault === true ||
+    (!cfgFile.exists && (cfg?.colab?.enabled === true || cfg?.rules?.colabRemoteDefault === true))
+  )
+  const colabConfigured = cfgFile.exists ? cfgFile.endpointValid : Boolean(cfg?.colab?.endpoint)
+  const endpointInvalid = Boolean(colabRequested && cfgFile.exists && cfgFile.endpointError)
+  const blocked = Boolean((colabRequested && !colabConfigured) && target === 'local' && !allowLocalFallback)
+  const fallbackUsed = Boolean((colabRequested && !colabConfigured) && target === 'local' && allowLocalFallback)
+  let reason = null
+  if (blocked) {
+    reason = endpointInvalid
+      ? `colab.endpoint 非法（${cfgFile.endpointError}），默认阻断本机渲染。请在 studio-config.json 中配置有效的 http:// 或 https:// URL，或显式添加 --allow-local-fallback。`
+      : '已开启 Colab 默认远端路由，但未配置有效的 colab.endpoint，默认阻断本机渲染。请在 studio-config.json 中设置 colab.endpoint（http:// 或 https://），或在确认本机回退时显式添加 --allow-local-fallback。'
+  }
+  return {
+    cfg,
+    cfgFile,
+    sw,
+    target,
+    colabRequested,
+    colabConfigured,
+    blocked,
+    fallbackUsed,
+    reason,
+  }
+}
+function recordCliRunSync(dataRoot, entry) {
+  try {
+    upsertCliRunSync(dataRoot, entry, { defaults: getCliSwitchDefaults(dataRoot) })
+  } catch (err) { if (process.env.DSH_DEBUG_CLI === '1') console.warn('[dsh-studio] recordCliRunSync failed:', err?.message || err) }
 }
 
 function finalizeActiveCliRun(status, stage) {
@@ -76,7 +176,6 @@ process.on('unhandledRejection', (reason) => {
 
 async function recordCliRun(dataRoot, entry) {
   const root = resolve(String(dataRoot || join(homedir(), '.dsh', 'creative-orchestrator')))
-  const file = join(root, 'cli-runs.json')
   const payload = { ...entry, pid: entry.pid ?? process.pid }
   if (payload.status === 'running' || payload.status === 'queued') {
     activeCliRun = { dataRoot: root, id: payload.id }
@@ -84,15 +183,8 @@ async function recordCliRun(dataRoot, entry) {
     activeCliRun = null
   }
   try {
-    await mkdir(root, { recursive: true })
-    let list = []
-    try { list = JSON.parse(await readFile(file, 'utf8')) } catch {}
-    if (!Array.isArray(list)) list = []
-    const idx = list.findIndex(x => x && x.id === payload.id)
-    if (idx >= 0) list[idx] = { ...list[idx], ...payload, updatedAt: new Date().toISOString() }
-    else list.unshift({ ...payload, startedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
-    await writeFile(file, JSON.stringify(list.slice(0, 30), null, 2), 'utf8')
-  } catch {}
+    await upsertCliRun(root, payload, { defaults: getCliSwitchDefaults(root) })
+  } catch (err) { if (process.env.DSH_DEBUG_CLI === '1') console.warn('[dsh-studio] recordCliRun failed:', err?.message || err) }
 }
 
 function parseArgs(argv) {
@@ -112,6 +204,37 @@ function parseArgs(argv) {
   }
   return { cmd, opts }
 }
+
+function optStr(val, flagName, fallback = undefined, { required = false } = {}) {
+  if (val === undefined || val === null) {
+    if (required) throw new Error(`missing required option --${flagName}`)
+    return fallback
+  }
+  if (val === true) throw new Error(`option --${flagName} requires a value`)
+  const s = String(val)
+  if (s.includes('\0')) throw new Error(`option --${flagName} must not contain null bytes`)
+  if (required && !s.trim()) throw new Error(`option --${flagName} must not be empty`)
+  return s
+}
+
+function optNum(val, flagName, fallback, { min = -Infinity, max = Infinity, integer = false } = {}) {
+  if (val === undefined || val === null || val === '') return fallback
+  if (val === true || String(val).trim() === '') throw new Error(`option --${flagName} requires a numeric value`)
+  const n = Number(val)
+  if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) {
+    const kind = integer ? 'integer' : 'number'
+    throw new Error(`invalid --${flagName}: ${val} (expected ${kind} in [${min}, ${max}])`)
+  }
+  return n
+}
+
+function optBool(val, flagName) {
+  if (val === undefined || val === null || val === '') return undefined
+  if (val === true || val === 'true' || val === '1') return true
+  if (val === false || val === 'false' || val === '0') return false
+  throw new Error(`invalid boolean for --${flagName}: ${val} (expected true|false|1|0)`)
+}
+
 
 async function probeBinary(cmd, args = ['--version']) {
   try {
@@ -161,10 +284,10 @@ async function cmdCapabilities() {
 }
 
 function cmdPlan(opts) {
-  const topic = String(opts.topic || 'FUTURE IS ALREADY HERE')
-  const durationSec = Number(opts.duration) || 30
-  const bpm = Number(opts.bpm) || 128
-  const palette = String(opts.palette || 'klein-paper')
+  const topic = optStr(opts.topic, 'topic', 'FUTURE IS ALREADY HERE')
+  const durationSec = optNum(opts.duration, 'duration', 30, { min: 0.1, max: 3600 })
+  const bpm = optNum(opts.bpm, 'bpm', 128, { min: 20, max: 300 })
+  const palette = optStr(opts.palette, 'palette', 'klein-paper')
   return {
     ok: true,
     microShots: buildMicroShotPlan({ topic, durationSec, bpm, palette }),
@@ -173,18 +296,18 @@ function cmdPlan(opts) {
 }
 
 async function cmdCompose(opts) {
-  const mode = String(opts.mode || 'sequence')
-  const width = Number(opts.width) || 1280
-  const height = Number(opts.height) || 720
-  const fps = Number(opts.fps) || 30
-  const durationSec = Number(opts.duration) || 4
-  const title = String(opts.title || 'FUTURE.EXE')
-  const subtitle = String(opts.subtitle || 'DSH 3.0 STUDIO')
-  const palette = String(opts.palette || 'klein-paper')
+  const mode = optStr(opts.mode, 'mode', 'sequence')
+  const width = optNum(opts.width, 'width', 1280, { min: 64, max: 7680, integer: true })
+  const height = optNum(opts.height, 'height', 720, { min: 64, max: 4320, integer: true })
+  const fps = optNum(opts.fps, 'fps', 30, { min: 1, max: 240 })
+  const durationSec = optNum(opts.duration, 'duration', 4, { min: 0.1, max: 3600 })
+  const title = optStr(opts.title, 'title', 'FUTURE.EXE')
+  const subtitle = optStr(opts.subtitle, 'subtitle', 'DSH 3.0 STUDIO')
+  const palette = optStr(opts.palette, 'palette', 'klein-paper')
 
   let html
   if (mode === 'hybrid-3d') html = composeHybrid3dPopoutHtml({ width, height, fps, durationSec, title, subtitle })
-  else if (mode === 'glsl') html = buildGlslShaderHtml({ preset: String(opts.preset || 'black-hole-accretion'), width, height, fps, durationSec, title, subtitle })
+  else if (mode === 'glsl') html = buildGlslShaderHtml({ preset: optStr(opts.preset, 'preset', 'black-hole-accretion'), width, height, fps, durationSec, title, subtitle })
   else if (mode === 'os-tunnel') html = buildOsWindowTunnelHtml({ width, height, fps, durationSec, title, statusText: subtitle })
   else if (mode === 'split-grid') html = buildSplitGridHtml({ width, height, durationSec })
   else if (mode === 'matter') html = buildMatterDropHtml({ width, height, fps, durationSec, palette })
@@ -193,8 +316,8 @@ async function cmdCompose(opts) {
   else if (mode === 'sequential') html = buildSequentialPhysicsTrailsHtml({ width, height, fps, durationSec, title, subtitle, palette })
   else html = buildSequenceTimelineHtml({ width, height, fps, palette })
 
-  if (opts.out) {
-    const outPath = resolve(String(opts.out))
+  if (opts.out !== undefined) {
+    const outPath = resolve(optStr(opts.out, 'out', '', { required: true }))
     await mkdir(dirname(outPath), { recursive: true })
     await writeFile(outPath, html, 'utf8')
     return { ok: true, mode, outPath, bytes: Buffer.byteLength(html) }
@@ -203,17 +326,204 @@ async function cmdCompose(opts) {
 }
 
 async function cmdAudit(opts) {
-  if (!opts.html) throw new Error('--html <path> is required')
-  const html = await readFile(resolve(String(opts.html)), 'utf8')
+  const htmlPath = resolve(optStr(opts.html, 'html', '', { required: true }))
+  const html = await readFile(htmlPath, 'utf8')
   const res = auditHtmlSceneLayout({
     html,
-    width: Number(opts.width) || 1280,
-    height: Number(opts.height) || 720,
-    durationSec: Number(opts.duration) || 4,
-    fgHex: opts.fg ? String(opts.fg) : null,
-    bgHex: opts.bg ? String(opts.bg) : null,
+    width: optNum(opts.width, 'width', 1280, { min: 64, max: 7680, integer: true }),
+    height: optNum(opts.height, 'height', 720, { min: 64, max: 4320, integer: true }),
+    durationSec: optNum(opts.duration, 'duration', 4, { min: 0.1, max: 3600 }),
+    fgHex: opts.fg !== undefined ? optStr(opts.fg, 'fg', null) : null,
+    bgHex: opts.bg !== undefined ? optStr(opts.bg, 'bg', null) : null,
   })
   return res
+}
+
+async function cmdAuditReel(opts) {
+  const dr = optStr(opts.dataRoot, 'dataRoot', join(homedir(), '.dsh', 'creative-orchestrator'))
+  const cfg = loadStudioConfig(dr)
+  const sw = resolveEffectiveSwitchState(cfg)
+  const strict = optBool(opts.strict, 'strict') === true
+
+  let baseSpec = {}
+  if (opts.spec !== undefined) {
+    const specPath = resolve(optStr(opts.spec, 'spec', '', { required: true }))
+    const rawText = await readFile(specPath, 'utf8')
+    let parsed
+    try {
+      parsed = JSON.parse(rawText)
+    } catch (err) {
+      throw new Error(`invalid JSON in --spec ${specPath}: ${err?.message || err}`)
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('--spec JSON must be an object')
+    }
+    baseSpec = parsed
+  }
+
+  const parseCsvFlag = (v, flagName) => {
+    if (v === undefined || v === null || v === '') return undefined
+    return optStr(v, flagName, '').split(',').map(s => s.trim()).filter(Boolean)
+  }
+
+  const rawDur = opts.duration !== undefined ? opts.duration : opts.durationSec
+  const rawRealAssets = opts.realAssets !== undefined ? opts.realAssets : opts.realAssetCount
+  const rawStaticHold = opts.maxStaticHold !== undefined ? opts.maxStaticHold : opts.maxStaticHoldSec
+  const rawPresets = opts.presets !== undefined ? opts.presets : opts.usedPresets
+  const rawTransitions = opts.transitions !== undefined ? opts.transitions : opts.usedTransitions
+  const rawArtEnabled = optBool(opts.artTextEnabled, 'artTextEnabled')
+  const rawArtUsed = optBool(opts.artTextUsed, 'artTextUsed')
+
+  const mergedSpec = {
+    ...baseSpec,
+    ...(rawDur !== undefined ? { durationSec: optNum(rawDur, 'duration', 0, { min: 0.1, max: 36000 }) } : {}),
+    ...(opts.shots !== undefined ? { shots: optNum(opts.shots, 'shots', 0, { min: 0, max: 10000, integer: true }) } : {}),
+    ...(opts.bpm !== undefined ? { bpm: optNum(opts.bpm, 'bpm', 128, { min: 20, max: 300 }) } : {}),
+    ...(rawRealAssets !== undefined ? { realAssetCount: optNum(rawRealAssets, 'realAssets', 0, { min: 0, max: 100000, integer: true }) } : {}),
+    ...(rawStaticHold !== undefined ? { maxStaticHoldSec: optNum(rawStaticHold, 'maxStaticHold', 0, { min: 0, max: 36000 }) } : {}),
+    ...(rawPresets !== undefined ? { usedPresets: parseCsvFlag(rawPresets, 'presets') || [] } : {}),
+    ...(rawTransitions !== undefined ? { usedTransitions: parseCsvFlag(rawTransitions, 'transitions') || [] } : {}),
+    artTextEnabled: rawArtEnabled !== undefined
+      ? rawArtEnabled
+      : (baseSpec.artTextEnabled !== undefined ? Boolean(baseSpec.artTextEnabled) : Boolean(sw.artTextHint.enabled)),
+    artTextUsed: rawArtUsed !== undefined ? rawArtUsed : Boolean(baseSpec.artTextUsed),
+  }
+
+  const cfgFile = inspectStudioConfigFile(dr)
+  const gate = evaluateAntiPptGate(mergedSpec)
+  const ok = gate.passed && !(strict && gate.warnings.length > 0)
+  return {
+    ok,
+    strict,
+    ...gate,
+    ...(cfgFile.parseError ? { configWarning: `studio-config.json 损坏：${cfgFile.parseError}` } : (cfgFile.endpointError ? { configWarning: `colab.endpoint 非法：${cfgFile.endpointError}` } : {})),
+    switchState: {
+      artTextEnabled: sw.artTextHint.enabled,
+      colabRemoteDefault: sw.colabRenderHint.enabled,
+      colabConfigured: sw.colabRenderHint.colabConfigured,
+      renderTarget: sw.renderTarget,
+    },
+  }
+}
+
+async function cmdAuditStage(opts) {
+  const strict = optBool(opts.strict, 'strict') === true
+  const fps = optNum(opts.fps, 'fps', 10, { min: 2, max: 60 })
+  const rawDur = opts.duration !== undefined ? opts.duration : opts.durationSec
+  const durationSec = rawDur !== undefined ? optNum(rawDur, 'duration', undefined, { min: 0.5, max: 300 }) : undefined
+  let html
+  let recipeId = null
+  let motionProfile = null
+  if (opts.html !== undefined) {
+    const htmlPath = resolve(optStr(opts.html, 'html', '', { required: true }))
+    html = await readFile(htmlPath, 'utf8')
+  } else {
+    const rawPreset = opts.preset !== undefined ? opts.preset : opts.recipe
+    const presetId = optStr(rawPreset, 'preset', '', { required: true }).trim()
+    const recipes = listShowcaseRecipes()
+    const recipe = recipes.find(r => r.id === presetId)
+    if (!recipe) {
+      throw new Error(`unknown preset: ${presetId || '(empty)'}. Run scaffold-stage --list to see ${recipes.length} available presets.`)
+    }
+    recipeId = recipe.id
+    const rawMotionProfile = opts['motion-profile'] !== undefined
+      ? optStr(opts['motion-profile'], 'motion-profile', '', { required: true })
+      : (opts.motionProfile !== undefined ? optStr(opts.motionProfile, 'motionProfile', '', { required: true }) : undefined)
+    motionProfile = rawMotionProfile !== undefined ? assertValidMotionProfile(rawMotionProfile) : undefined
+    let layers = undefined
+    if (opts.layers !== undefined) {
+      const rawLayersStr = optStr(opts.layers, 'layers', '', { required: true })
+      let parsedLayers
+      try { parsedLayers = JSON.parse(rawLayersStr) } catch (err) { throw new Error(`invalid JSON for --layers: ${err?.message || err}`) }
+      layers = sanitizeLayerBindings(parsedLayers)
+    }
+    html = buildScaffoldStageHtml(recipe, { durationSec, motionProfile, layers })
+  }
+  const res = auditStageMotionTelemetry(html, { fps, durationSec })
+  const ok = res.passed && !(strict && Array.isArray(res.gate?.warnings) && res.gate.warnings.length > 0)
+  return {
+    ok,
+    strict,
+    ...(recipeId ? { preset: recipeId } : {}),
+    ...(motionProfile ? { motionProfile } : {}),
+    ...res,
+  }
+}
+
+function cmdExportCapturePlan(opts) {
+  const durationSec = optNum(opts.duration !== undefined ? opts.duration : opts.durationSec, 'duration', 8, { min: 0.5, max: 600 })
+  const fps = optNum(opts.fps, 'fps', 30, { min: 1, max: 120, integer: true })
+  const width = optNum(opts.width, 'width', 1280, { min: 64, max: 7680, integer: true })
+  const height = optNum(opts.height, 'height', 720, { min: 64, max: 4320, integer: true })
+  const rawPreset = opts.preset !== undefined ? opts.preset : opts.recipe
+  const preset = rawPreset !== undefined ? optStr(rawPreset, 'preset', '').trim() : null
+  const rawMotionProfile = opts['motion-profile'] !== undefined
+    ? optStr(opts['motion-profile'], 'motion-profile', '', { required: true })
+    : (opts.motionProfile !== undefined ? optStr(opts.motionProfile, 'motionProfile', '', { required: true }) : undefined)
+  const motionProfile = rawMotionProfile !== undefined ? assertValidMotionProfile(rawMotionProfile) : 'kinetic-whip-cut'
+  const stageFile = opts['stage-file'] !== undefined ? optStr(opts['stage-file'], 'stage-file', 'stage.html') : optStr(opts.stageFile, 'stageFile', 'stage.html')
+  const outputPath = opts.output !== undefined ? optStr(opts.output, 'output', 'out/render.mp4') : optStr(opts.out, 'out', 'out/render.mp4')
+  const framePattern = opts['frame-pattern'] !== undefined ? optStr(opts['frame-pattern'], 'frame-pattern', 'frames/frame_%05d.png') : optStr(opts.framePattern, 'framePattern', 'frames/frame_%05d.png')
+  return {
+    ok: true,
+    plan: buildRenderCapturePlan({
+      preset,
+      motionProfile,
+      durationSec,
+      fps,
+      width,
+      height,
+      stageFile,
+      outputPath,
+      framePattern,
+    }),
+  }
+}
+
+async function cmdCaptureStage(opts) {
+  const stagePath = resolve(optStr(opts.stage, 'stage', '', { required: true }))
+  const outDir = optStr(opts['out-dir'] ?? opts.outDir, 'out-dir', './capture-out')
+  const mp4Path = opts.mp4 !== undefined ? optStr(opts.mp4, 'mp4', '', { required: true }) : undefined
+  const chromePath = opts.chrome !== undefined ? optStr(opts.chrome, 'chrome', '', { required: true }) : null
+  const probeOnly = optBool(opts['probe-only'] ?? opts.probeOnly, 'probe-only') === true
+  const allowedRoot = opts.allowedRoot !== undefined ? resolve(optStr(opts.allowedRoot, 'allowedRoot', '', { required: true })) : null
+  let plan
+  if (opts.plan !== undefined) {
+    const planPath = resolve(optStr(opts.plan, 'plan', '', { required: true }))
+    plan = JSON.parse(await readFile(planPath, 'utf8'))
+  } else {
+    plan = buildRenderCapturePlan({
+      durationSec: optNum(opts.duration !== undefined ? opts.duration : opts.durationSec, 'duration', 8, { min: 0.5, max: 600 }),
+      fps: optNum(opts.fps, 'fps', 30, { min: 1, max: 120, integer: true }),
+      width: optNum(opts.width, 'width', 1280, { min: 64, max: 7680, integer: true }),
+      height: optNum(opts.height, 'height', 720, { min: 64, max: 4320, integer: true }),
+      stageFile: stagePath,
+    })
+  }
+  const spec = buildCaptureExecutionSpec(plan, {
+    stagePath,
+    outDir,
+    mp4Path,
+    chromePath,
+    allowedRoot,
+    probeOnly,
+  })
+  const commandArgs = [
+    'node',
+    'scripts/capture-stage-frames.mjs',
+    '--stage', spec.stagePath,
+    '--out-dir', spec.outDir,
+    '--mp4', spec.mp4Path,
+    ...(probeOnly ? ['--probe-only'] : []),
+  ]
+  return {
+    ok: true,
+    dryRun: true,
+    chromeFound: spec.chromeFound,
+    ffmpegFound: spec.ffmpegFound,
+    command: commandArgs,
+    spec,
+  }
 }
 
 async function muxAudioIfPresent(videoPath, audioPath, outPath) {
@@ -242,15 +552,23 @@ async function muxAudioIfPresent(videoPath, audioPath, outPath) {
 }
 
 async function cmdRender(opts) {
-  if (!opts.html || !opts.out) throw new Error('--html <path> and --out <mp4> are required')
-  const html = await readFile(resolve(String(opts.html)), 'utf8')
-  const outPath = resolve(String(opts.out))
-  const width = Number(opts.width) || 1280
-  const height = Number(opts.height) || 720
-  const fps = Number(opts.fps) || 30
-  const durationSec = Number(opts.duration) || 4
+  const dr = optStr(opts.dataRoot, 'dataRoot', join(homedir(), '.dsh', 'creative-orchestrator'))
+  const rawTarget = opts.target !== undefined ? optStr(opts.target, 'target', '') : (opts.renderTarget !== undefined ? optStr(opts.renderTarget, 'renderTarget', '') : '')
+  const allowLocalFallback = optBool(opts.allowLocalFallback ?? opts['allow-local-fallback'], 'allow-local-fallback') === true
+  const gate = resolveColabRoutingGate(dr, rawTarget, allowLocalFallback)
+  if (gate.blocked) {
+    throw new Error(gate.reason)
+  }
+  const htmlPath = resolve(optStr(opts.html, 'html', '', { required: true }))
+  const outPath = resolve(optStr(opts.out, 'out', '', { required: true }))
+  const audioPath = opts.audio !== undefined ? optStr(opts.audio, 'audio', '', { required: true }) : null
+  const html = await readFile(htmlPath, 'utf8')
+  const width = optNum(opts.width, 'width', 1280, { min: 64, max: 7680, integer: true })
+  const height = optNum(opts.height, 'height', 720, { min: 64, max: 4320, integer: true })
+  const fps = optNum(opts.fps, 'fps', 30, { min: 1, max: 240 })
+  const durationSec = optNum(opts.duration, 'duration', 4, { min: 0.1, max: 3600 })
   const totalFrames = Math.max(1, Math.round(durationSec * fps))
-  const parallel = Math.max(1, Math.min(8, Number(opts.parallel) || 1))
+  const parallel = optNum(opts.parallel, 'parallel', 1, { min: 1, max: 8, integer: true })
   const chromiumPath = resolveChromiumExecutable()
   if (!chromiumPath) throw new Error('Chromium executable not found (set DSH_CHROMIUM_PATH)')
 
@@ -260,8 +578,8 @@ async function cmdRender(opts) {
   if (parallel === 1 || totalFrames < 16) {
     await mkdir(dirname(outPath), { recursive: true })
     const res = await adapter.renderSegment({ startFrame: 0, endFrame: totalFrames }, { project, fps, outputPath: outPath })
-    if (opts.audio) await muxAudioIfPresent(outPath, opts.audio, outPath)
-    return { ok: true, parallel: 1, outPath, totalFrames, hasAudio: Boolean(opts.audio), result: res }
+    if (audioPath) await muxAudioIfPresent(outPath, audioPath, outPath)
+    return { ok: true, parallel: 1, outPath, totalFrames, hasAudio: Boolean(audioPath), result: res }
   }
 
   // Multi-process parallel chunk render + FFmpeg concat
@@ -283,8 +601,8 @@ async function cmdRender(opts) {
     const listFile = join(tmpDir, 'concat.txt')
     await writeFile(listFile, chunkPaths.map(p => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'), 'utf8')
     await runProcess('ffmpeg', ['-y', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', outPath], { timeoutMs: 60000 })
-    if (opts.audio) await muxAudioIfPresent(outPath, opts.audio, outPath)
-    return { ok: true, parallel: chunkPaths.length, outPath, totalFrames, chunks: chunkPaths.length, hasAudio: Boolean(opts.audio) }
+    if (audioPath) await muxAudioIfPresent(outPath, audioPath, outPath)
+    return { ok: true, parallel: chunkPaths.length, outPath, totalFrames, chunks: chunkPaths.length, hasAudio: Boolean(audioPath) }
   } finally {
     await rm(tmpDir, { recursive: true, force: true })
   }
@@ -293,170 +611,407 @@ async function cmdRender(opts) {
 async function main() {
   const { cmd, opts } = parseArgs(process.argv.slice(2))
   let out
-  if (cmd === 'doctor') out = await runStudioDoctor({ mediaRoots: opts.mediaRoots ? String(opts.mediaRoots).split(',').filter(Boolean) : [] })
+  if (cmd === 'doctor') out = await runStudioDoctor({ mediaRoots: optStr(opts.mediaRoots, 'mediaRoots', '').split(',').filter(Boolean) })
   else if (cmd === 'capabilities') out = await cmdCapabilities()
   else if (cmd === 'bootstrap') {
-    const ids = opts.libs ? String(opts.libs).split(',').map(s => s.trim()).filter(Boolean) : undefined
+    const rawLibs = opts.libs !== undefined ? optStr(opts.libs, 'libs', '') : undefined
+    const ids = rawLibs !== undefined ? rawLibs.split(',').map(s => s.trim()).filter(Boolean) : undefined
     out = await bootstrapMotionLibraries({ ids })
   } else if (cmd === 'quick-mv') {
     const runId = 'cli-' + Date.now()
-    const dr = opts.dataRoot || join(homedir(), '.dsh', 'creative-orchestrator')
-    await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[1/4 规划]', status: 'running', percent: 15, outPath: String(opts.out || 'quick-mv.mp4'), topic: String(opts.topic || '') })
-    const htmlPath = resolve(String(opts.htmlOut || join(dirname(resolve(String(opts.out || 'quick-mv.mp4'))), 'quick-mv.html')))
-    const plan = cmdPlan(opts)
-    await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[2/4 合成]', status: 'running', percent: 40, outPath: String(opts.out || 'quick-mv.mp4'), topic: String(opts.topic || '') })
-    const composed = await cmdCompose({ ...opts, mode: opts.mode || 'sequence', out: htmlPath })
-    await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[3/4 审计]', status: 'running', percent: 60, outPath: String(opts.out || 'quick-mv.mp4'), topic: String(opts.topic || '') })
-    const audit = await cmdAudit({ html: htmlPath, duration: opts.duration || 4 })
-    await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[4/4 渲染]', status: 'running', percent: 75, outPath: String(opts.out || 'quick-mv.mp4'), topic: String(opts.topic || '') })
+    const dr = optStr(opts.dataRoot, 'dataRoot', join(homedir(), '.dsh', 'creative-orchestrator'))
+    const mvOut = optStr(opts.out, 'out', 'quick-mv.mp4')
+    const mvTopic = optStr(opts.topic, 'topic', '')
+    const mvMode = optStr(opts.mode, 'mode', 'sequence')
+    const htmlPath = resolve(optStr(opts.htmlOut, 'htmlOut', join(dirname(resolve(mvOut)), 'quick-mv.html')))
+    const mvDur = optNum(opts.duration, 'duration', 4, { min: 0.1, max: 3600 })
+    await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[1/4 规划]', status: 'running', percent: 15, outPath: mvOut, topic: mvTopic })
+    const plan = cmdPlan({ ...opts, duration: mvDur })
+    await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[2/4 合成]', status: 'running', percent: 40, outPath: mvOut, topic: mvTopic })
+    const composed = await cmdCompose({ ...opts, mode: mvMode, duration: mvDur, out: htmlPath })
+    await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[3/4 审计]', status: 'running', percent: 60, outPath: mvOut, topic: mvTopic })
+    const audit = await cmdAudit({ html: htmlPath, width: opts.width, height: opts.height, duration: mvDur })
+    await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[4/4 渲染]', status: 'running', percent: 75, outPath: mvOut, topic: mvTopic })
     if (!audit.passed) {
-      await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[审计未通过]', status: 'failed', outPath: htmlPath, topic: String(opts.topic || '') })
+      await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[审计未通过]', status: 'failed', outPath: htmlPath, topic: mvTopic })
       out = { ok: false, stage: 'audit', plan, composed, audit }
     } else if (opts.dryRun) {
       await recordCliRun(dr, { id: runId, status: 'completed-dryrun', outPath: htmlPath })
       out = { ok: true, dryRun: true, plan, composed, audit }
     } else {
       try {
-        const rendered = await cmdRender({ ...opts, html: htmlPath, out: opts.out || 'quick-mv.mp4' })
+        const rendered = await cmdRender({ ...opts, html: htmlPath, out: mvOut, duration: mvDur })
         await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[完成]', status: 'completed', percent: 100, outPath: rendered.outPath })
         out = { ok: true, plan, composed, audit, rendered }
       } catch (err) {
-        await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[渲染失败]', status: 'failed', outPath: String(opts.out || 'quick-mv.mp4'), topic: String(opts.topic || '') })
+        await recordCliRun(dr, { id: runId, command: 'quick-mv', stage: '[渲染失败]', status: 'failed', outPath: mvOut, topic: mvTopic })
         throw err
       }
     }
   }
   else if (cmd === 'mcp-config') {
+    const colabUrl = optStr(opts.colabUrl, 'colabUrl', 'http://127.0.0.1:8888')
+    const parallel = optNum(opts.parallel, 'parallel', 4, { min: 1, max: 64, integer: true })
     if (opts.format === 'colab-notebook') {
       out = buildColabSetupNotebook({
-        colabUrl: opts.colabUrl || 'http://127.0.0.1:8888',
-        renderWorkers: opts.parallel || 4,
+        colabUrl,
+        renderWorkers: parallel,
         includeBlender: opts.noBlender ? false : true,
       })
     } else {
       out = buildMcpQuickConfig({
-        aeHost: opts.aeHost || '127.0.0.1',
-        aePort: opts.aePort || 8765,
-        blenderBin: opts.blenderBin || 'blender',
-        colabUrl: opts.colabUrl || 'http://127.0.0.1:8888',
-        renderWorkers: opts.parallel || 4,
+        aeHost: optStr(opts.aeHost, 'aeHost', '127.0.0.1'),
+        aePort: optNum(opts.aePort, 'aePort', 8765, { min: 1, max: 65535, integer: true }),
+        blenderBin: optStr(opts.blenderBin, 'blenderBin', 'blender'),
+        colabUrl,
+        renderWorkers: parallel,
       })
     }
   }
   else if (cmd === 'colab-notebook') {
     out = buildColabSetupNotebook({
-      colabUrl: opts.colabUrl || 'http://127.0.0.1:8888',
-      renderWorkers: opts.parallel || 4,
+      colabUrl: optStr(opts.colabUrl, 'colabUrl', 'http://127.0.0.1:8888'),
+      renderWorkers: optNum(opts.parallel, 'parallel', 4, { min: 1, max: 64, integer: true }),
       includeBlender: opts.noBlender ? false : true,
     })
   }
   else if (cmd === 'ae-edit') {
-    const clips = String(opts.clips || '').split(',').map(s => s.trim()).filter(Boolean).map(p => ({ path: p }))
+    const clips = optStr(opts.clips, 'clips', '').split(',').map(s => s.trim()).filter(Boolean).map(p => ({ path: p }))
+    const compName = optStr(opts.compName, 'compName', 'DSH_Edited_Timeline')
+    const outFile = optStr(opts.out, 'out', 'DSH_Edited_Output.mp4')
     out = {
       ...buildAeEditTimelineScript({
-        compName: opts.compName || 'DSH_Edited_Timeline',
+        compName,
         clips,
-        audioPath: opts.audio || '',
-        bpm: Number(opts.bpm) || 128,
-        transition: opts.transition || 'whip-pan',
-        speedRamp: opts.speedRamp || 'ae-whip',
-        postFx: opts.postfx || opts.postFx || 'halation',
-        width: Number(opts.width) || 1920,
-        height: Number(opts.height) || 1080,
-        fps: Number(opts.fps) || 30,
-        outputPath: opts.out || 'DSH_Edited_Output.mp4',
+        audioPath: optStr(opts.audio, 'audio', ''),
+        bpm: optNum(opts.bpm, 'bpm', 128, { min: 20, max: 300 }),
+        transition: optStr(opts.transition, 'transition', 'whip-pan'),
+        speedRamp: optStr(opts.speedRamp, 'speedRamp', 'ae-whip'),
+        postFx: optStr(opts.postfx ?? opts.postFx, 'postfx', 'halation'),
+        width: optNum(opts.width, 'width', 1920, { min: 64, max: 7680, integer: true }),
+        height: optNum(opts.height, 'height', 1080, { min: 64, max: 4320, integer: true }),
+        fps: optNum(opts.fps, 'fps', 30, { min: 1, max: 240 }),
+        outputPath: outFile,
       }),
-      aerender: buildAeRenderCommand({ compName: opts.compName || 'DSH_Edited_Timeline', outputPath: opts.out || 'DSH_Edited_Output.mp4' }),
+      aerender: buildAeRenderCommand({ compName, outputPath: outFile }),
     }
   }
   else if (cmd === 'ae-script') {
+    const compName = optStr(opts.compName, 'compName', 'DSH_Master_Comp')
+    const outFile = optStr(opts.out, 'out', 'DSH_Master_Render.mp4')
     out = {
       ...buildAeExtendScript({
-        compName: opts.compName || 'DSH_Master_Comp',
-        width: opts.width || 1920,
-        height: opts.height || 1080,
-        fps: opts.fps || 30,
-        durationSec: opts.duration || 6,
-        title: opts.title || 'DSH AE + MCP',
-        subtitle: opts.subtitle || 'Automated 3D Camera & Optical Post-FX',
-        postFx: opts.postfx || opts.postFx || 'halation',
-        outputPath: opts.out || 'DSH_Master_Render.mp4',
+        compName,
+        width: optNum(opts.width, 'width', 1920, { min: 64, max: 7680, integer: true }),
+        height: optNum(opts.height, 'height', 1080, { min: 64, max: 4320, integer: true }),
+        fps: optNum(opts.fps, 'fps', 30, { min: 1, max: 240 }),
+        durationSec: optNum(opts.duration, 'duration', 6, { min: 0.1, max: 3600 }),
+        title: optStr(opts.title, 'title', 'DSH AE + MCP'),
+        subtitle: optStr(opts.subtitle, 'subtitle', 'Automated 3D Camera & Optical Post-FX'),
+        postFx: optStr(opts.postfx ?? opts.postFx, 'postfx', 'halation'),
+        outputPath: outFile,
       }),
-      aerender: buildAeRenderCommand({ compName: opts.compName || 'DSH_Master_Comp', outputPath: opts.out || 'DSH_Master_Render.mp4' }),
+      aerender: buildAeRenderCommand({ compName, outputPath: outFile }),
     }
   }
   else if (cmd === 'blender-script') {
     out = buildBlenderPythonScript({
-      preset: opts.preset || 'chrome-orb-studio',
-      title: opts.title || 'DSH BLENDER HERO',
-      subtitle: opts.subtitle || '',
-      cutoutImagePath: opts.cutout || '',
-      engine: opts.engine || 'CYCLES',
-      gpuDevice: opts.gpu || 'AUTO',
-      width: opts.width || 1280,
-      height: opts.height || 720,
-      fps: opts.fps || 30,
-      durationSec: opts.duration || 4,
+      preset: optStr(opts.preset, 'preset', 'chrome-orb-studio'),
+      title: optStr(opts.title, 'title', 'DSH BLENDER HERO'),
+      subtitle: optStr(opts.subtitle, 'subtitle', ''),
+      cutoutImagePath: optStr(opts.cutout, 'cutout', ''),
+      engine: optStr(opts.engine, 'engine', 'CYCLES'),
+      gpuDevice: optStr(opts.gpu, 'gpu', 'AUTO'),
+      width: optNum(opts.width, 'width', 1280, { min: 64, max: 7680, integer: true }),
+      height: optNum(opts.height, 'height', 720, { min: 64, max: 4320, integer: true }),
+      fps: optNum(opts.fps, 'fps', 30, { min: 1, max: 240 }),
+      durationSec: optNum(opts.duration, 'duration', 4, { min: 0.1, max: 3600 }),
     })
   }
   else if (cmd === 'workflow') {
-    const outDir = resolve(String(opts.outDir || opts.out || './dsh-3d-workflow-out'))
-    const localAssets = opts.assets ? String(opts.assets).split(',').map(s => s.trim()).filter(Boolean) : []
-    const assetUrls = opts.urls ? String(opts.urls).split(',').map(s => s.trim()).filter(Boolean) : []
+    const outDir = resolve(optStr(opts.outDir ?? opts.out, opts.outDir !== undefined ? 'outDir' : 'out', './dsh-3d-workflow-out'))
+    const localAssets = optStr(opts.assets, 'assets', '').split(',').map(s => s.trim()).filter(Boolean)
+    const assetUrls = optStr(opts.urls, 'urls', '').split(',').map(s => s.trim()).filter(Boolean)
     out = await runFull3dProductionWorkflow({
-      topic: String(opts.topic || 'DSH 3D SPATIAL PRODUCTION'),
-      subtitle: String(opts.subtitle || 'Real Cutout -> 3D Camera Rig -> Optical Master'),
+      topic: optStr(opts.topic, 'topic', 'DSH 3D SPATIAL PRODUCTION'),
+      subtitle: optStr(opts.subtitle, 'subtitle', 'Real Cutout -> 3D Camera Rig -> Optical Master'),
       outputDir: outDir,
       allowedRoots: [outDir, ...localAssets.map(p => dirname(resolve(p)))],
       assetUrls,
       localAssetPaths: localAssets,
-      cutoutMode: String(opts.cutoutMode || 'rembg-u2net'),
-      style: String(opts.style || 'apple-obsidian'),
-      rigStyle: String(opts.rigStyle || 'corridor-bank'),
-      stagingMode: String(opts.stagingMode || '3d-cutout-stage'),
-      postFx: String(opts.postfx || opts.postFx || 'halation'),
-      width: Number(opts.width) || 1280,
-      height: Number(opts.height) || 720,
-      fps: Number(opts.fps) || 30,
-      durationSec: Number(opts.duration) || 6,
-      bpm: Number(opts.bpm) || 128,
-      beatsPerCut: Number(opts.beatsPerCut) || 4,
-      remoteColabSecret: String(opts.secret || ''),
-      importGlbPaths: opts.glbs ? String(opts.glbs).split(',').map(s => s.trim()).filter(Boolean) : [],
-      hdriPath: String(opts.hdri || ''),
-      fStop: Number(opts.fstop || opts.fStop) || 4.0,
-      scultaOperations: opts.sculta ? String(opts.sculta).split('|').map(s => s.trim()).filter(Boolean) : [],
-      transparentOverlayPaths: opts.overlays ? String(opts.overlays).split(',').map(s => s.trim()).filter(Boolean) : [],
+      cutoutMode: optStr(opts.cutoutMode, 'cutoutMode', 'rembg-u2net'),
+      style: optStr(opts.style, 'style', 'apple-obsidian'),
+      rigStyle: optStr(opts.rigStyle, 'rigStyle', 'corridor-bank'),
+      stagingMode: optStr(opts.stagingMode, 'stagingMode', '3d-cutout-stage'),
+      postFx: optStr(opts.postfx ?? opts.postFx, 'postfx', 'halation'),
+      width: optNum(opts.width, 'width', 1280, { min: 64, max: 7680, integer: true }),
+      height: optNum(opts.height, 'height', 720, { min: 64, max: 4320, integer: true }),
+      fps: optNum(opts.fps, 'fps', 30, { min: 1, max: 240 }),
+      durationSec: optNum(opts.duration, 'duration', 6, { min: 0.1, max: 3600 }),
+      bpm: optNum(opts.bpm, 'bpm', 128, { min: 20, max: 300 }),
+      beatsPerCut: optNum(opts.beatsPerCut, 'beatsPerCut', 4, { min: 0.25, max: 64 }),
+      remoteColabSecret: optStr(opts.secret, 'secret', ''),
+      importGlbPaths: optStr(opts.glbs, 'glbs', '').split(',').map(s => s.trim()).filter(Boolean),
+      hdriPath: optStr(opts.hdri, 'hdri', ''),
+      fStop: optNum(opts.fstop ?? opts.fStop, 'fstop', 4.0, { min: 0.5, max: 64 }),
+      scultaOperations: optStr(opts.sculta, 'sculta', '').split('|').map(s => s.trim()).filter(Boolean),
+      transparentOverlayPaths: optStr(opts.overlays, 'overlays', '').split(',').map(s => s.trim()).filter(Boolean),
     })
   }
   else if (cmd === 'inspect-frame') {
-    const framePath = resolve(String(opts.frame || opts.input || ''))
+    const rawFrame = opts.frame !== undefined ? optStr(opts.frame, 'frame', '', { required: true }) : optStr(opts.input, 'input', '', { required: true })
+    const framePath = resolve(rawFrame)
     out = await inspectBlenderPreviewFrame({ framePath })
   }
   else if (cmd === 'plan') out = cmdPlan(opts)
   else if (cmd === 'compose') out = await cmdCompose(opts)
   else if (cmd === 'audit') out = await cmdAudit(opts)
-  else if (cmd === 'render') { const runId='cli-'+Date.now(); const dr=opts.dataRoot||join(homedir(),'.dsh','creative-orchestrator'); await recordCliRun(dr,{id:runId,command:'render',status:'running',outPath:String(opts.out||'')}); try { out = await cmdRender(opts); await recordCliRun(dr,{id:runId,status:'completed',outPath:out.outPath}); } catch (err) { await recordCliRun(dr,{id:runId,status:'failed',stage:'[渲染失败]',outPath:String(opts.out||'')}); throw err } }
+  else if (cmd === 'audit-reel') out = await cmdAuditReel(opts)
+  else if (cmd === 'audit-stage') out = await cmdAuditStage(opts)
+  else if (cmd === 'export-capture-plan') out = cmdExportCapturePlan(opts)
+  else if (cmd === 'capture-stage') out = await cmdCaptureStage(opts)
+  else if (cmd === 'scaffold-stage') {
+    const recipes = listShowcaseRecipes()
+    if (opts.list) {
+      out = { ok: true, count: recipes.length, presets: recipes.map(r => ({ id: r.id, name: r.name, technique: r.technique, accent: r.accent, bg: r.bg, fps: r.fps })) }
+    } else {
+      const presetId = optStr(opts.preset, 'preset', '', { required: true }).trim()
+      const recipe = recipes.find(r => r.id === presetId)
+      if (!recipe) {
+        throw new Error(`unknown preset: ${presetId || '(empty)'}. Run with --list to see ${recipes.length} available presets.`)
+      }
+      const rawDur = opts.duration !== undefined ? opts.duration : opts.durationSec
+      const durationSec = rawDur !== undefined ? optNum(rawDur, 'duration', undefined, { min: Number.MIN_VALUE, max: 3600 }) : undefined
+      if (durationSec !== undefined && durationSec <= 0) {
+        throw new Error(`invalid duration: ${rawDur} (expected 0 < seconds <= 3600)`)
+      }
+      const dr = optStr(opts.dataRoot, 'dataRoot', join(homedir(), '.dsh', 'creative-orchestrator'))
+      const swDefaults = getCliSwitchDefaults(dr)
+      const rawTarget = opts.target !== undefined ? optStr(opts.target, 'target', '') : (opts.renderTarget !== undefined ? optStr(opts.renderTarget, 'renderTarget', '') : '')
+      const renderTarget = (rawTarget || swDefaults.renderTarget || 'local').toLowerCase()
+      const rawMotionProfile = opts['motion-profile'] !== undefined
+        ? optStr(opts['motion-profile'], 'motion-profile', '', { required: true })
+        : (opts.motionProfile !== undefined ? optStr(opts.motionProfile, 'motionProfile', '', { required: true }) : undefined)
+      const motionProfile = rawMotionProfile !== undefined ? assertValidMotionProfile(rawMotionProfile) : undefined
+      let layers = undefined
+      if (opts.layers !== undefined) {
+        const rawLayersStr = optStr(opts.layers, 'layers', '', { required: true })
+        let parsedLayers
+        try { parsedLayers = JSON.parse(rawLayersStr) } catch (err) { throw new Error(`invalid JSON for --layers: ${err?.message || err}`) }
+        layers = sanitizeLayerBindings(parsedLayers)
+      }
+      const html = buildScaffoldStageHtml(recipe, {
+        title: opts.title !== undefined ? optStr(opts.title, 'title') : undefined,
+        renderTarget,
+        durationSec,
+        motionProfile,
+        layers,
+        artTextHint: swDefaults.artTextHint,
+        colabRenderHint: swDefaults.colabRenderHint,
+      })
+      const allowedRoot = opts.allowedRoot !== undefined ? resolve(optStr(opts.allowedRoot, 'allowedRoot', '', { required: true })) : process.cwd()
+      const targetOut = opts.out !== undefined ? optStr(opts.out, 'out', '', { required: true }) : `dsh-stage-${recipe.id}.html`
+      const writtenPath = writeScaffoldStageFile(targetOut, html, { allowedRoot })
+      const autoAudit = optBool(opts['auto-audit'] ?? opts.autoAudit, 'auto-audit') === true
+      let telemetrySummary = undefined
+      if (autoAudit) {
+        const auditRes = auditStageMotionTelemetry(html, { durationSec })
+        telemetrySummary = {
+          passed: auditRes.passed,
+          score: auditRes.score,
+          ...auditRes.telemetry,
+        }
+      }
+      out = {
+        ok: true,
+        outPath: writtenPath,
+        preset: recipe.id,
+        technique: recipe.technique,
+        renderTarget,
+        ...(motionProfile ? { motionProfile } : {}),
+        ...(layers ? { boundLayers: Object.keys(layers) } : {}),
+        ...(telemetrySummary ? { telemetry: telemetrySummary } : {}),
+        artTextHint: swDefaults.artTextHint,
+        artTextEnabled: swDefaults.artTextHint,
+        colabRenderHint: swDefaults.colabRenderHint,
+        ...(swDefaults.artTextHint ? { warnings: ['已开启 autoArtText，但脚手架模板未确认启用艺术字，请在成片中核实并启用。'] } : {}),
+        ...(inspectStudioConfigFile(dr).parseError ? { configWarning: `studio-config.json 损坏：${inspectStudioConfigFile(dr).parseError}` } : {}),
+      }
+    }
+  }
+  else if (cmd === 'report-run') {
+    const dr = optStr(opts.dataRoot, 'dataRoot', join(homedir(), '.dsh', 'creative-orchestrator'))
+    const parseCsv = (v, flagName) => {
+      if (v === undefined || v === null || v === '') return undefined
+      return optStr(v, flagName, '').split(',').map(s => s.trim()).filter(Boolean)
+    }
+    const id = optStr(opts.id, 'id', '', { required: true }).trim()
+    const parsedPercent = opts.percent !== undefined ? optNum(opts.percent, 'percent', undefined, { min: 0, max: 100 }) : undefined
+    const strictGate = optBool(opts.strictGate ?? opts['strict-gate'], 'strict-gate') === true
+    const rawPresets = parseCsv(opts.presets ?? opts.usedPresets, 'presets')
+    const rawTransitions = parseCsv(opts.transitions ?? opts.usedTransitions, 'transitions')
+    const cfgFile = inspectStudioConfigFile(dr)
+    const swDefaults = getCliSwitchDefaults(dr)
+
+    const hasGateInput = Boolean(
+      opts.spec !== undefined ||
+      opts.duration !== undefined || opts.durationSec !== undefined ||
+      opts.shots !== undefined ||
+      opts.realAssets !== undefined || opts.realAssetCount !== undefined ||
+      opts.maxStaticHold !== undefined || opts.maxStaticHoldSec !== undefined ||
+      rawPresets !== undefined || rawTransitions !== undefined
+    )
+
+    let effectivePresets = rawPresets
+    let effectiveTransitions = rawTransitions
+    let antiPptGate = { status: 'unverified', passed: null, score: null, violations: [], warnings: [] }
+    if (hasGateInput) {
+      let baseSpec = {}
+      if (opts.spec !== undefined) {
+        const specPath = resolve(optStr(opts.spec, 'spec', '', { required: true }))
+        const parsed = JSON.parse(await readFile(specPath, 'utf8'))
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('--spec JSON must be an object')
+        }
+        baseSpec = parsed
+        if (effectivePresets === undefined && Array.isArray(baseSpec.usedPresets)) {
+          effectivePresets = baseSpec.usedPresets.filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean)
+        }
+        if (effectiveTransitions === undefined && Array.isArray(baseSpec.usedTransitions)) {
+          effectiveTransitions = baseSpec.usedTransitions.filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean)
+        }
+      }
+      const rawDur = opts.duration !== undefined ? opts.duration : opts.durationSec
+      const rawRealAssets = opts.realAssets !== undefined ? opts.realAssets : opts.realAssetCount
+      const rawStaticHold = opts.maxStaticHold !== undefined ? opts.maxStaticHold : opts.maxStaticHoldSec
+      const rawArtEnabled = optBool(opts.artTextEnabled, 'artTextEnabled')
+      const rawArtUsed = optBool(opts.artTextUsed, 'artTextUsed')
+      const mergedSpec = {
+        ...baseSpec,
+        ...(rawDur !== undefined ? { durationSec: optNum(rawDur, 'duration', 0, { min: 0.1, max: 36000 }) } : {}),
+        ...(opts.shots !== undefined ? { shots: optNum(opts.shots, 'shots', 0, { min: 0, max: 10000, integer: true }) } : {}),
+        ...(opts.bpm !== undefined ? { bpm: optNum(opts.bpm, 'bpm', 128, { min: 20, max: 300 }) } : {}),
+        ...(rawRealAssets !== undefined ? { realAssetCount: optNum(rawRealAssets, 'realAssets', 0, { min: 0, max: 100000, integer: true }) } : {}),
+        ...(rawStaticHold !== undefined ? { maxStaticHoldSec: optNum(rawStaticHold, 'maxStaticHold', 0, { min: 0, max: 36000 }) } : {}),
+        ...(rawPresets !== undefined ? { usedPresets: rawPresets } : {}),
+        ...(rawTransitions !== undefined ? { usedTransitions: rawTransitions } : {}),
+        artTextEnabled: rawArtEnabled !== undefined
+          ? rawArtEnabled
+          : (baseSpec.artTextEnabled !== undefined ? Boolean(baseSpec.artTextEnabled) : Boolean(swDefaults.artTextHint)),
+        artTextUsed: rawArtUsed !== undefined ? rawArtUsed : Boolean(baseSpec.artTextUsed),
+      }
+      const g = evaluateAntiPptGate(mergedSpec)
+      antiPptGate = {
+        status: g.passed ? 'passed' : 'failed',
+        passed: g.passed,
+        score: g.score,
+        violations: g.violations,
+        warnings: g.warnings,
+      }
+    }
+
+    let stageTelemetry = undefined
+    const rawStageTelJson = opts['stage-telemetry-json'] ?? opts.stageTelemetryJson
+    if (rawStageTelJson !== undefined) {
+      const jsonText = optStr(rawStageTelJson, 'stage-telemetry-json', '', { required: true })
+      try {
+        stageTelemetry = JSON.parse(jsonText)
+      } catch (err) {
+        throw new Error(`invalid JSON for --stage-telemetry-json: ${err?.message || err}`)
+      }
+    }
+    if (opts.stage !== undefined && typeof opts.stage === 'string' && /\.html?$/i.test(opts.stage.trim())) {
+      const stagePath = resolve(optStr(opts.stage, 'stage', '', { required: true }))
+      if (existsSync(stagePath)) {
+        const stageHtml = await readFile(stagePath, 'utf8')
+        const stageAudit = auditStageMotionTelemetry(stageHtml, {})
+        stageTelemetry = {
+          sampledFrames: stageAudit.telemetry.sampledFrames,
+          staticFrameRatio: stageAudit.telemetry.staticFrameRatio,
+          cameraDeltaAvg: stageAudit.telemetry.cameraDeltaAvg,
+          heroPathArcLen: stageAudit.telemetry.heroPathArcLen,
+          maskTransitionsObserved: stageAudit.telemetry.maskTransitionsObserved,
+        }
+        if (antiPptGate.status === 'unverified') {
+          antiPptGate = {
+            status: stageAudit.passed ? 'passed' : 'failed',
+            passed: stageAudit.passed,
+            score: stageAudit.score,
+            violations: stageAudit.gate.violations,
+            warnings: stageAudit.gate.warnings,
+          }
+        }
+      }
+    }
+
+    const renderTarget = opts.renderTarget !== undefined ? optStr(opts.renderTarget, 'renderTarget') : (opts.target !== undefined ? optStr(opts.target, 'target') : undefined)
+    const entry = {
+      id,
+      command: opts.command !== undefined ? optStr(opts.command, 'command', 'external-render') : 'external-render',
+      status: opts.status !== undefined ? optStr(opts.status, 'status') : undefined,
+      stage: opts.stage !== undefined ? optStr(opts.stage, 'stage') : undefined,
+      percent: parsedPercent,
+      topic: opts.topic !== undefined ? optStr(opts.topic, 'topic') : undefined,
+      outPath: opts.out !== undefined ? optStr(opts.out, 'out') : (opts.outPath !== undefined ? optStr(opts.outPath, 'outPath') : undefined),
+      renderTarget,
+      usedPresets: effectivePresets,
+      usedTransitions: effectiveTransitions,
+      artTextHint: optBool(opts.artTextHint, 'artTextHint'),
+      colabRenderHint: optBool(opts.colabRenderHint, 'colabRenderHint'),
+      antiPptGate,
+      ...(stageTelemetry !== undefined ? { stageTelemetry } : {}),
+    }
+    const run = await upsertCliRun(dr, entry, { defaults: swDefaults })
+    const warnings = []
+    if (String(renderTarget || run.renderTarget || '').toLowerCase() === 'colab' && !cfgFile.endpointValid) {
+      warnings.push(cfgFile.endpointError
+        ? `已上报 renderTarget=colab，但 colab.endpoint 非法：${cfgFile.endpointError}`
+        : '已上报 renderTarget=colab，但 studio-config.json 未配置有效的 http(s) colab.endpoint')
+    }
+    if (cfgFile.parseError) {
+      warnings.push(`studio-config.json 损坏：${cfgFile.parseError}`)
+    }
+    out = {
+      ok: strictGate ? antiPptGate.status === 'passed' : true,
+      strictGate,
+      antiPptGate,
+      ...(warnings.length ? { warnings } : {}),
+      run,
+    }
+  }
+  else if (cmd === 'render') {
+    const runId = 'cli-' + Date.now()
+    const dr = optStr(opts.dataRoot, 'dataRoot', join(homedir(), '.dsh', 'creative-orchestrator'))
+    const outPreview = optStr(opts.out, 'out', '')
+    await recordCliRun(dr, { id: runId, command: 'render', status: 'running', outPath: outPreview })
+    try {
+      out = await cmdRender(opts)
+      await recordCliRun(dr, { id: runId, status: 'completed', outPath: out.outPath })
+    } catch (err) {
+      await recordCliRun(dr, { id: runId, status: 'failed', stage: '[渲染失败]', outPath: outPreview })
+      throw err
+    }
+  }
   else if (cmd === 'edit') {
-    const clips = String(opts.clips || '').split(',').map(s => s.trim()).filter(Boolean).map(p => ({ path: resolve(p) }))
-    const outPath = resolve(String(opts.out || 'edited.mp4'))
+    const clips = optStr(opts.clips, 'clips', '').split(',').map(s => s.trim()).filter(Boolean).map(p => ({ path: resolve(p) }))
+    const outPath = resolve(optStr(opts.out, 'out', 'edited.mp4'))
     const plan = buildBeatCutEditPlan({
       clips,
-      bpm: Number(opts.bpm) || 128,
-      transition: String(opts.transition || 'circleopen'),
-      speedRamp: String(opts.speedRamp || 'ae-whip'),
-      postFx: String(opts.postfx || opts.postFx || 'cyber-rgb'),
-      width: Number(opts.width) || 1280,
-      height: Number(opts.height) || 720,
-      fps: Number(opts.fps) || 30,
+      bpm: optNum(opts.bpm, 'bpm', 128, { min: 20, max: 300 }),
+      transition: optStr(opts.transition, 'transition', 'circleopen'),
+      speedRamp: optStr(opts.speedRamp, 'speedRamp', 'ae-whip'),
+      postFx: optStr(opts.postfx ?? opts.postFx, 'postfx', 'cyber-rgb'),
+      width: optNum(opts.width, 'width', 1280, { min: 64, max: 7680, integer: true }),
+      height: optNum(opts.height, 'height', 720, { min: 64, max: 4320, integer: true }),
+      fps: optNum(opts.fps, 'fps', 30, { min: 1, max: 240 }),
     })
     if (!plan.ok || opts.dryRun) out = plan
-    else out = await executePostEdit({ plan, outputPath: outPath, audioPath: opts.audio ? resolve(String(opts.audio)) : null, allowedRoots: [dirname(outPath), ...clips.map(c => dirname(c.path))] })
+    else out = await executePostEdit({ plan, outputPath: outPath, audioPath: opts.audio !== undefined ? resolve(optStr(opts.audio, 'audio', '', { required: true })) : null, allowedRoots: [dirname(outPath), ...clips.map(c => dirname(c.path))] })
   }
   else {
     out = {
       ok: true,
-      usage: 'dsh-studio <capabilities|bootstrap|plan|compose|audit|render|quick-mv|workflow|inspect-frame> [--flags]',
+      usage: 'dsh-studio <capabilities|bootstrap|plan|compose|audit|audit-reel|audit-stage|export-capture-plan|capture-stage|scaffold-stage|report-run|render|quick-mv|workflow|inspect-frame> [--flags]',
       examples: [
         'dsh-studio capabilities',
         'dsh-studio plan --topic "FUTURE" --duration 30 --bpm 128',
@@ -468,6 +1023,9 @@ async function main() {
   }
   console.log(JSON.stringify(out, null, 2))
   if (out && out.passed === false) process.exit(2)
+  if (cmd === 'audit-reel' && out && out.strict && Array.isArray(out.warnings) && out.warnings.length > 0) process.exit(2)
+  if (cmd === 'audit-stage' && out && out.strict && Array.isArray(out.gate?.warnings) && out.gate.warnings.length > 0) process.exit(2)
+  if (cmd === 'report-run' && out && out.strictGate && out.antiPptGate?.status !== 'passed') process.exit(2)
 }
 
 main().catch(err => {

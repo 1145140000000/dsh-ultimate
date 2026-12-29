@@ -267,16 +267,25 @@ export function createThreeJsRendererAdapter(options = {}) {
   }
 }
 
+function safeJsonForScript(v) {
+  return JSON.stringify(v)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
 function toHtmlProject(project) {
   const bundle = escapeScript(project.threeBundle)
   const scene = escapeScript(project.threeSceneScript)
   const background = cleanColor(project.background)
   const audioMotionPlan = project.audioMotionPlan || null
-  const audioMotionJson = JSON.stringify(audioMotionPlan ? {
+  const audioMotionJson = safeJsonForScript(audioMotionPlan ? {
     timing: audioMotionPlan.timing,
     controlPoints: audioMotionPlan.controlPoints,
     beatEvents: audioMotionPlan.beatEvents || [],
-  } : null).replace(/</g, '\\u003c')
+  } : null)
   const projectConfig = {
     width: project.width,
     height: project.height,
@@ -286,13 +295,14 @@ function toHtmlProject(project) {
     deterministicSeed: project.deterministicSeed !== undefined ? project.deterministicSeed : null,
     strictDeterminism: Boolean(project.strictDeterminism || project.deterministicSeed !== undefined),
   }
-  const revisionCheck = project.threeRevision
-    ? `if(String(THREE.REVISION)!==${JSON.stringify(project.threeRevision)})throw new Error('Three.js revision mismatch: expected ${project.threeRevision}, got '+THREE.REVISION);`
+  const revisionJson = project.threeRevision ? safeJsonForScript(String(project.threeRevision)) : null
+  const revisionCheck = revisionJson
+    ? `if(String(THREE.REVISION)!==${revisionJson})throw new Error('Three.js revision mismatch: expected '+${revisionJson}+', got '+THREE.REVISION);`
     : ''
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: data:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:${background};}canvas{display:block;width:100%;height:100%}</style></head><body><script>${bundle}</script><script>
 if(typeof THREE!=='object'||typeof THREE.WebGLRenderer!=='function')throw new Error('Three.js bundle must expose the THREE global and WebGLRenderer');
 ${revisionCheck}
-const project=${JSON.stringify(projectConfig)};
+const project=${safeJsonForScript(projectConfig)};
 const audioMotionPlan=${audioMotionJson};
 const __hashSeed=(input)=>{const s=String(input);let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
 const __mulberry32=(a)=>{let t=a>>>0;return()=>{t=(t+0x6d2b79f5)>>>0;let r=Math.imul(t^(t>>>15),1|t);r=(r+Math.imul(r^(r>>>7),61|r))^r;return((r^(r>>>14))>>>0)/4294967296;};};

@@ -41,7 +41,11 @@ export async function extractTransparentCutout({
 } = {}) {
   const roots = Array.isArray(allowedRoots) ? allowedRoots.filter(Boolean) : []
   if (!roots.length) throw new Error('mediaRoots must be configured before extracting image cutouts')
-  const absIn = resolve(String(imagePath || ''))
+  const rawIn = String(imagePath || '')
+  if (!rawIn.trim() || rawIn.includes('\0')) {
+    throw new TypeError('valid imagePath without null bytes is required')
+  }
+  const absIn = resolve(rawIn)
   const st = await lstat(absIn)
   if (st.isSymbolicLink()) throw new Error('symbolic links are not permitted for cutout images')
   const canonIn = await realpath(absIn)
@@ -50,7 +54,15 @@ export async function extractTransparentCutout({
     throw new Error(`imagePath escapes configured mediaRoots: ${imagePath}`)
   }
 
-  const outDir = outputPath ? dirname(resolve(String(outputPath))) : join(dirname(canonIn), 'cutouts')
+  const rawOut = outputPath ? String(outputPath) : ''
+  if (rawOut.includes('\0')) {
+    throw new TypeError('outputPath must not contain null bytes')
+  }
+  const resolvedRoots = roots.map(r => resolve(r))
+  const outDir = rawOut ? dirname(resolve(rawOut)) : join(dirname(canonIn), 'cutouts')
+  if (!canonRoots.some(r => r && inside(r, outDir)) && !resolvedRoots.some(r => inside(r, outDir))) {
+    throw new Error(`outputPath escapes configured mediaRoots: ${outputPath}`)
+  }
   await mkdir(outDir, { recursive: true })
   const canonOutDir = await realpath(outDir)
   if (!canonRoots.some(r => r && inside(r, canonOutDir))) {
@@ -58,16 +70,32 @@ export async function extractTransparentCutout({
   }
 
   const safeMode = CUTOUT_MODES.includes(mode) ? mode : 'sky-silhouette'
-  const outFile = outputPath
-    ? join(canonOutDir, basename(String(outputPath)))
+  const outFile = rawOut
+    ? join(canonOutDir, basename(rawOut))
     : join(canonOutDir, `${basename(canonIn).replace(/\.[^.]+$/, '')}-${safeMode}.png`)
+  try {
+    const existingOut = await lstat(outFile)
+    if (existingOut.isSymbolicLink()) {
+      throw new Error(`refusing to overwrite symbolic link: ${outFile}`)
+    }
+  } catch (err) {
+    if (err?.code !== 'ENOENT') throw err
+  }
 
   const tmp = await mkdtemp(join(tmpdir(), 'dsh-cutout-'))
   try {
     const pyScript = join(tmp, 'cutout.py')
-    const thresh = Math.max(20, Math.min(230, Number(lumaThreshold) || 95))
-    const maxW = Math.max(160, Math.min(3840, Number(maxWidth) || 1280))
-    const cropJson = JSON.stringify(crop && typeof crop === 'object' ? crop : null)
+    const thresh = Math.max(20, Math.min(230, Number.isFinite(Number(lumaThreshold)) ? Number(lumaThreshold) : 95))
+    const maxW = Math.max(160, Math.min(3840, Number.isFinite(Number(maxWidth)) ? Math.round(Number(maxWidth)) : 1280))
+    const safeCrop = (crop && typeof crop === 'object')
+      ? {
+          xPct: Math.max(0, Math.min(99, Number.isFinite(Number(crop.xPct)) ? Number(crop.xPct) : 0)),
+          yPct: Math.max(0, Math.min(99, Number.isFinite(Number(crop.yPct)) ? Number(crop.yPct) : 0)),
+          wPct: Math.max(1, Math.min(100, Number.isFinite(Number(crop.wPct)) ? Number(crop.wPct) : 100)),
+          hPct: Math.max(1, Math.min(100, Number.isFinite(Number(crop.hPct)) ? Number(crop.hPct) : 100)),
+        }
+      : null
+    const cropJson = JSON.stringify(safeCrop)
     const fadePx = Math.max(0, Math.min(64, Number.isFinite(Number(edgeFadePx)) ? Math.trunc(Number(edgeFadePx)) : 8))
 
     const code = `import sys, json

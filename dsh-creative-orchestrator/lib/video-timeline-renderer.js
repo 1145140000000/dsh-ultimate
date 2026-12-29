@@ -306,9 +306,10 @@ export async function renderVideoTimeline(project, { assetPaths, lutPaths = {}, 
           const outputDuration=duration*(p1-p0),sourceDuration=source1-source0
           if(outputDuration<=0||sourceDuration<=0)throw new Error(`invalid audio speed segment in clip ${clip.id}`)
           let tempo=sourceDuration/outputDuration
+          if(!Number.isFinite(tempo)||tempo<=0)throw new Error(`invalid audio tempo ratio in clip ${clip.id}`)
           const tempoFilters=[]
-          while(tempo>2.000001){tempoFilters.push('atempo=2');tempo/=2}
-          while(tempo<0.499999){tempoFilters.push('atempo=0.5');tempo/=0.5}
+          while(tempo>2.000001&&tempoFilters.length<64){tempoFilters.push('atempo=2');tempo/=2}
+          while(tempo<0.499999&&tempoFilters.length<64){tempoFilters.push('atempo=0.5');tempo/=0.5}
           tempoFilters.push(`atempo=${Number(tempo.toFixed(8))}`)
           const volume=keyframeExpression(clip.keyframes||[],'volume',1,`(t+${outputOffset.toFixed(9)})`)
           const label=`vclipaudio${clipIndex}s${segmentIndex}`

@@ -98,6 +98,9 @@ export function buildStructuredReviewPrompt(annotations = [], { videoLabel = '�
 /** Standalone self-contained HTML page served at GET /review in DSH WebUI. */
 export function renderFrameReviewPageHtml({ videoUrl = '', videoLabel = 'DSH 审片标注台' } = {}) {
   const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const safeJsonStr = v => JSON.stringify(String(v ?? '')).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+  const rawVideoUrl = String(videoUrl || '').trim()
+  const safeVideoUrl = (/^(https?:|blob:)/i.test(rawVideoUrl) || (/^\/(?!\/)/.test(rawVideoUrl)) || rawVideoUrl.startsWith('./')) ? rawVideoUrl : ''
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -139,7 +142,7 @@ export function renderFrameReviewPageHtml({ videoUrl = '', videoLabel = 'DSH 审
 </header>
 <main>
   <div class="stage">
-    <video id="vid" controls ${videoUrl ? `src="${esc(videoUrl)}"` : ''}></video>
+    <video id="vid" controls ${safeVideoUrl ? `src="${esc(safeVideoUrl)}"` : ''}></video>
     <canvas id="overlay"></canvas>
   </div>
   <div class="panel">
@@ -191,17 +194,27 @@ export function renderFrameReviewPageHtml({ videoUrl = '', videoLabel = 'DSH 审
   }
   function buildMarkdown() {
     if (!anns.length) return '暂无帧标注。';
-    const lines = ['## 审片修改指令（${esc(videoLabel)}）', '', '共 ' + anns.length + ' 处标注：', ''];
+    const lines = ['## 审片修改指令（' + ${safeJsonStr(videoLabel)} + '）', '', '共 ' + anns.length + ' 处标注：', ''];
     anns.forEach((a, i) => {
       lines.push((i+1) + '. **[' + a.severity.toUpperCase() + '] ' + fmt(a.timestampSec) + '** | 维度: ' + a.ruleOfSixTag + ' | ' + a.shape + ' (' + a.region.x.toFixed(3) + ',' + a.region.y.toFixed(3) + ',' + a.region.width.toFixed(3) + ',' + a.region.height.toFixed(3) + ')');
       lines.push('   - 问题：' + (a.issue || '（未填）'));
       lines.push('   - 期望修改：' + (a.expectedFix || '按区域修正'));
     });
     lines.push('', '\`\`\`json', JSON.stringify(anns, null, 2), '\`\`\`');
-    return lines.join('\n');
+    return lines.join('\\n');
   }
   function renderList() {
-    list.innerHTML = anns.map((a, i) => '<div class="item">#' + (i+1) + ' <b>' + fmt(a.timestampSec) + '</b> [' + a.severity + '/' + a.ruleOfSixTag + '] ' + (a.issue || '') + '</div>').join('');
+    list.textContent = '';
+    anns.forEach((a, i) => {
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.append('#' + (i + 1) + ' ');
+      const b = document.createElement('b');
+      b.textContent = fmt(a.timestampSec);
+      div.append(b);
+      div.append(' [' + String(a.severity || '') + '/' + String(a.ruleOfSixTag || '') + '] ' + String(a.issue || ''));
+      list.appendChild(div);
+    });
     out.textContent = buildMarkdown();
   }
   document.getElementById('fileInput').addEventListener('change', e => {
@@ -247,7 +260,13 @@ export function renderFrameReviewPageHtml({ videoUrl = '', videoLabel = 'DSH 审
     renderList();
   });
   document.getElementById('copyBtn').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(buildMarkdown()); out.textContent = '已复制结构化提示词！\n\n' + buildMarkdown(); } catch {}
+    const md = buildMarkdown();
+    try {
+      await navigator.clipboard.writeText(md);
+      out.textContent = '已复制结构化提示词！\\n\\n' + md;
+    } catch {
+      out.textContent = '复制失败（剪贴板不可用），请手动复制下方 Markdown：\\n\\n' + md;
+    }
   });
   document.getElementById('clearBtn').addEventListener('click', () => { anns.length = 0; redraw(); renderList(); });
   setTimeout(resize, 100);

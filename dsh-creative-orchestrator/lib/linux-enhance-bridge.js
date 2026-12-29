@@ -86,7 +86,10 @@ export async function runRifeFrameInterpolation({
   if (!inputPath || !outputPath) {
     return { ok: false, error: 'inputPath and outputPath are required' }
   }
-  const mult = Math.max(2, Math.min(8, Math.round(Number(multiplier) || 2)))
+  if (hasNullByte(inputPath) || hasNullByte(outputPath)) {
+    return { ok: false, error: 'inputPath and outputPath must not contain null bytes' }
+  }
+  const mult = Math.max(2, Math.min(8, Math.round(finiteNum(multiplier, 2))))
   const inFps = Math.max(1, Math.min(120, Number(sourceFps) || 30))
   const outFps = inFps * mult
   if (processRunner === runProcess && !resolveExecutableOnPath(rifePath)) {
@@ -180,6 +183,9 @@ export async function runRealEsrganUpscale({
   if (!inputPath || !outputPath) {
     return { ok: false, error: 'inputPath and outputPath are required' }
   }
+  if (hasNullByte(inputPath) || hasNullByte(outputPath)) {
+    return { ok: false, error: 'inputPath and outputPath must not contain null bytes' }
+  }
   const s = [2, 3, 4].includes(Number(scale)) ? Number(scale) : 2
   const fps = Math.max(1, Math.min(120, Number(sourceFps) || 30))
   if (processRunner === runProcess && !resolveExecutableOnPath(esrganPath)) {
@@ -254,12 +260,24 @@ export async function runRealEsrganUpscale({
   }
 }
 
+function finiteNum(val, fallback) {
+  const n = Number(val)
+  return Number.isFinite(n) ? n : fallback
+}
+
+function hasNullByte(val) {
+  return String(val ?? '').includes('\0')
+}
+
 function escapePyString(str) {
   return String(str ?? '')
+    .replace(/\0/g, '')
     .replace(/\\/g, '\\\\')
     .replace(/"/g, '\\"')
     .replace(/\r/g, '\\r')
     .replace(/\n/g, '\\n')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
 }
 
 /**
@@ -276,8 +294,12 @@ export function buildNatronPyScript({
   glowRadius = 18,
   glowMix = 0.25,
 } = {}) {
-  const f1 = Math.max(1, Math.round(Number(firstFrame) || 1))
-  const f2 = Math.max(f1, Math.round(Number(lastFrame) || f1))
+  const f1 = Math.max(1, Math.round(finiteNum(firstFrame, 1)))
+  const f2 = Math.max(f1, Math.round(finiteNum(lastFrame, f1)))
+  const safeGain = finiteNum(gain, 1.0)
+  const safeSat = finiteNum(saturation, 1.0)
+  const safeGlowRadius = Math.max(1, finiteNum(glowRadius, 18))
+  const safeGlowMix = Math.max(0, Math.min(1, finiteNum(glowMix, 0.25)))
   const safeIn = escapePyString(inputPath)
   const safeOut = escapePyString(outputPath)
 
@@ -290,22 +312,22 @@ reader.getParam("filename").set("${safeIn}")
 grade = app.createNode("net.sf.openfx.GradePlugin")
 grade.connectInput(0, reader)
 try:
-    grade.getParam("gain").set(${Number(gain) || 1.0}, ${Number(gain) || 1.0}, ${Number(gain) || 1.0}, 1.0)
+    grade.getParam("gain").set(${safeGain}, ${safeGain}, ${safeGain}, 1.0)
 except Exception:
     pass
 
 sat = app.createNode("net.sf.openfx.SaturationPlugin")
 sat.connectInput(0, grade)
 try:
-    sat.getParam("saturation").set(${Number(saturation) || 1.0})
+    sat.getParam("saturation").set(${safeSat})
 except Exception:
     pass
 
 glow = app.createNode("net.sf.openfx.GlowPlugin")
 glow.connectInput(0, sat)
 try:
-    glow.getParam("radius").set(${Math.max(1, Number(glowRadius) || 18)})
-    glow.getParam("mix").set(${Math.max(0, Math.min(1, Number(glowMix) || 0.25))})
+    glow.getParam("radius").set(${safeGlowRadius})
+    glow.getParam("mix").set(${safeGlowMix})
 except Exception:
     pass
 
@@ -367,13 +389,13 @@ export function buildOtioTimelineJson({
   clips = [],
   audioPath = '',
 } = {}) {
-  const rate = Math.max(1, Math.min(120, Number(fps) || 30))
+  const rate = Math.max(1, Math.min(120, finiteNum(fps, 30)))
   const list = Array.isArray(clips) ? clips.filter(Boolean) : []
   let totalSec = 0
 
   const videoChildren = list.map((c, idx) => {
-    const startSec = Math.max(0, Number(c.inSec ?? c.startSec) || 0)
-    const durSec = Math.max(0.1, Number(c.durationSec) || 2)
+    const startSec = Math.max(0, finiteNum(c.inSec ?? c.startSec, 0))
+    const durSec = Math.max(0.1, finiteNum(c.durationSec, 2))
     totalSec += durSec
     return {
       OTIO_SCHEMA: 'Clip.2',
@@ -458,6 +480,9 @@ export async function runOtioConvert({
 } = {}) {
   if (!otio || !outputPath) {
     return { ok: false, error: 'otio object and outputPath are required' }
+  }
+  if (hasNullByte(outputPath)) {
+    return { ok: false, error: 'outputPath must not contain null bytes' }
   }
   const workDir = await mkdtemp(join(tmpdir(), 'dsh-otio-'))
   const inOtio = join(workDir, 'timeline.otio')
@@ -664,9 +689,9 @@ export function evaluateAeExpression(expr, {
 } = {}) {
   const kind = String(expr || '').trim().toLowerCase()
   const time = Number.isFinite(Number(t)) ? Number(t) : 0
-  const dur = Math.max(0.001, Number(duration) || 4)
-  const base = Number(baseValue) || 0
-  const target = Number(targetValue) || 1
+  const dur = Math.max(0.001, finiteNum(duration, 4))
+  const base = finiteNum(baseValue, 0)
+  const target = finiteNum(targetValue, 1)
   const delta = target - base
 
   let value = base
@@ -675,7 +700,7 @@ export function evaluateAeExpression(expr, {
     const p2 = seededUnit(seed + 2) * Math.PI * 2
     const p3 = seededUnit(seed + 3) * Math.PI * 2
     const f = clampNum(freq, 0.01, 60, 2)
-    const a = Number(amp) || 10
+    const a = finiteNum(amp, 10)
     value = base + a * (
       0.55 * Math.sin(time * f * Math.PI * 2 + p1) +
       0.30 * Math.sin(time * f * 2.13 * Math.PI * 2 + p2) +
@@ -686,8 +711,8 @@ export function evaluateAeExpression(expr, {
     const d = clampNum(decay, 0.1, 30, 5)
     value = time <= 0 ? base : base + delta * (1 - Math.exp(-d * time) * Math.cos(f * Math.PI * 2 * time))
   } else if (kind === 'spring') {
-    const stiffness = Math.max(1, Number(freq) * 40 || 80)
-    const damping = Math.max(0.5, Number(decay) * 2 || 10)
+    const stiffness = Math.max(1, finiteNum(freq, 2) * 40)
+    const damping = Math.max(0.5, finiteNum(decay, 5) * 2)
     const omega0 = Math.sqrt(stiffness)
     const zeta = damping / (2 * omega0)
     if (time <= 0) {

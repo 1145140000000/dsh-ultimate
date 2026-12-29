@@ -15,6 +15,29 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runProcess } from './process-supervisor.js'
 
+function finiteClamp(val, fallback, min, max) {
+  const n = Number(val)
+  const safe = Number.isFinite(n) ? n : fallback
+  return Math.max(min, Math.min(max, safe))
+}
+
+function pyLit(val) {
+  if (val === null || val === undefined) return 'None'
+  if (typeof val === 'boolean') return val ? 'True' : 'False'
+  if (typeof val === 'number') return Number.isFinite(val) ? String(val) : '0.0'
+  if (typeof val === 'string') {
+    return JSON.stringify(val)
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029')
+      .replace(/\0/g, '\\u0000')
+  }
+  if (Array.isArray(val)) return '[' + val.map(pyLit).join(', ') + ']'
+  if (typeof val === 'object') {
+    return '{' + Object.entries(val).map(([k, v]) => `${pyLit(String(k))}: ${pyLit(v)}`).join(', ') + '}'
+  }
+  return 'None'
+}
+
 export function normalizeBlenderEngine(engine = 'BLENDER_EEVEE') {
   const raw = String(engine || '').trim().toUpperCase()
   if (!raw || raw === 'EEVEE' || raw === 'EEVEE_NEXT' || raw === 'BLENDER_EEVEE' || raw === 'BLENDER_EEVEE_NEXT') return 'BLENDER_EEVEE'
@@ -543,9 +566,13 @@ export function buildBlenderPythonScript({
   const regionActive = Boolean(validRegion && validRegion.maxX > validRegion.minX && validRegion.maxY > validRegion.minY)
   const totalFrames = Math.max(1, Math.round((Number(durationSec) || 4) * r))
   const hex = String(accentColor || '#ff2a85').replace(/^#/, '')
-  const cr = ((parseInt(hex.slice(0, 2) || 'ff', 16) || 255) / 255).toFixed(3)
-  const cg = ((parseInt(hex.slice(2, 4) || '2a', 16) || 42) / 255).toFixed(3)
-  const cb = ((parseInt(hex.slice(4, 6) || '85', 16) || 133) / 255).toFixed(3)
+  const parseChan = (slice, fb) => {
+    const n = parseInt(slice, 16)
+    return (Number.isFinite(n) ? Math.max(0, Math.min(255, n)) : fb) / 255
+  }
+  const cr = parseChan(hex.slice(0, 2), 255).toFixed(3)
+  const cg = parseChan(hex.slice(2, 4), 42).toFixed(3)
+  const cb = parseChan(hex.slice(4, 6), 133).toFixed(3)
   const safeGpu = String(gpuDevice || 'AUTO').toUpperCase()
 
   const geometryBlock = buildPresetGeometryBlock({
@@ -757,7 +784,7 @@ if ${enableCompositor ? 'True' : 'False'}:
         lens.inputs['Dispersion'].default_value = 0.008
         comp = tree.nodes.new('CompositorNodeComposite')
         _comp_src = rl.outputs['Image']
-${useLightGroups ? `        _lg_gains = ${JSON.stringify(safeLgGains)}
+${useLightGroups ? `        _lg_gains = ${pyLit(safeLgGains)}
         _lg_outs = []
         for _lg_name in ('Key', 'Rim', 'World'):
             _sock_name = 'Combined_' + _lg_name
@@ -785,7 +812,7 @@ ${useLightGroups ? `        _lg_gains = ${JSON.stringify(safeLgGains)}
 
 
 # Optional External .glb/.gltf Import (e.g., from Sculta / Poly Haven / Sketchfab)
-_import_glbs = ${JSON.stringify(Array.isArray(importGlbPaths) ? importGlbPaths : [])}
+_import_glbs = ${pyLit(Array.isArray(importGlbPaths) ? importGlbPaths : [])}
 for _gpath in _import_glbs:
     if _gpath and os.path.exists(_gpath):
         try:
@@ -794,7 +821,7 @@ for _gpath in _import_glbs:
             print("GLB import warning:", _gpath, _imp_err)
 
 # Optional Real PBR Image-Texture Materials + Procedural Micro-Surface Fallback
-_pbr_specs = ${JSON.stringify(Array.isArray(pbrMaterials) ? pbrMaterials : [])}
+_pbr_specs = ${pyLit(Array.isArray(pbrMaterials) ? pbrMaterials : [])}
 for _spec in _pbr_specs:
     _mname = str(_spec.get("name") or _spec.get("targetName") or "DSH_PBR_Mat")
     _mat = bpy.data.materials.new(_mname)
@@ -908,7 +935,7 @@ if _hdri_path and os.path.exists(_hdri_path):
     if _bg:
         _env = _wnt.nodes.new("ShaderNodeTexEnvironment")
         _env.image = bpy.data.images.load(_hdri_path)
-        _bg.inputs["Strength"].default_value = float(${Number(worldStrength) || 1.2})
+        _bg.inputs["Strength"].default_value = float(${finiteClamp(worldStrength, 1.2, 0, 1000)})
         _wnt.links.new(_env.outputs["Color"], _bg.inputs["Color"])
 
 if 'cam_obj' in locals() and getattr(cam_obj, 'data', None):
@@ -933,7 +960,7 @@ if ${volumetricFog ? 'True' : 'False'}:
         _fnt.nodes.remove(_n)
     _fout = _fnt.nodes.new("ShaderNodeOutputMaterial")
     _fvol = _fnt.nodes.new("ShaderNodeVolumePrincipled")
-    _fvol.inputs["Density"].default_value = float(${Number(fogDensity) || 0.03})
+    _fvol.inputs["Density"].default_value = float(${finiteClamp(fogDensity, 0.03, 0, 100)})
     _fvol.inputs["Anisotropy"].default_value = 0.55
     _fnt.links.new(_fvol.outputs["Volume"], _fout.inputs["Volume"])
     _fog_box.data.materials.append(_fmat)
@@ -986,7 +1013,7 @@ if ${explosionFx ? 'True' : 'False'}:
         _mod_em.flow_settings.material_type = 'FIRE'
 
 # Optional OpenVDB (.vdb) real volumetric FX imports
-_vdb_specs = ${JSON.stringify(Array.isArray(vdbVolumes) ? vdbVolumes : [])}
+_vdb_specs = ${pyLit(Array.isArray(vdbVolumes) ? vdbVolumes : [])}
 for _vspec in _vdb_specs:
     _vp = str(_vspec.get("vdbPath") or _vspec.get("path") or "")
     if _vp and os.path.exists(_vp):
@@ -1241,11 +1268,11 @@ export function buildOrbitCameraRigBlock({
   totalFrames = 120,
   target = [0, 0, 0.8],
 } = {}) {
-  const r = Math.max(0.5, Number(radius) || 6.0)
+  const r = finiteClamp(radius, 6.0, 0.5, 10000)
   const z = Number.isFinite(Number(elevation)) ? Number(elevation) : 2.2
   const sDeg = Number.isFinite(Number(startDeg)) ? Number(startDeg) : 0
   const eDeg = Number.isFinite(Number(endDeg)) ? Number(endDeg) : 180
-  const frames = Math.max(2, Math.floor(Number(totalFrames) || 120))
+  const frames = Math.floor(finiteClamp(totalFrames, 120, 2, 300000))
   const [tx, ty, tz] = Array.isArray(target) && target.length === 3
     ? target.map(v => (Number.isFinite(Number(v)) ? Number(v) : 0))
     : [0, 0, 0.8]
@@ -1315,9 +1342,9 @@ export function buildBlenderInstancedScatterBlock({
   seed = 42,
 } = {}) {
   const safeCount = Math.max(1, Math.min(5000, Math.round(Number(count) || 40)))
-  const safeRadius = Math.max(0.5, Number(spreadRadius) || 12.0)
-  const sMin = Math.max(0.05, Number(minScale) || 0.8)
-  const sMax = Math.max(sMin, Number(maxScale) || 1.25)
+  const safeRadius = finiteClamp(spreadRadius, 12.0, 0.5, 10000)
+  const sMin = finiteClamp(minScale, 0.8, 0.05, 1000)
+  const sMax = finiteClamp(maxScale, 1.25, sMin, 1000)
   const safeSeed = Number.isFinite(Number(seed)) ? Math.round(Number(seed)) : 42
   return [
     '# DSH Linked-Data Instanced Scatter (shared mesh datablock)',
@@ -1466,10 +1493,10 @@ export function buildDofFocusPullBlock({
   endFrame = 90,
 } = {}) {
   const safeF = Math.max(0.7, Math.min(32, Number(fStop) || 2.8))
-  const d0 = Math.max(0.1, Number(startFocusDist) || 4.0)
-  const d1 = Math.max(0.1, Number(endFocusDist) || 8.0)
-  const f0 = Math.max(1, Math.floor(Number(startFrame) || 1))
-  const f1 = Math.max(f0 + 1, Math.floor(Number(endFrame) || f0 + 1))
+  const d0 = finiteClamp(startFocusDist, 4.0, 0.1, 10000)
+  const d1 = finiteClamp(endFocusDist, 8.0, 0.1, 10000)
+  const f0 = Math.floor(finiteClamp(startFrame, 1, 1, 300000))
+  const f1 = Math.floor(finiteClamp(endFrame, f0 + 1, f0 + 1, 300001))
   return [
     '# DSH v25 Camera DOF Focus Pull',
     '_dsh_dof_cam = bpy.context.scene.camera',
@@ -1499,7 +1526,7 @@ export function buildBeveledPrimitiveBlock({
     ? location.map(v => (Number.isFinite(Number(v)) ? Number(v) : 0))
     : [0, 0, 0]
   const scl = Array.isArray(scale) && scale.length === 3
-    ? scale.map(v => Math.max(0.01, Number(v) || 1))
+    ? scale.map(v => finiteClamp(v, 1, 0.01, 1000))
     : [1, 1, 1]
   const bw = Math.max(0.002, Math.min(0.5, Number(bevelWidth) || 0.04))
   const bs = Math.max(1, Math.min(8, Math.floor(Number(bevelSegments) || 3)))
@@ -1574,7 +1601,7 @@ export function buildPbrMaterialBlock({
 } = {}) {
   const safeName = String(name || 'DSH_PBR_Mat').replace(/[^a-zA-Z0-9_.-]/g, '_').slice(0, 64) || 'DSH_PBR_Mat'
   const safeRgba = (c, fb) => (Array.isArray(c) && (c.length === 3 || c.length === 4)
-    ? [0, 1, 2].map(i => Math.max(0, Math.min(1, Number.isFinite(Number(c[i])) ? Number(c[i]) : fb[i]))).concat([c.length === 4 ? Math.max(0, Math.min(1, Number(c[3]) || 1)) : 1.0])
+    ? [0, 1, 2].map(i => Math.max(0, Math.min(1, Number.isFinite(Number(c[i])) ? Number(c[i]) : fb[i]))).concat([c.length === 4 ? Math.max(0, Math.min(1, Number.isFinite(Number(c[3])) ? Number(c[3]) : 1)) : 1.0])
     : fb)
   const bc = safeRgba(baseColor, [0.8, 0.8, 0.82, 1.0])
   const met = Math.max(0, Math.min(1, Number(metallic) || 0))

@@ -58,6 +58,8 @@ function loadThreeBundleInline(threeBundle, threeAssetPath) {
   return ''
 }
 
+function safeJsonForScript(v) { return JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') }
+
 export function composeHybrid3dPopoutHtml({
   width = 1280,
   height = 720,
@@ -126,7 +128,7 @@ export function composeHybrid3dPopoutHtml({
   </div>
   ${hasThree ? `<script>${threeInline}</script>` : ''}
   <script>
-  const FRAMES = ${JSON.stringify(frames)};
+  const FRAMES = ${safeJsonForScript(frames)};
   const CIRC = ${circ.toFixed(2)};
   let canvas = document.getElementById('bg3d');
   let activeRenderer = null;
@@ -151,9 +153,9 @@ export function composeHybrid3dPopoutHtml({
     const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
     return (t) => {
       if (!ctx) return;
-      ctx.fillStyle = ${JSON.stringify(pal.bg)};
+      ctx.fillStyle = ${safeJsonForScript(pal.bg)};
       ctx.fillRect(0, 0, ${safeWidth}, ${safeHeight});
-      ctx.strokeStyle = ${JSON.stringify(pal.primary)};
+      ctx.strokeStyle = ${safeJsonForScript(pal.primary)};
       ctx.lineWidth = 2;
       const ay = t * 0.8, ax = t * 0.45;
       const proj = pts.map(([x,y,z]) => {
@@ -174,13 +176,13 @@ export function composeHybrid3dPopoutHtml({
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(${safeWidth}, ${safeHeight}, false);
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(${JSON.stringify(pal.bg)});
-      scene.fog = new THREE.FogExp2(${JSON.stringify(pal.bg)}, 0.045);
+      scene.background = new THREE.Color(${safeJsonForScript(pal.bg)});
+      scene.fog = new THREE.FogExp2(${safeJsonForScript(pal.bg)}, 0.045);
       const camera = new THREE.PerspectiveCamera(45, ${safeWidth}/${safeHeight}, 0.1, 100);
       const light = new THREE.DirectionalLight(0x7dd3fc, 2.0);
       light.position.set(5, 7, 6);
       scene.add(light, new THREE.AmbientLight(0x94a3b8, 0.5));
-      const mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(1.4, 0.42, 120, 20), new THREE.MeshStandardMaterial({ color: ${JSON.stringify(pal.primary)}, metalness: 0.78, roughness: 0.22 }));
+      const mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(1.4, 0.42, 120, 20), new THREE.MeshStandardMaterial({ color: ${safeJsonForScript(pal.primary)}, metalness: 0.78, roughness: 0.22 }));
       scene.add(mesh);
       activeRenderer = renderer;
       activeScene = scene;
@@ -311,9 +313,9 @@ export function buildModernThreeEsmHtml({
       ctx = canvas.getContext('2d');
     }
     if (!ctx) return;
-    ctx.fillStyle = ${JSON.stringify(pal.bg)};
+    ctx.fillStyle = ${safeJsonForScript(pal.bg)};
     ctx.fillRect(0, 0, ${safeWidth}, ${safeHeight});
-    ctx.strokeStyle = ${JSON.stringify(pal.primary)};
+    ctx.strokeStyle = ${safeJsonForScript(pal.primary)};
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(${safeWidth} * 0.5, ${safeHeight} * 0.5, 110 + Math.sin(tt * 2) * 16, 0, Math.PI * 2);
@@ -324,14 +326,14 @@ export function buildModernThreeEsmHtml({
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     renderer.setSize(${safeWidth}, ${safeHeight}, false);
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(${JSON.stringify(pal.bg)});
+    scene.background = new THREE.Color(${safeJsonForScript(pal.bg)});
     camera = new THREE.PerspectiveCamera(45, ${safeWidth}/${safeHeight}, 0.1, 100);
     const key = new THREE.DirectionalLight(0x7dd3fc, 2.4);
     key.position.set(5, 8, 6);
     scene.add(key, new THREE.AmbientLight(0x94a3b8, 0.6));
     mesh = new THREE.Mesh(
       new THREE.TorusKnotGeometry(1.35, 0.42, 160, 28),
-      new THREE.MeshPhysicalMaterial({ color: ${JSON.stringify(pal.primary)}, metalness: 0.65, roughness: 0.14, clearcoat: 1.0, iridescence: 0.85 })
+      new THREE.MeshPhysicalMaterial({ color: ${safeJsonForScript(pal.primary)}, metalness: 0.65, roughness: 0.14, clearcoat: 1.0, iridescence: 0.85 })
     );
     scene.add(mesh);
     canvas.addEventListener && canvas.addEventListener('webglcontextlost', (ev) => {

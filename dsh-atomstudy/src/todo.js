@@ -39,14 +39,26 @@ function readQueue() {
 /** 整体覆盖写队列：先写临时文件再 rename。 */
 function writeQueue(queue) {
   fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 })
+  try {
+    if (fs.lstatSync(TODO_FILE).isSymbolicLink()) {
+      throw new Error('refusing to overwrite symlinked todo.json')
+    }
+  } catch (err) {
+    if (err?.code !== 'ENOENT') throw err
+  }
   const payload = {
     version: SCHEMA_VERSION,
     updatedAt: new Date().toISOString(),
     items: queue.items,
   }
-  const tmp = `${TODO_FILE}.tmp-${process.pid}`
-  fs.writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
-  fs.renameSync(tmp, TODO_FILE)
+  const tmp = `${TODO_FILE}.tmp-${process.pid}-${Date.now()}`
+  try {
+    fs.writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
+    fs.renameSync(tmp, TODO_FILE)
+  } catch (err) {
+    try { fs.rmSync(tmp, { force: true }) } catch {}
+    throw err
+  }
   return payload
 }
 

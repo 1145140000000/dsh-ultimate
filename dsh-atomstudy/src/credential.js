@@ -29,11 +29,16 @@ export async function credentialExport({ target, confirm, dbPath } = {}) {
       detail: `请传入 confirm: "${CONFIRM_TOKEN}" 以确认操作。`,
     }
   }
-  if (dbPath && !String(dbPath).startsWith(os.homedir())) {
-    return {
-      ok: false,
-      code: 'path-rejected',
-      detail: '仅允许用户主目录路径。',
+  if (dbPath !== undefined && dbPath !== null && String(dbPath).length > 0) {
+    const raw = String(dbPath)
+    const home = path.resolve(os.homedir())
+    const resolved = path.resolve(raw)
+    if (raw.includes('\0') || (resolved !== home && !resolved.startsWith(home + path.sep))) {
+      return {
+        ok: false,
+        code: 'path-rejected',
+        detail: '仅允许用户主目录路径。',
+      }
     }
   }
   return {

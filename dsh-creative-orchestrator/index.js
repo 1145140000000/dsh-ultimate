@@ -793,7 +793,7 @@ export function apply(ctx, config={}) {
             const st = await webUiReady
             if (!st.ok || !st.url) return new Response('', { status: 404 })
             const file = new URL(request.url).searchParams.get('file') || ''
-            if (!file || file.includes('..') || file.startsWith('/')) return new Response('', { status: 400 })
+            if (!file || file.includes('..') || file.includes('\0') || file.includes('\\') || file.startsWith('/')) return new Response('', { status: 400 })
             const headers = {}
             const range = request.headers?.get?.('range')
             if (range) headers.range = range
@@ -827,8 +827,20 @@ export function apply(ctx, config={}) {
             const st = await webUiReady
             if (!st.ok || !st.url) return new Response(JSON.stringify({ ok: false, error: 'Web UI disabled' }), { status: 503, headers: { 'content-type': 'application/json; charset=utf-8' } })
             const ep = new URL(request.url).searchParams.get('endpoint') || ''
-            if (!ep.startsWith('/api/studio/')) return new Response(JSON.stringify({ ok: false, error: 'forbidden endpoint' }), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8' } })
-            const upstream = await fetch(`${st.url}${ep.slice(1)}`)
+            if (!ep.startsWith('/api/studio/') || ep.includes('\0') || ep.includes('\\') || /[\r\n]/.test(ep)) {
+              return new Response(JSON.stringify({ ok: false, error: 'forbidden endpoint' }), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8' } })
+            }
+            let targetUrl
+            try {
+              const baseUrl = new URL(st.url)
+              targetUrl = new URL(ep, baseUrl)
+              if (targetUrl.origin !== baseUrl.origin || !targetUrl.pathname.startsWith('/api/studio/')) {
+                return new Response(JSON.stringify({ ok: false, error: 'forbidden endpoint' }), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8' } })
+              }
+            } catch {
+              return new Response(JSON.stringify({ ok: false, error: 'forbidden endpoint' }), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8' } })
+            }
+            const upstream = await fetch(targetUrl.toString())
             const text = await upstream.text()
             return new Response(text, { status: upstream.status, headers: { 'content-type': upstream.headers.get('content-type') || 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
           },

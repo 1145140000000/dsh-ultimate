@@ -218,7 +218,7 @@ export function buildGlslShaderHtml({
   const safeWidth = clampInt(width, 16, 4096, 1280)
   const safeHeight = clampInt(height, 16, 4096, 720)
   const safeBpm = clampNum(bpm, 40, 240, 128)
-  const safePreset = SHADER_BODIES[preset] ? preset : 'black-hole-accretion'
+  const safePreset = (typeof preset === 'string' && Object.prototype.hasOwnProperty.call(SHADER_BODIES, preset)) ? preset : 'black-hole-accretion'
   const fragBody = SHADER_BODIES[safePreset]
   const safeTitle = escapeHtml(title)
   const safeSub = escapeHtml(subtitle)
@@ -351,8 +351,9 @@ export function buildOsWindowTunnelHtml({
   const safeHeight = clampInt(height, 16, 4096, 720)
   const safeDuration = clampNum(durationSec, 0.5, 600, 4)
   const safeAccent = cleanColor(accent, '#1A2BFF')
-  const safeTitleJson = JSON.stringify(escapeHtml(title)).replace(/</g, '\\u003c')
-  const safeStatusJson = JSON.stringify(escapeHtml(statusText)).replace(/</g, '\\u003c')
+  const escJson = (v) => JSON.stringify(escapeHtml(v)).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+  const safeTitleJson = escJson(title)
+  const safeStatusJson = escJson(statusText)
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   html,body{margin:0;width:${safeWidth}px;height:${safeHeight}px;overflow:hidden;background:#0c1020;font-family:"JetBrains Mono",ui-monospace,monospace;}
   .grid{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.16) 1px,transparent 1px);background-size:24px 24px;}

@@ -854,6 +854,9 @@ body:not(:has(.panel:target)) .tabbar a[href="#panel-overview"] {
         }
         return { ok: true, status: response.status, data: data };
       });
+    }).catch(function (err) {
+      var msg = err && err.message ? err.message : "network-error";
+      return { ok: false, code: "network-error", status: 0, data: { ok: false, code: "network-error", message: msg } };
     });
   }
 
@@ -1137,7 +1140,7 @@ body:not(:has(.panel:target)) .tabbar a[href="#panel-overview"] {
     var input = $("todoInput");
     var title = (input.value || "").trim();
     if (!title) { toast("先输入待办内容", true); return; }
-    todoAction("add", { title: title }).then(function () { input.value = ""; });
+    todoAction("add", { title: title }).then(function (result) { if (result && result.ok && (!result.data || result.data.ok !== false)) input.value = ""; });
   });
 
   $("todoInput").addEventListener("keydown", function (ev) {
