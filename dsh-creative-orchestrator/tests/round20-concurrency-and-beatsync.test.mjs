@@ -73,13 +73,23 @@ test('R20-2: bounded concurrency runs genuinely in parallel and preserves determ
   try {
     const project = { id: 'r20-conc', pipelineMode: 'studio' };
     const segments = [
-      { id: 'seg-0', startFrame: 0, endFrame: 30, delayMs: 180 },
-      { id: 'seg-1', startFrame: 30, endFrame: 60, delayMs: 140 },
-      { id: 'seg-2', startFrame: 60, endFrame: 90, delayMs: 90 },
-      { id: 'seg-3', startFrame: 90, endFrame: 120, delayMs: 40 },
+      { id: 'seg-0', startFrame: 0, endFrame: 30 },
+      { id: 'seg-1', startFrame: 30, endFrame: 60 },
+      { id: 'seg-2', startFrame: 60, endFrame: 90 },
+      { id: 'seg-3', startFrame: 90, endFrame: 120 },
     ];
+    // Barrier-synchronized mock: no wall-clock sleeps. The first three
+    // segments rendezvous (proving genuine parallelism), then complete in
+    // deterministic reverse order via chained deferreds.
     let inFlight = 0;
     let peak = 0;
+    let arrived = 0;
+    let releaseBarrier;
+    const barrier = new Promise((r) => { releaseBarrier = r; });
+    const done = {};
+    const doneWaiters = {};
+    for (const seg of segments) done[seg.id] = new Promise((r) => { doneWaiters[seg.id] = r; });
+    const completionOrder = [];
     const progressEvents = [];
     const adapter = {
       id: 'mock-r20',
@@ -89,16 +99,22 @@ test('R20-2: bounded concurrency runs genuinely in parallel and preserves determ
       renderSegment: async (segment, ctx) => {
         inFlight++;
         if (inFlight > peak) peak = inFlight;
-        await new Promise((r) => setTimeout(r, segment.delayMs));
+        if (segment.id !== 'seg-3') {
+          arrived++;
+          if (arrived === 3) releaseBarrier();
+          await barrier;
+          // Reverse completion: seg-2 first, then seg-1, then seg-0.
+          if (segment.id === 'seg-1') await done['seg-2'];
+          if (segment.id === 'seg-0') await done['seg-1'];
+        }
         await fs.writeFile(ctx.outputPath, `ok:${segment.id}`, 'utf8');
         inFlight--;
+        completionOrder.push(segment.id);
+        doneWaiters[segment.id]();
         return { outputPath: ctx.outputPath };
       },
     };
-    const manifest = makeManifest(segments.map(({ id, startFrame, endFrame }) => ({ id, startFrame, endFrame })), { project });
-    // Copy custom delayMs back onto manifest segments for mock
-    manifest.segments.forEach((s, i) => { s.delayMs = segments[i].delayMs; });
-
+    const manifest = makeManifest(segments, { project });
     const exec = createRenderExecutor({
       adapter,
       manifest,
@@ -108,22 +124,21 @@ test('R20-2: bounded concurrency runs genuinely in parallel and preserves determ
       pipelineMode: 'studio',
       onProgress: (ev) => progressEvents.push(ev),
     });
-    const t0 = Date.now();
     const res = await exec.run();
-    const elapsed = Date.now() - t0;
 
     assert.equal(res.ok, true);
     assert.equal(res.completed, 4);
     assert.equal(res.concurrency, 3);
-    assert.ok(peak >= 2 && peak <= 3, `expected peak concurrency in [2, 3], got ${peak}`);
+    assert.equal(peak, 3, `barrier rendezvous requires peak concurrency 3, got ${peak}`);
     assert.ok(res.maxActive >= 2 && res.maxActive <= 3, `expected maxActive in [2, 3], got ${res.maxActive}`);
-    assert.ok(elapsed < 410, `expected parallel run faster than serial 450ms, got ${elapsed}ms`);
+    // Completion really was out of order (seg-2 before seg-1 before seg-0).
+    assert.ok(completionOrder.indexOf('seg-2') < completionOrder.indexOf('seg-1'));
+    assert.ok(completionOrder.indexOf('seg-1') < completionOrder.indexOf('seg-0'));
 
-    // Output order strictly matches input order despite reversed completion delays
+    // Output order strictly matches input order despite reversed completion
     assert.deepEqual(res.results.map((r) => r.segmentId), ['seg-0', 'seg-1', 'seg-2', 'seg-3']);
     assert.deepEqual(res.segments.map((s) => s.segmentId), ['seg-0', 'seg-1', 'seg-2', 'seg-3']);
 
-    // Progress/ETA events are well-formed non-negative numbers
     assert.equal(progressEvents.length, 4);
     for (const ev of progressEvents) {
       assert.ok(Number.isFinite(ev.completed) && ev.completed >= 1 && ev.completed <= 4);

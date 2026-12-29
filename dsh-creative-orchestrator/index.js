@@ -10,6 +10,8 @@ import { resolveRoute, chooseFallback } from './lib/router.js'
 import { buildDirectorPlan, matchDirectorShotsToAssets, buildDirectorProductionPacket } from './lib/director.js'
 import { listRegisteredPlugins, checkPluginCapability } from './lib/plugin-registry.js'
 import { createToolRegistrationTracker } from './lib/tool-registration.js'
+import { createCompactMetaTools, createDispatchGate, renderPrecheck } from './lib/compact-gateway.js'
+import { runWithExecutionContext } from './lib/execution-context.js'
 import { GUIDED_CORE_TOOLS, resolvePipelineMode } from './lib/pipeline-mode.js'
 import { buildDynamicDirectorPrompt } from './lib/rules-and-prompts.js'
 import { getStudioConfig, loadStudioConfig, recordToolLog, flushToolLogsNow, resolveConfiguredRenderRoot } from './lib/studio-config-store.js'
@@ -525,6 +527,7 @@ export function apply(ctx, config={}) {
     registrationTracker.recordDefinition(item, { compactDirect: commonNameSet.has(item.name) })
   }
   const byName = new Map(tools.map(item => [item.name, item]))
+  const dispatchGate = createDispatchGate(tools)
   const registerSingleTool = (item, stageLabel = 'B:pluginLifecycle') => {
     const toolName = item?.name || '<unknown>'
     registrationTracker.recordAttempt(toolName, { stage: stageLabel })
@@ -555,8 +558,14 @@ export function apply(ctx, config={}) {
         ...item,
         execute: async (...args) => {
           const startedAt = Date.now()
+          const gateCheck = dispatchGate.check(item.name)
+          if (!gateCheck.ok) return { ok: false, error: 'denied', code: gateCheck.code, tool: item.name }
+          const renderCheck = await renderPrecheck(item.name, args[0] || {}, { dir: join(root, 'thinking'), audit: dispatchGate.gate.audit })
+          if (!renderCheck.ok) return { ok: false, error: 'render denied', code: renderCheck.code, tool: item.name }
           try {
-            const out = await rawExecute(...args)
+            const out = await runWithExecutionContext(
+              { projectId: args[0]?.projectId || null, taskId: args[0]?.taskId || null, toolName: item.name, authorization: renderCheck.authorization || null },
+              () => rawExecute(...args))
             const ok = !(out && typeof out === 'object' && out.ok === false)
             const summary = out && typeof out === 'object'
               ? String(out.error || out.outputPath || out.status || out.verdict || '').slice(0, 180)
@@ -605,26 +614,7 @@ export function apply(ctx, config={}) {
     for (const item of tools) if (!GUIDED_CORE_TOOLS.includes(item.name)) registrationTracker.recordSkipped(item.name, 'guided-physical-registration-denied')
   } else if (toolSurface === 'compact') {
     const compactNames = commonNames.filter(name => byName.has(name))
-    const metaTools = [
-      tool('creative_catalog_search',`搜索完整创意工具目录；目录根据全部 ${tools.length} 个工具定义自动生成。`,{query:str,limit:{type:'integer',minimum:1,maximum:50}},['query'],async a=>{const q=String(a?.query||'').toLowerCase();const matched=tools.filter(item=>`${item.name} ${item.description}`.toLowerCase().includes(q));const items=matched.slice(0,a?.limit||20).map(item=>({name:item.name,description:item.description}));return {ok:true,query:a?.query||'',totalMatched:matched.length,count:items.length,tools:items}}),
-      tool('creative_tool_describe','查看某个工具的完整参数 schema，并按需将该工具注册到当前宿主工具面。',{name:str},['name'],async a=>{
-        const target=byName.get(a.name)
-        if(!target) return {ok:false,error:'tool not found',name:a.name}
-        if(!lifecycle.hasTool(target.name)) {
-          if(typeof ctx.tools?.register!=='function') return {ok:false,error:'host tool registration API unavailable',name:target.name,parameters:target.parameters}
-          registerSingleTool(target, 'B:compact-on-demand')
-        }
-        return {ok:true,registered:true,name:target.name,description:target.description,parameters:target.parameters}
-      }),
-      tool('creative_tool_invoke','在 Compact 模式下按工具名直接多路复用调用任意已定义的创意工具（无需等待宿主刷新会话工具列表）。',{name:str,args:obj},['name'],async a=>{
-        if (dynamicConfig.get().masterEnabled === false) {
-          return {ok:false,enabled:false,code:'module-off',tool:a.name,message:'dsh-creative-orchestrator 已在设置中关闭。'}
-        }
-        const target=byName.get(a.name)
-        if(!target) return {ok:false,error:'tool not found',code:'tool-not-found',name:a.name}
-        return target.execute(a.args||{})
-      }),
-    ]
+    const metaTools = createCompactMetaTools({ tool, str, obj, tools, byName, lifecycle, ctx, registerSingleTool, dynamicConfig, thinkingDir: join(root, 'thinking') })
     for (const m of metaTools) registrationTracker.recordDefinition(m, { meta: true })
     toolsToRegister = [...compactNames.map(name=>byName.get(name)), ...metaTools]
     for (const item of tools) {

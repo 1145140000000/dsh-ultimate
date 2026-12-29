@@ -149,21 +149,22 @@ test('github-updater: ETag / If-None-Match 304 cache hit and TTL cache', async (
     if (sentIfNoneMatch === '"abc123"') return new Response(null, { status: 304 })
     return new Response('missing if-none-match', { status: 500 })
   }
-  // 1st call populates cache (cacheTtlMs=5ms so it expires quickly for 304 check)
-  const r1 = await checkForUpdate({ repo: 'acme/dsh-etag', currentVersion: '3.0.0', fetchImpl, cacheTtlMs: 10 })
+  // Fake clock: TTL expiry is deterministic, no wall-clock sleep.
+  let fakeNow = 1_000_000
+  const now = () => fakeNow
+  const r1 = await checkForUpdate({ repo: 'acme/dsh-etag', currentVersion: '3.0.0', fetchImpl, cacheTtlMs: 10, now })
   assert.equal(r1.ok, true)
   assert.equal(r1.latestVersion, '3.1.0')
   assert.equal(callCount, 1)
 
   // Immediate 2nd call hits TTL cache (still 1 HTTP call)
-  const r2 = await checkForUpdate({ repo: 'acme/dsh-etag', currentVersion: '3.0.0', fetchImpl, cacheTtlMs: 60000 })
+  const r2 = await checkForUpdate({ repo: 'acme/dsh-etag', currentVersion: '3.0.0', fetchImpl, cacheTtlMs: 60000, now })
   assert.equal(r2.ok, true)
   assert.equal(r2.cacheHit, 'ttl')
   assert.equal(callCount, 1)
 
-  // Wait for TTL expiry -> sends If-None-Match and receives 304
-  await new Promise(r => setTimeout(r, 25))
-  const r3 = await checkForUpdate({ repo: 'acme/dsh-etag', currentVersion: '3.0.0', fetchImpl, cacheTtlMs: 10 })
+  fakeNow += 11 // past TTL -> sends If-None-Match and receives 304
+  const r3 = await checkForUpdate({ repo: 'acme/dsh-etag', currentVersion: '3.0.0', fetchImpl, cacheTtlMs: 10, now })
   assert.equal(r3.ok, true)
   assert.equal(sentIfNoneMatch, '"abc123"')
   assert.equal(r3.cacheHit, 'etag-304')

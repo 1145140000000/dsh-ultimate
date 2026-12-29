@@ -6,6 +6,7 @@ import { validateRendererAdapter } from './renderer-contract.js'
 import { runProcess } from './process-supervisor.js'
 import { isGuidedMode } from './pipeline-mode.js'
 import { runPreflightQualityPipeline } from './quality-pipeline.js'
+import { assertRenderSideEffect } from './execution-context.js'
 
 const sha256 = file => new Promise((resolveHash, rejectHash) => {
   const hash = createHash('sha256')
@@ -183,6 +184,7 @@ export function createRenderExecutor({
   verifySegmentMedia = null,
   processRunner = runProcess,
   onEvent = () => {},
+  audit = null,
   pipelineMode = process.env.DSH_PIPELINE_MODE || 'guided',
 } = {}) {
   const shape = validateRendererAdapter(adapter)
@@ -376,6 +378,10 @@ export function createRenderExecutor({
   }
 
   const run = async ({ signal } = {}) => {
+    // Side-effect boundary: valid ALS authorization or explicit
+    // legacy_unplanned audit classification; stale auth denies the run.
+    const sideEffect = assertRenderSideEffect('render-executor', { audit })
+    if (!sideEffect.ok) throw Object.assign(new Error(`render denied: ${sideEffect.code}`), { code: sideEffect.code })
     const runStartedAt = Date.now()
     await mkdir(root, { recursive: true, mode: 0o700 })
     if (checkpointDir) await mkdir(checkpointDir, { recursive: true, mode: 0o700 })

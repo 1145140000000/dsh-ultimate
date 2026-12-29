@@ -1,4 +1,15 @@
 import { spawn } from 'node:child_process'
+import { basename } from 'node:path'
+import { assertRenderSideEffect } from './execution-context.js'
+
+// Render-capable subprocesses must cross the authorization boundary;
+// probe-only tools (ffprobe) are explicitly non-render.
+const RENDER_COMMANDS = new Set(['ffmpeg', 'chromium', 'chromium-browser', 'google-chrome', 'chrome', 'blender'])
+export function classifyProcessCommand(command) {
+  const base = basename(String(command || '')).toLowerCase().replace(/\.exe$/, '')
+  if (base === 'ffprobe') return 'probe'
+  return RENDER_COMMANDS.has(base) ? 'render' : 'other'
+}
 
 const SAFE_ENV_KEYS = ['PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'SystemRoot', 'WINDIR', 'COMSPEC', 'PATHEXT']
 const boundedText = (current, chunk, limit) => {
@@ -15,6 +26,10 @@ export function runProcess(command, args = [], options = {}) {
     maxOutputBytes = 256 * 1024, signal, windowsHide = true,
   } = options
   if (typeof command !== 'string' || !command.trim()) throw new TypeError('command is required')
+  if (classifyProcessCommand(command) === 'render' && options.renderSideEffect !== false) {
+    const sideEffect = assertRenderSideEffect(`process:${basename(command)}`, { audit: options.audit || null })
+    if (!sideEffect.ok) throw Object.assign(new Error(`render denied: ${sideEffect.code}`), { code: sideEffect.code })
+  }
   if (!Array.isArray(args) || args.some(arg => typeof arg !== 'string')) throw new TypeError('args must be an array of strings')
   for (const [name, value, min, max] of [['timeoutMs', timeoutMs, 1, 3600000], ['terminationGraceMs', terminationGraceMs, 1, 60000], ['maxOutputBytes', maxOutputBytes, 1024, 8 * 1024 * 1024]]) {
     if (!Number.isInteger(value) || value < min || value > max) throw new RangeError(`${name} is out of range`)

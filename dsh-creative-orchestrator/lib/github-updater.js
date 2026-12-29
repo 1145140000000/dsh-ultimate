@@ -248,7 +248,7 @@ async function githubJson(url, options = {}) {
   const cacheTtlMs = Number.isFinite(Number(options.cacheTtlMs)) ? Math.max(0, Number(options.cacheTtlMs)) : DEFAULT_CACHE_TTL_MS
   const cacheKey = `${url}|auth:${token ? '1' : '0'}`
   const useCache = !options.noCache && cacheTtlMs > 0
-  const now = Date.now()
+  const now = typeof options.now === 'function' ? options.now() : Date.now()
   const cached = useCache ? API_CACHE.get(cacheKey) : null
   if (cached && cached.expiresAt > now) {
     return { status: cached.status, data: cached.data, fromCache: true, cacheHit: 'ttl' }

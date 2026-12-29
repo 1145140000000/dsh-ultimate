@@ -37,11 +37,17 @@ import { WEBCHANNEL_EXIT_CODES, resolveWebChannelConfig, buildWebChannelPipeline
 import { createLoopRoundPlan } from './multi-ai-loop.js'
 
 import { sendRenderWebhook } from './im-notifier.js'
+import { authorizeWebuiRoute } from './webui-route-policy.js'
 import { STUDIO_RULE_TOGGLES, RULE_PRESETS, setRuleToggle, applyRulePreset } from './rules-and-prompts.js'
 import { upsertCliRun, readCliRuns, resolveEffectiveSwitchState } from './cli-run-tracker.js'
 import { listShowcaseRecipes, buildScaffoldStageHtml } from './stage-scaffold.js'
 import { runReelPipeline, formatReelPipelineScorecard } from './reel-pipeline.js'
+import { isTestProjectName, validateProjectName, listVideoFolderMapping, deleteVideoProject, clearVideoProjects, summarizeAudioProject } from './project-cleanup.js'
+import { CONFIG_GUIDE_CATEGORIES, loadConfigGuide, saveConfigGuide, testConfigGuideConnection, parseKazumiRuleImport } from './config-guide.js'
 import { analyzeStagePace } from './pace-review.js'
+import { buildToolTaxonomy, exposurePlan, TOOL_SYSTEMS } from './tool-taxonomy.js'
+import { defaultThinkingFlow, validateThinkingPlan, ANIMATION_PRINCIPLES_12, RULE_OF_SIX } from './thinking-flow.js'
+import { analyzeMusicEmotion } from './music-emotion.js'
 import {
   getStudioConfig,
   loadStudioConfig,
@@ -359,6 +365,13 @@ export async function startCreativeWebUiServer({
     '/api/studio/scaffold-stage',
     '/api/studio/produce-reel',
     '/api/studio/frame-review/export',
+    '/api/studio/projects/delete',
+    '/api/studio/projects/clear',
+    '/api/studio/config-guide',
+    '/api/studio/config-guide/test',
+    '/api/studio/config-guide/import-rules',
+    '/api/studio/thinking-flow/validate',
+    '/api/studio/music-emotion',
   ])
 
   const server = createServer(async (req, res) => {
@@ -607,18 +620,18 @@ export async function startCreativeWebUiServer({
       }
 
       if (path === '/api/studio/audio') {
-        const rows = store ? await store.listRecords('audio-projects').catch(() => []) : []
-        json(res, 200, {
-          ok: true,
-          projects: rows.slice(0, 50).map(p => ({
-            id: p.id,
-            title: p.title || p.id,
-            sampleRate: p.sampleRate || 48000,
-            trackCount: Array.isArray(p.tracks) ? p.tracks.length : 0,
-            durationSec: p.durationSec ?? null,
-            updatedAt: p.updatedAt || null,
-          })),
-        })
+        // v78: audio projects store their label in `name`, not `title`; surface
+        // store errors instead of silently returning an empty list.
+        if (!store) { json(res, 200, { ok: false, storeAvailable: false, projects: [], error: 'audio store unavailable in this host mode' }); return }
+        try {
+          const rows = await store.listRecords('audio-projects')
+          const projects = rows.map(summarizeAudioProject)
+            .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+            .slice(0, 50)
+          json(res, 200, { ok: true, storeAvailable: true, projects })
+        } catch (err) {
+          json(res, 200, { ok: false, storeAvailable: true, projects: [], error: sanitizeErrorMessage(err) })
+        }
         return
       }
 
@@ -687,6 +700,7 @@ export async function startCreativeWebUiServer({
           dampingRatio: Number((damping / (2 * Math.sqrt(Math.max(1, stiffness)))).toFixed(2)),
         }
         try {
+          const gate = await authorizeWebuiRoute(path, { dir: join(resolvedDataRoot, 'thinking') }, async () => {
           const spec = buildGraphicDesignSpec({ topic: title, style, springPreset, durationSec: 4, calloutCount: 2 })
           let htmlPreview
           if (engineMode === 'component') htmlPreview = buildComponentSceneHtml({ templateId, variant, props: { title, subtitle, accent: safeAccent, entranceMode, staggerMs }, width: 960, height: 540, durationSec: 4 })
@@ -697,6 +711,10 @@ export async function startCreativeWebUiServer({
           else if (engineMode === 'sequence') htmlPreview = buildSequenceTimelineHtml({ width: 960, height: 540, expressionMode: entranceMode === 'fast-cut' ? '2d-hypercut' : (entranceMode === 'staggered-3d' ? '3d-staggered' : 'auto'), staggerStepSec: staggerMs / 1000 })
           else htmlPreview = composeAppleMotionHtml({ width: 960, height: 540, fps: 30, durationSec: 4, title, subtitle, style, springPreset })
           const audit = auditHtmlSceneLayout({ html: htmlPreview, width: 960, height: 540, durationSec: 4, fgHex: spec.palette.ink, bgHex: spec.palette.bg })
+          return { audit, htmlPreview }
+          })
+          if (!gate.ok) { json(res, 403, { ok: false, error: 'render denied', code: gate.code }); return }
+          const { audit, htmlPreview } = gate.result
           json(res, 200, { ok: true, segmentId, engineMode, templateId, style, springPreset, title, subtitle, lookdev, audit, htmlPreview })
         } catch (err) {
           json(res, 500, { ok: false, error: 'segment_rerender_failed', message: String(err?.message || err).slice(0, 240) })
@@ -932,7 +950,7 @@ export async function startCreativeWebUiServer({
           return
         }
         try {
-          const pipeRes = await runReelPipeline({
+          const gate = await authorizeWebuiRoute(path, { projectId: parsed.projectId || null, dir: join(resolvedDataRoot, 'thinking') }, () => runReelPipeline({
             preset: parsed.preset,
             motionProfile: parsed.motionProfile,
             textureStyle: parsed.textureStyle,
@@ -948,7 +966,9 @@ export async function startCreativeWebUiServer({
             render: false,
             allowedRoot: resolvedDataRoot,
             dataRoot: resolvedDataRoot,
-          })
+          }))
+          if (!gate.ok) { json(res, 403, { ok: false, error: 'render denied', code: gate.code }); return }
+          const pipeRes = gate.result
           const paceSummary = analyzeStagePace(
             { telemetry: pipeRes.telemetry },
             { durationSec: pipeRes.telemetry?.durationSec || pipeRes.summary?.durationSec || 8 },
@@ -1003,6 +1023,7 @@ export async function startCreativeWebUiServer({
         const sw = resolveEffectiveSwitchState(getStudioConfig(), STUDIO_RULE_TOGGLES)
         const renderTarget = String(parsed.renderTarget || parsed.target || sw.renderTarget || 'local').toLowerCase()
         try {
+          const gate = await authorizeWebuiRoute(path, { projectId: parsed.projectId || null, dir: join(resolvedDataRoot, 'thinking') }, async () => {
           const rawMotionProfile = parsed.motionProfile !== undefined && parsed.motionProfile !== null && parsed.motionProfile !== ''
             ? String(parsed.motionProfile)
             : undefined
@@ -1014,6 +1035,10 @@ export async function startCreativeWebUiServer({
             artTextHint: sw.artTextHint.enabled,
             colabRenderHint: sw.colabRenderHint.enabled,
           })
+          return { rawMotionProfile, html }
+          })
+          if (!gate.ok) { json(res, 403, { ok: false, error: 'render denied', code: gate.code }); return }
+          const { rawMotionProfile, html } = gate.result
           json(res, 200, {
             ok: true,
             preset: recipe.id,
@@ -1150,12 +1175,12 @@ export async function startCreativeWebUiServer({
             if (!d.isDirectory()) continue
             const pDir = join(rendersDir, d.name)
             const files = await readdir(pDir).catch(() => [])
-            allHistoryProjects.push({ name: d.name, folderPath: pDir, files: files.slice(0, 12), isProbe: isProbeName(d.name) })
+            allHistoryProjects.push({ name: d.name, folderPath: pDir, files: files.slice(0, 12), fileCount: files.length, isProbe: isProbeName(d.name), isTest: isTestProjectName(d.name) })
           }
         } catch {}
         const hiddenProbeProjectsCount = allHistoryProjects.filter(x => x.isProbe).length
         const historyProjects = includeProbes ? allHistoryProjects : allHistoryProjects.filter(x => !x.isProbe)
-        json(res, 200, { ok: true, includeProbes, activeRuns, historyCli, historyProjects, hiddenProbeRunsCount, hiddenProbeProjectsCount })
+        json(res, 200, { ok: true, includeProbes, activeRuns, historyCli, historyProjects, hiddenProbeRunsCount, hiddenProbeProjectsCount, testProjectCount: allHistoryProjects.filter(x => x.isTest).length, rendersRoot: rendersDir, dataRoot: resolvedDataRoot })
         return
       }
 
@@ -1188,10 +1213,95 @@ export async function startCreativeWebUiServer({
         return
       }
 
+      if (path === '/api/studio/config-guide' || path === '/api/studio/config-guide/test' || path === '/api/studio/config-guide/import-rules') {
+        if (reqMethod === 'GET' && path === '/api/studio/config-guide') {
+          json(res, 200, { ok: true, categories: CONFIG_GUIDE_CATEGORIES, config: await loadConfigGuide(resolvedDataRoot) })
+          return
+        }
+        if (reqMethod !== 'POST') { json(res, 405, { ok: false, error: 'config-guide changes require POST with csrf token' }, { allow: 'GET, POST' }); return }
+        let rawBody = ''
+        for await (const chunk of req) {
+          rawBody += chunk
+          if (rawBody.length > 262144) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
+        }
+        let parsed = {}
+        try { parsed = rawBody ? JSON.parse(rawBody) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { json(res, 400, { ok: false, error: 'request body must be a JSON object' }); return }
+        try {
+          if (path === '/api/studio/config-guide') {
+            json(res, 200, { ok: true, categories: CONFIG_GUIDE_CATEGORIES, config: await saveConfigGuide(resolvedDataRoot, parsed.config || parsed) })
+          } else if (path === '/api/studio/config-guide/test') {
+            const cfg = parsed.config ? await saveConfigGuide(resolvedDataRoot, parsed.config) : await loadConfigGuide(resolvedDataRoot)
+            json(res, 200, await testConfigGuideConnection(String(parsed.category || ''), cfg))
+          } else {
+            const rules = parseKazumiRuleImport(String(parsed.text || ''))
+            const cfg = await loadConfigGuide(resolvedDataRoot)
+            const byName = new Map(cfg.animeSource.installedRules.map(r => [r.name, r]))
+            for (const r of rules) byName.set(r.name, r)
+            cfg.animeSource.installedRules = [...byName.values()]
+            json(res, 200, { ok: true, imported: rules.map(r => r.name), config: await saveConfigGuide(resolvedDataRoot, cfg) })
+          }
+        } catch (err) { json(res, 400, { ok: false, error: String(err?.message || err).slice(0, 300) }) }
+        return
+      }
+
+      if (path === '/api/studio/tool-taxonomy') {
+        const tools = Array.isArray(bridge.listTools) ? await bridge.listTools().catch(() => []) : []
+        const taxonomy = buildToolTaxonomy(tools)
+        const active = String(new URL(rawUrl, 'http://x').searchParams.get('active') || '').split(',').filter(Boolean)
+        json(res, 200, { ok: true, systems: TOOL_SYSTEMS, taxonomy, exposure: exposurePlan(taxonomy, { activeGroups: active }) })
+        return
+      }
+      if (path === '/api/studio/thinking-flow' || path === '/api/studio/thinking-flow/validate' || path === '/api/studio/music-emotion') {
+        if (reqMethod === 'GET' && path === '/api/studio/thinking-flow') {
+          json(res, 200, { ok: true, flow: defaultThinkingFlow(), principles: ANIMATION_PRINCIPLES_12, ruleOfSix: RULE_OF_SIX })
+          return
+        }
+        if (reqMethod !== 'POST') { json(res, 405, { ok: false, error: 'requires POST with csrf token' }, { allow: 'GET, POST' }); return }
+        let rawBody = ''
+        for await (const chunk of req) { rawBody += chunk; if (rawBody.length > 262144) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return } }
+        let parsed = {}
+        try { parsed = rawBody ? JSON.parse(rawBody) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+        if (path === '/api/studio/music-emotion') {
+          if (Array.isArray(parsed.segments) && parsed.segments.length > 1000) { json(res, 400, { ok: false, error: 'too many segments (max 1000)' }); return }
+          json(res, 200, analyzeMusicEmotion(parsed.segments || []))
+        }
+        else json(res, 200, validateThinkingPlan(parsed.plan || parsed, parsed.flow || defaultThinkingFlow()))
+        return
+      }
+
+      if (path === '/api/studio/folder-mapping') {
+        const mediaRoots = typeof bridge.getMediaRoots === 'function' ? await bridge.getMediaRoots().catch(() => []) : (config?.mediaRoots || [])
+        json(res, 200, await listVideoFolderMapping({ dataRoot: resolvedDataRoot, mediaRoots }))
+        return
+      }
+
+      if (path === '/api/studio/projects/delete' || path === '/api/studio/projects/clear') {
+        if (reqMethod !== 'POST') { json(res, 405, { ok: false, error: 'project cleanup requires POST with csrf token' }, { allow: 'POST' }); return }
+        let rawBody = ''
+        for await (const chunk of req) {
+          rawBody += chunk
+          if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
+        }
+        let parsed = {}
+        try { parsed = rawBody ? JSON.parse(rawBody) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { json(res, 400, { ok: false, error: 'request body must be a JSON object' }); return }
+        try {
+          const result = path.endsWith('/delete')
+            ? await deleteVideoProject({ dataRoot: resolvedDataRoot, name: parsed.name, confirm: parsed.confirm })
+            : await clearVideoProjects({ dataRoot: resolvedDataRoot, scope: parsed.scope || 'test', confirm: parsed.confirm })
+          json(res, 200, result)
+        } catch (err) { json(res, 400, { ok: false, error: String(err?.message || err).slice(0, 240) }) }
+        return
+      }
+
       if (path === '/api/studio/open-folder') {
-        const name = String(url.searchParams.get('name') || '').replace(/[^a-zA-Z0-9._-]/g, '')
-        const targetDir = name ? join(resolvedDataRoot, 'renders', name) : join(resolvedDataRoot, 'renders')
-        json(res, 200, { ok: true, folderPath: targetDir, note: '可直接将该路径粘贴到文件管理器或终端打开' })
+        const rawName = url.searchParams.get('name') || ''
+        if (!rawName) { json(res, 200, { ok: true, folderPath: join(resolvedDataRoot, 'renders'), note: '可直接将该路径粘贴到文件管理器或终端打开' }); return }
+        try {
+          const name = validateProjectName(rawName)
+          json(res, 200, { ok: true, folderPath: join(resolvedDataRoot, 'renders', name), note: '可直接将该路径粘贴到文件管理器或终端打开' })
+        } catch (err) { json(res, 400, { ok: false, error: String(err?.message || err) }) }
         return
       }
 

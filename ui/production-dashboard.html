@@ -272,6 +272,24 @@ select option { background-color: #0d1422; color: #f4f8ff; }
 .dsh-pace-seg{flex:1;height:100%;transition:transform .14s ease,filter .14s ease}
 .dsh-pace-seg:hover{transform:scaleY(1.18);filter:brightness(1.22)}
 @media (prefers-reduced-motion: reduce){.dsh-pace-seg{transition:none!important}.dsh-pace-seg:hover{transform:none!important}}
+.dsh-mp-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; margin-top:8px; }
+.dsh-mp-card { padding:8px 10px; border-radius:9px; border:1px solid var(--border); background:rgba(15,23,42,.35); font-size:12px; display:flex; flex-direction:column; gap:4px; }
+.dsh-snd-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:8px; margin-top:8px; }
+.dsh-snd-card { padding:8px 10px; border-radius:9px; border:1px solid var(--border); background:rgba(15,23,42,.35); font-size:12px; display:flex; flex-direction:column; gap:5px; }
+.dsh-mss-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:8px}
+.dsh-mss-card{border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px;background:rgba(255,255,255,.03);font-size:12px}
+.dsh-mss-card b{display:block;font-size:12px;margin-bottom:4px}
+.dsh-mss-badge{display:inline-block;padding:2px 6px;border-radius:999px;font-size:11px;border:1px solid rgba(255,255,255,.18);margin-right:4px;margin-top:4px;opacity:.9}
+.dsh-mss-ok{border-color:rgba(80,220,140,.55);color:#8df0b8}
+.dsh-mss-warn{border-color:rgba(245,190,70,.55);color:#f7d586}
+.dsh-mss-chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:12px}
+.dsh-ems-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:8px}
+.dsh-ems-card{border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px;background:rgba(255,255,255,.03);font-size:12px}
+.dsh-ems-card b{display:block;font-size:12px;margin-bottom:4px}
+.dsh-ems-badge{display:inline-block;padding:2px 6px;border-radius:999px;font-size:11px;border:1px solid rgba(255,255,255,.18);margin-right:4px;margin-top:4px;opacity:.9}
+.dsh-ems-ok{border-color:rgba(80,220,140,.55);color:#8df0b8}
+.dsh-ems-warn{border-color:rgba(245,190,70,.55);color:#f7d586}
+.dsh-ems-err{border-color:rgba(255,110,110,.55);color:#ff9e9e}
 </style>
 </head>
 <body>
@@ -597,7 +615,7 @@ select option { background-color: #0d1422; color: #f4f8ff; }
               <div id="jobHealthPanel" hidden style="margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.25);background:rgba(15,23,42,.55);font-size:12px"></div>
             </div>
             <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:12px">
-              <div class="muted" style="font-size:12px;font-weight:700;margin-bottom:8px">历史项目与文件夹</div>
+              <div class="muted" style="font-size:12px;font-weight:700;margin-bottom:8px">历史项目与文件夹</div><div id="folderMappingLine" class="muted" style="font-size:11px;margin-bottom:6px;word-break:break-all"></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button id="clearTestProjectsBtn" type="button" class="btn" style="padding:2px 8px;font-size:11px">清理测试项目</button><button id="clearAllProjectsBtn" type="button" class="btn" style="padding:2px 8px;font-size:11px">全部清除</button></div>
               <div id="historyProjectsBox" class="muted" style="font-size:12px;line-height:1.5">暂无历史项目</div>
             </div>
             <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:12px">
@@ -606,6 +624,65 @@ select option { background-color: #0d1422; color: #f4f8ff; }
             </div>
           </div>
         </div>
+        <div class="panel glass" id="configGuidePanel">
+          <div class="panel-head"><div><div class="panel-title">配置引导</div><div class="panel-sub">Colab · 音源解析 · 动漫源 · 短视频解析 · 远程渲染 SSH（凭据只存引用/掩码，不落明文）</div></div>
+          <div style="display:flex;gap:8px"><button id="configGuideSaveBtn" type="button" class="btn">保存配置</button><button id="configGuideReloadBtn" type="button" class="btn">重新加载</button></div></div>
+          <div id="configGuideBox" class="muted" style="font-size:12px;line-height:1.6">加载配置引导中…</div>
+        </div>
+        <div class="panel glass" id="taxonomyFlowPanel">
+          <div class="panel-head"><div><div class="panel-title">工具三级分类 · 思维流程 · 音乐情绪</div><div class="panel-sub">系统→功能→细节（解析/外部按需启停）· 先思考再制作（十二原则/剪辑六原则）· 情绪弧线与转场点</div></div></div>
+          <div id="taxonomyBox" class="muted" style="font-size:12px;line-height:1.6">加载工具分类中…</div>
+          <div id="thinkingFlowBox" class="muted" style="font-size:12px;line-height:1.6;margin-top:8px">加载思维流程中…</div>
+          <div id="musicEmotionBox" class="muted" style="font-size:12px;line-height:1.6;margin-top:8px">音乐情绪：提交段落特征后显示弧线与转场点（无特征标 not_evaluated）</div>
+        </div>
+        <details class="panel glass" id="motionPatternsPanel" style="margin-top:16px">
+          <summary style="cursor:pointer;font-weight:700;font-size:14px">UI / 平面动效模式库（11 项共享 Tokens + 门禁基准）</summary>
+          <div class="muted" style="margin-top:6px;font-size:12px">单一真相源 tokens（crisp / snappy / gentle / heavy）· 1080p 关键词 ≥48px · 字幕 ≥60px · 底部安全区 ≥170px · 对比度 ≥4.5:1 · 落位零漂浮 · prefers-reduced-motion 降级</div>
+          <div id="motionPatternsGrid" class="dsh-mp-grid"></div>
+        </details>
+        <details class="panel glass" id="soundStudioPanel" style="margin-top:16px">
+          <summary style="cursor:pointer;font-weight:700;font-size:14px">音效试听 · 乐器（Karplus-Strong）· 超分补帧计划</summary>
+          <div class="muted" style="margin-top:6px;font-size:12px">纯 WebAudio 程序化合成（零外部音频/模型权重）· 响度目标 -14 LUFS / -1 dBTP · 当前测量状态：<b id="soundLoudnessStatus">not_evaluated</b></div>
+          <div style="font-size:12px;font-weight:700;opacity:.85;margin-top:10px">1. 音效库与转场锚点（M1 / M2 / M3）</div>
+          <div id="soundSfxGrid" class="dsh-snd-grid"></div>
+          <div style="font-size:12px;font-weight:700;opacity:.85;margin-top:12px">2. Karplus-Strong 拨弦物理建模试听</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px;font-size:12px">
+            <label>频率 <input id="ksFreqSlider" type="range" min="110" max="880" value="220"></label>
+            <label>衰减 <input id="ksDecaySlider" type="range" min="0.88" max="0.998" step="0.002" value="0.992"></label>
+            <label>亮度 <input id="ksBrightSlider" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+            <select id="ksScaleSelect" class="field">
+              <option value="minor">自然小调 (minor)</option>
+              <option value="major">自然大调 (major)</option>
+              <option value="pentatonicMinor">五声小调</option>
+            </select>
+            <button id="ksPreviewBtn" type="button" class="btn">试听拨弦</button>
+            <span id="ksPreviewStatus" class="muted"></span>
+          </div>
+          <div style="font-size:12px;font-weight:700;opacity:.85;margin-top:12px">3. 超分补帧配置与分片计划（仅计划层，不执行外部进程）</div>
+          <div id="upscalePlanBox" class="dsh-snd-grid"></div>
+        </details>
+        <details class="panel glass" id="modelSearchStudioPanel" style="margin-top:16px">
+          <summary style="cursor:pointer;font-weight:700;font-size:14px">建模资产 · 场景布局 · 联网搜索（仅索引 / 计划层）</summary>
+          <div class="muted" style="margin-top:6px;font-size:12px">双源资产索引（不打包原始文件）· 确定性种子与碰撞/越界校验 · 搜索引擎回退链与凭据脱敏（零联网、零外部进程）</div>
+          <div style="font-size:12px;font-weight:700;opacity:.85;margin-top:10px">1. 3D 资产双源索引与许可/体积门禁</div>
+          <div id="mssAssetGrid" class="dsh-mss-grid"></div>
+          <div style="font-size:12px;font-weight:700;opacity:.85;margin-top:12px">2. 场景布局 / 种子 / 地形与 3D 一镜到底校验</div>
+          <div id="mssSceneGrid" class="dsh-mss-grid"></div>
+          <div style="font-size:12px;font-weight:700;opacity:.85;margin-top:12px">3. 联网搜索引擎回退链与脱敏健康态</div>
+          <div id="mssSearchChain" class="dsh-mss-chain"></div>
+          <div id="mssSearchGrid" class="dsh-mss-grid"></div>
+        </details>
+        <details class="panel glass" id="motionPatternsPanel" style="margin-top:16px">
+          <summary style="cursor:pointer;font-weight:700;font-size:14px">UI / 平面动效模式库（11 项共享 Tokens + 门禁基准）</summary>
+        <details class="panel glass" id="externalMemoryStudioPanel" style="margin-top:16px">
+          <summary style="cursor:pointer;font-weight:700;font-size:14px">外部记忆库 · 工程互换（仅计划 / 校验层）</summary>
+          <div class="muted" style="margin-top:6px;font-size:12px">project scope + 显式授权 + 墓碑同步 + 密钥脱敏 + untrusted 隔离 · CAS 只出回收计划 · OTIO 往返校验 · 成片日志冲突双保留（零联网、零外部进程）</div>
+          <div style="font-size:12px;font-weight:700;opacity:.85;margin-top:10px">1. 外部记忆同步门禁摘要</div>
+          <div id="emsSyncGrid" class="dsh-ems-grid"></div>
+          <div style="font-size:12px;font-weight:700;opacity:.85;margin-top:12px">2. CAS 内容寻址计划 · OTIO 互换 · 成片日志冲突</div>
+          <div id="emsPlanGrid" class="dsh-ems-grid"></div>
+        </details>
+        <details class="panel glass" id="modelSearchStudioPanel" style="margin-top:16px">
         <div class="panel glass">
           <div class="panel-head"><div><div class="panel-title">已注册插件生态</div><div class="panel-sub">统一版本、角色与能力契约</div></div></div>
           <div id="pluginGrid" class="grid-2"><div class="empty">加载插件列表中…</div></div>
@@ -1093,7 +1170,7 @@ function renderAll() {
     : `<div class="empty">${hiddenProbeTaskCount > 0 && !showProbes ? `暂无真实任务记录（已默认隐藏 ${hiddenProbeTaskCount} 个测试探针，可勾选右上角「显示测试探针」查看）` : '没有匹配的任务'}</div>`;
 
   $('audioList').innerHTML = audioList.length
-    ? audioList.map((a, i) => `<div class="card stagger-item" style="--stagger:${i}"><b>${esc(a.title)}</b><div class="muted">${a.sampleRate} Hz · ${a.trackCount} 轨 · 时长 ${a.durationSec ?? '未知'}s</div></div>`).join('')
+    ? audioList.map((a, i) => `<div class="card stagger-item" style="--stagger:${i}"><b>${esc(a.title)}</b><div class="muted">${a.sampleRate} Hz · ${a.trackCount} 轨 · ${a.clipCount ?? 0} 片段 · 时长 ${a.durationSec ?? '未知'}s</div></div>`).join('')
     : emptyCard('暂无音频工程');
 
   $('workflowList').innerHTML = workflowsList.length
@@ -1940,15 +2017,28 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
             const row = document.createElement('div');
             row.style.cssText = 'display:flex;justify-content:space-between;gap:6px;margin-bottom:6px';
             const span = document.createElement('span');
-            span.textContent = String(p.name || '') + ' (' + (p.files?.length || 0) + ')';
+            span.textContent = String(p.name || '') + (p.isTest ? ' [测试]' : '') + ' (' + (p.fileCount ?? p.files?.length ?? 0) + ' 文件)';
+            span.title = String(p.folderPath || '');
             const btn = document.createElement('button');
             btn.className = 'btn';
             btn.style.cssText = 'padding:2px 8px;font-size:11px';
             btn.textContent = '复制路径';
             btn.addEventListener('click', () => navigator.clipboard?.writeText(String(p.folderPath || '')));
-            row.append(span, btn);
+            const delBtn = document.createElement('button');
+            delBtn.className = 'btn';
+            delBtn.style.cssText = 'padding:2px 8px;font-size:11px';
+            delBtn.textContent = '删除';
+            delBtn.addEventListener('click', async () => {
+              if (!window.confirm('删除视频项目文件夹「' + p.name + '」？\n' + (p.folderPath || '') + '\n此操作只删除插件 renders 目录内的该项目，不可恢复。')) return;
+              const r = await bridge.post('/api/studio/projects/delete', { name: p.name, confirm: p.name }).catch(e => ({ ok: false, error: String(e) }));
+              if (!r?.ok) window.alert('删除失败：' + (r?.error || '未知错误'));
+              loadProjectsAndRules();
+            });
+            row.append(span, btn, delBtn);
             hisEl.appendChild(row);
           });
+          const mapEl = $('folderMappingLine');
+          if (mapEl) mapEl.textContent = '视频制作文件夹：' + (ov.rendersRoot || '') + (ov.testProjectCount ? '（含 ' + ov.testProjectCount + ' 个测试项目）' : '');
         } else {
           hisEl.textContent = ov.hiddenProbeProjectsCount > 0 && incProbes === '0'
             ? `暂无真实历史项目（已隐藏 ${ov.hiddenProbeProjectsCount} 个测试探针）`
@@ -2025,8 +2115,108 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
     $('toggleLayoutModeBtn').textContent = minimalLayout ? '恢复完整控制台布局' : '切换极简时间线布局';
   });
   $('refreshOverviewBtn')?.addEventListener('click', loadProjectsAndRules);
+  if (!$('clearTestProjectsBtn')?.dataset.wired) { if ($('clearTestProjectsBtn')) $('clearTestProjectsBtn').dataset.wired='1';
+  $('clearTestProjectsBtn')?.addEventListener('click', async () => {
+    const bridge = window.DSHDashboardBridge; if (!bridge) return;
+    if (!window.confirm('清理全部测试/探针项目文件夹？只删除 renders 目录内命名的测试项目。')) return;
+    const r = await bridge.post('/api/studio/projects/clear', { scope: 'test', confirm: 'CLEAR-TEST' }).catch(e => ({ ok: false, error: String(e) }));
+    window.alert(r?.ok ? ('已清理 ' + (r.deleted?.length || 0) + ' 个测试项目') : ('清理失败：' + (r?.error || '未知错误')));
+    loadProjectsAndRules();
+  });
+  $('clearAllProjectsBtn')?.addEventListener('click', async () => {
+    const bridge = window.DSHDashboardBridge; if (!bridge) return;
+    if (!window.confirm('全部清除所有视频项目文件夹？只删除 renders 目录内的项目子目录，不可恢复。')) return;
+    if (!window.confirm('再次确认：真的全部清除？')) return;
+    const r = await bridge.post('/api/studio/projects/clear', { scope: 'all', confirm: 'CLEAR-ALL' }).catch(e => ({ ok: false, error: String(e) }));
+    window.alert(r?.ok ? ('已清除 ' + (r.deleted?.length || 0) + ' 个项目') : ('清除失败：' + (r?.error || '未知错误')));
+    loadProjectsAndRules();
+  });
+  }
+
   $('overviewShowProbes')?.addEventListener('change', loadProjectsAndRules);
   setTimeout(loadProjectsAndRules, 200);
+  // v79 配置引导页骨架：五类卡片，通用界面模式
+  let __cgConfig = null;
+  const cgField = (label, id, value, type) => '<label style="display:grid;gap:2px;font-size:11px">' + label + '<input id="' + id + '" class="field" type="' + (type || 'text') + '" value="' + esc(value ?? '') + '"></label>';
+  async function loadConfigGuide() {
+    const bridge = window.DSHDashboardBridge; const box = $('configGuideBox'); if (!bridge || !box) return;
+    const r = await bridge.req('/api/studio/config-guide').catch(() => null);
+    if (!r?.ok) { box.textContent = '配置引导加载失败'; return; }
+    __cgConfig = r.config; const c = r.config;
+    box.innerHTML =
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">'
+      + '<div class="card"><b>① Colab 远程渲染</b><div class="muted">' + (c.colab.tutorial || []).map((t, i) => (i + 1) + '. ' + esc(t)).join('<br>') + '</div>'
+      + cgField('笔记本链接', 'cgColabNotebook', c.colab.notebookUrl) + cgField('运行时', 'cgColabRuntime', c.colab.runtime) + cgField('令牌引用（不填明文）', 'cgColabRef', c.colab.credentialRef)
+      + '<div style="display:flex;gap:6px;margin-top:6px"><a class="btn" target="_blank" rel="noreferrer" href="' + esc(c.colab.configureUrl) + '">前往配置</a><button type="button" class="btn" data-cg-test="colab">测试连接</button></div></div>'
+      + '<div class="card"><b>② 音源解析</b><div class="muted">用户自备音源，不内置盗版源；JS 只登记框架信息不执行。</div>'
+      + '<label style="display:grid;gap:2px;font-size:11px">安装方式<select id="cgAudioMethod" class="field">' + ['network', 'link', 'local-file', 'drag-js'].map(m => '<option value="' + m + '"' + (c.audioSource.installMethod === m ? ' selected' : '') + '>' + ({ network: '从网络安装', link: '输入链接安装', 'local-file': '从本地文件安装', 'drag-js': '拖入 JS 文件' })[m] + '</option>').join('') + '</select></label>'
+      + cgField('音源链接', 'cgAudioUrl', c.audioSource.sourceUrl) + cgField('本地文件名', 'cgAudioFile', c.audioSource.localFileName) + cgField('脚本 SHA-256', 'cgAudioSha', c.audioSource.scriptSha256)
+      + '<div style="margin-top:6px"><button type="button" class="btn" data-cg-test="audio-source">测试可用性</button></div></div>'
+      + '<div class="card"><b>③ 动漫源解析（Kazumi 规则仓库）</b><div class="muted">' + esc(c.animeSource.licenseNotice || '') + '</div>'
+      + cgField('规则仓库基址', 'cgAnimeBase', c.animeSource.repoBaseUrl)
+      + '<label style="display:grid;gap:2px;font-size:11px">镜像<select id="cgAnimeMirror" class="field">' + ['direct', 'gh-proxy', 'ghfast', 'gitcode', 'custom'].map(m => '<option value="' + m + '"' + (c.animeSource.mirror === m ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></label>'
+      + cgField('自定义镜像前缀', 'cgAnimeCustomMirror', c.animeSource.customMirrorPrefix)
+      + '<div class="muted">已装规则：' + ((c.animeSource.installedRules || []).map(x => esc(x.name) + ' v' + esc(x.version)).join('、') || '无') + '</div>'
+      + '<div id="cgAnimeIndex" class="muted"></div>'
+      + '<label style="display:grid;gap:2px;font-size:11px">本地导入规则 JSON<textarea id="cgAnimeImport" class="field" rows="3" placeholder="粘贴单条规则或 JSON 数组（声明式数据，不执行脚本）"></textarea></label>'
+      + '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn" data-cg-test="anime-source">同步清单 index.json</button><button type="button" class="btn" id="cgAnimeImportBtn">本地导入校验</button></div></div>'
+      + '<div class="card"><b>④ 短视频解析</b><div class="muted">选择用户自备的解析脚本，只登记选择。</div>'
+      + cgField('脚本 ID', 'cgShortId', c.shortVideo.scriptId) + cgField('脚本名称', 'cgShortName', c.shortVideo.scriptName) + cgField('脚本 SHA-256', 'cgShortSha', c.shortVideo.scriptSha256)
+      + '<div style="margin-top:6px"><button type="button" class="btn" data-cg-test="short-video">测试可用性</button></div></div>'
+      + '<div class="card"><b>⑤ 远程渲染 SSH</b><div class="muted">凭据只存引用/掩码；测试仅做 TCP/SSH 横幅探测不登录。</div>'
+      + cgField('主机', 'cgSshHost', c.remoteSsh.host) + cgField('端口', 'cgSshPort', c.remoteSsh.port, 'number') + cgField('用户名', 'cgSshUser', c.remoteSsh.username)
+      + cgField('凭据引用（不填明文）', 'cgSshRef', c.remoteSsh.credentialRef) + cgField('渲染目录', 'cgSshDir', c.remoteSsh.renderDir) + cgField('预期 GPU', 'cgSshGpu', c.remoteSsh.gpuExpected)
+      + '<div style="margin-top:6px"><button type="button" class="btn" data-cg-test="remote-ssh">测试属性</button></div></div>'
+      + '</div><div id="cgResult" class="muted" style="margin-top:8px;white-space:pre-wrap"></div>';
+    box.querySelectorAll('[data-cg-test]').forEach(btn => btn.addEventListener('click', async () => {
+      const out = $('cgResult'); out.textContent = '测试中…';
+      await saveConfigGuide(true);
+      const r2 = await bridge.post('/api/studio/config-guide/test', { category: btn.dataset.cgTest }).catch(e => ({ ok: false, error: String(e) }));
+      if (btn.dataset.cgTest === 'anime-source' && r2?.rules) {
+        $('cgAnimeIndex').innerHTML = '清单 ' + r2.rules.length + ' 条（勾选后点保存即登记安装）：<br>' + r2.rules.slice(0, 50).map(x => '<label style="display:block"><input type="checkbox" data-cg-rule="' + esc(x.name) + '" data-cg-ver="' + esc(x.version) + '"> ' + esc(x.name) + ' v' + esc(x.version) + (x.antiCrawlerEnabled ? ' [含验证支持]' : '') + '</label>').join('');
+      }
+      out.textContent = JSON.stringify(r2, null, 2).slice(0, 3000);
+    }));
+    $('cgAnimeImportBtn')?.addEventListener('click', async () => {
+      const r2 = await bridge.post('/api/studio/config-guide/import-rules', { text: $('cgAnimeImport')?.value || '' }).catch(e => ({ ok: false, error: String(e) }));
+      $('cgResult').textContent = r2?.ok ? ('已导入校验：' + (r2.imported || []).join('、')) : ('导入失败：' + (r2?.error || '未知错误'));
+      if (r2?.ok) loadConfigGuide();
+    });
+  }
+  function collectConfigGuide() {
+    const v = id => ($(id)?.value || '').trim();
+    const checked = [...document.querySelectorAll('[data-cg-rule]:checked')].map(el => ({ name: el.dataset.cgRule, version: el.dataset.cgVer, api: '1', type: '', baseURL: '', source: 'official-repo' }));
+    const prev = __cgConfig?.animeSource?.installedRules || [];
+    const byName = new Map(prev.map(x => [x.name, x])); checked.forEach(x => byName.set(x.name, x));
+    return {
+      colab: { notebookUrl: v('cgColabNotebook'), runtime: v('cgColabRuntime'), credentialRef: v('cgColabRef') },
+      audioSource: { installMethod: v('cgAudioMethod') || 'network', sourceUrl: v('cgAudioUrl'), localFileName: v('cgAudioFile'), scriptSha256: v('cgAudioSha') },
+      animeSource: { repoBaseUrl: v('cgAnimeBase'), mirror: v('cgAnimeMirror') || 'direct', customMirrorPrefix: v('cgAnimeCustomMirror'), installedRules: [...byName.values()] },
+      shortVideo: { scriptId: v('cgShortId'), scriptName: v('cgShortName'), scriptSha256: v('cgShortSha') },
+      remoteSsh: { host: v('cgSshHost'), port: Number(v('cgSshPort') || 22), username: v('cgSshUser'), credentialRef: v('cgSshRef'), renderDir: v('cgSshDir'), gpuExpected: v('cgSshGpu') },
+    };
+  }
+  async function saveConfigGuide(silent) {
+    const bridge = window.DSHDashboardBridge; if (!bridge) return;
+    const r = await bridge.post('/api/studio/config-guide', { config: collectConfigGuide() }).catch(e => ({ ok: false, error: String(e) }));
+    if (!silent) { const out = $('cgResult'); if (out) out.textContent = r?.ok ? '配置已保存（凭据未落明文）' : ('保存失败：' + (r?.error || '未知错误')); }
+    if (r?.ok) __cgConfig = r.config;
+    return r;
+  }
+  $('configGuideSaveBtn')?.addEventListener('click', () => saveConfigGuide(false));
+  $('configGuideReloadBtn')?.addEventListener('click', loadConfigGuide);
+  setTimeout(loadConfigGuide, 300);
+  async function loadTaxonomyFlow() {
+    const bridge = window.DSHDashboardBridge; if (!bridge) return;
+    const t = await bridge.req('/api/studio/tool-taxonomy').catch(() => null);
+    const tb = $('taxonomyBox');
+    if (tb && t?.ok) tb.textContent = t.taxonomy.tree.map(x => x.label + ' ' + x.count + (x.lazy ? '（按需）' : '')).join(' · ') + '｜可见 ' + t.exposure.visibleCount + ' / 隐藏 ' + t.exposure.hiddenCount;
+    const f = await bridge.req('/api/studio/thinking-flow').catch(() => null);
+    const fb = $('thinkingFlowBox');
+    if (fb && f?.ok) fb.textContent = '思维流程' + (f.flow.enabled ? '开' : '关') + '：' + f.flow.steps.join(' → ') + '｜十二原则 ' + f.principles.length + ' · 剪辑六原则 ' + f.ruleOfSix.length;
+  }
+  setTimeout(loadTaxonomyFlow, 400);
+
 })();
 
 </script>
@@ -2218,6 +2408,391 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
   setTimeout(loadUnifiedCenter, 450);
 })();
 </script>
+
+<script>
+(() => {
+  const PATTERNS = [
+    { id: 'flash-cut-burst', name: '连闪快切脉冲', cat: 'distilled-rhythm', gate: '三色≥95% · 0.08–0.12s/切' },
+    { id: 'keyword-morph', name: '关键词描边实心形变', cat: 'distilled-type', gate: '关键词≥64px · 零漂浮' },
+    { id: 'white-void-collage', name: '留白拼贴（四元素上限）', cat: 'distilled-layout', gate: '≤4 元素 · 关键词≥72px' },
+    { id: 'float-stack', name: '落位堆叠（轻过冲停稳）', cat: 'distilled-layout', gate: 'drift=0 · 禁无限漂浮' },
+    { id: 'poster-grid', name: '海报网格骨架', cat: 'distilled-layout', gate: '关键词≥56px · 安全区≥170px' },
+    { id: 'window-slide', name: '视窗滑入揭示', cat: 'distilled-rhythm', gate: '退场≤入场50%' },
+    { id: 'giant-type-mask', name: '巨字遮罩构图', cat: 'distilled-type', gate: '主体20–30% · 巨字≥96px' },
+    { id: 'single-accent', name: '全片单高饱和焦点', cat: 'distilled-layout', gate: '三色≥90% · 对比度≥4.5:1' },
+    { id: 'streaming-text', name: '逐字流式显现', cat: 'ui-mechanism', gate: '90ms/字 · 错开30ms' },
+    { id: 'blur-reveal', name: '轻模糊对焦揭示', cat: 'ui-mechanism', gate: 'blur(6px)→0' },
+    { id: 'spring-personality', name: '性格化弹簧切换', cat: 'ui-mechanism', gate: 'crisp/snappy/gentle/heavy' },
+  ];
+  const clearEl = (el) => {
+    if (!el) return;
+    if (typeof el.replaceChildren === 'function') el.replaceChildren();
+    else el.textContent = '';
+  };
+  function renderMotionPatternsPanel(list) {
+    const grid = document.getElementById('motionPatternsGrid');
+    if (!grid) return;
+    const items = Array.isArray(list) ? list : PATTERNS;
+    clearEl(grid);
+    if (typeof document.createElement !== 'function' || typeof grid.appendChild !== 'function') {
+      grid.textContent = items.map(x => x.id).join(' / ');
+      return;
+    }
+    items.forEach(pt => {
+      const card = document.createElement('div');
+      card.className = 'dsh-mp-card';
+      const title = document.createElement('b');
+      title.textContent = String(pt.name || pt.id || '');
+      const idEl = document.createElement('code');
+      idEl.textContent = String(pt.id || '');
+      const badge = document.createElement('span');
+      badge.className = 'badge ok';
+      if (badge.style) badge.style.alignSelf = 'flex-start';
+      badge.textContent = String(pt.gate || '门禁达标');
+      card.appendChild(title);
+      card.appendChild(idEl);
+      card.appendChild(badge);
+      grid.appendChild(card);
+    });
+  }
+  window.__dshRenderMotionPatterns = renderMotionPatternsPanel;
+  setTimeout(() => renderMotionPatternsPanel(PATTERNS), 300);
+})();
+</script>
+
+(() => {
+  const MAX_GAIN = 0.8;
+  const SFX_ITEMS = [
+    { id: 'click', name: '清脆点击', anchor: 'M2 (切点)', dur: 0.06, f0: 1800, f1: 420, gain: 0.42, wave: 'triangle' },
+    { id: 'toggle', name: '拨动开关', anchor: 'M2 (切点)', dur: 0.09, f0: 620, f1: 1180, gain: 0.36, wave: 'sine' },
+    { id: 'confirm', name: '双音确认', anchor: 'M3 (切点后)', dur: 0.22, f0: 523.25, f1: 783.99, gain: 0.44, wave: 'sine' },
+    { id: 'whoosh', name: '转场呼啸', anchor: 'M1 (切点前)', dur: 0.32, f0: 260, f1: 2200, gain: 0.55, wave: 'sine' },
+    { id: 'pop', name: '弹性气泡', anchor: 'M2 (切点)', dur: 0.12, f0: 340, f1: 920, gain: 0.40, wave: 'sine' },
+  ];
+  const clearEl = (el) => {
+    if (!el) return;
+    if (typeof el.replaceChildren === 'function') el.replaceChildren();
+    else el.textContent = '';
+  };
+  const playTone = (f0, f1, dur, gain, wave) => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (typeof AudioCtx !== 'function') return { played: false, reason: '当前环境无 AudioContext（已优雅降级）' };
+    try {
+      const ctx = new AudioCtx();
+      const now = Number(ctx.currentTime) || 0;
+      const g = Math.max(0, Math.min(MAX_GAIN, Number(gain) || 0.4));
+      const gainNode = ctx.createGain();
+      gainNode.gain.setValueAtTime(0.0001, now);
+      gainNode.gain.linearRampToValueAtTime(g, now + 0.005);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.03, Number(dur) || 0.1));
+      const osc = ctx.createOscillator();
+      osc.type = wave || 'sine';
+      osc.frequency.setValueAtTime(Math.max(60, Number(f0) || 440), now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(60, Number(f1) || 440), now + Math.max(0.03, Number(dur) || 0.1));
+      osc.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + Math.max(0.03, Number(dur) || 0.1));
+      return { played: true, reason: '已触发安全程序化试听' };
+    } catch {
+      return { played: false, reason: '试听已安全跳过' };
+    }
+  };
+
+  function renderSoundStudio() {
+    const sfxGrid = document.getElementById('soundSfxGrid');
+    const upBox = document.getElementById('upscalePlanBox');
+    const statusEl = document.getElementById('soundLoudnessStatus');
+    if (statusEl) statusEl.textContent = 'not_evaluated';
+    if (sfxGrid) {
+      clearEl(sfxGrid);
+      if (typeof document.createElement === 'function' && typeof sfxGrid.appendChild === 'function') {
+        SFX_ITEMS.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'dsh-snd-card';
+          const title = document.createElement('b');
+          title.textContent = item.name + ' (' + item.id + ')';
+          const meta = document.createElement('div');
+          meta.className = 'muted';
+          meta.textContent = item.anchor + ' · ' + item.dur + 's · 增益≤' + MAX_GAIN;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn';
+          btn.textContent = '安全试听';
+          btn.addEventListener?.('click', () => {
+            const r = playTone(item.f0, item.f1, item.dur, item.gain, item.wave);
+            const st = document.getElementById('ksPreviewStatus');
+            if (st) st.textContent = r.reason;
+          });
+          card.appendChild(title);
+          card.appendChild(meta);
+          card.appendChild(btn);
+          sfxGrid.appendChild(card);
+        });
+      } else {
+        sfxGrid.textContent = SFX_ITEMS.map(i => i.id).join(' / ');
+      }
+    }
+    if (upBox) {
+      clearEl(upBox);
+      if (typeof document.createElement === 'function' && typeof upBox.appendChild === 'function') {
+        const cards = [
+          { title: '执行顺序', body: 'upscale-first（2x / 4x → 24->60 / 30->60）' },
+          { title: '引擎许可门禁', body: 'licenseStatus=unknown 或缺失一律拒收入库' },
+          { title: '分片 manifest 计划', body: 'plan-only · 上限 256 分片 · 支持坏片单独重渲' },
+        ];
+        cards.forEach(c => {
+          const card = document.createElement('div');
+          card.className = 'dsh-snd-card';
+          const b = document.createElement('b');
+          b.textContent = c.title;
+          const d = document.createElement('div');
+          d.className = 'muted';
+          d.textContent = c.body;
+          card.appendChild(b);
+          card.appendChild(d);
+          upBox.appendChild(card);
+        });
+      } else {
+        upBox.textContent = 'upscale-first · plan-only';
+      }
+    }
+  }
+
+  document.getElementById('ksPreviewBtn')?.addEventListener?.('click', () => {
+    const f = Number(document.getElementById('ksFreqSlider')?.value || 220);
+    const r = playTone(f, f * 0.995, 0.35, 0.45, 'triangle');
+    const st = document.getElementById('ksPreviewStatus');
+    if (st) st.textContent = r.reason + ' (' + Math.round(f) + ' Hz)';
+  });
+  window.__dshRenderSoundStudio = renderSoundStudio;
+  setTimeout(renderSoundStudio, 340);
+})();
+</script>
+
+<script>
+// v3.0.85 Model / Scene / Search Studio (pure DOM textContent, zero network/external CDN)
+(() => {
+  const ASSET_CARDS = [
+    {
+      name: 'Megascans（表面 / 环境）',
+      meta: '首选 glTF · 禁止二次分发原始资产文件',
+      badge: 'Commercial-Free',
+      ok: true,
+    },
+    {
+      name: 'NVIDIA SimReady（物理道具）',
+      meta: 'USD → glTF · 中位体积约 67MB · 按需单下',
+      badge: 'CC BY 4.0（须署名）',
+      ok: true,
+    },
+    {
+      name: '体积预警阈值',
+      meta: '单资产 > 100MB 触发警告，不打包进发布包',
+      badge: 'warn > 100MB',
+      ok: false,
+    },
+  ];
+  const SCENE_CARDS = [
+    {
+      name: '双表示场景校验',
+      meta: 'AABB 碰撞检测 + 世界边界检查 + 空间关系满足率',
+      badge: 'collisions / outOfBounds',
+      ok: true,
+    },
+    {
+      name: '确定性种子与地形计划',
+      meta: 'Mulberry32 + deriveStream · dsh-scene-plan-v1',
+      badge: 'seed-reproducible',
+      ok: true,
+    },
+    {
+      name: '3D 一镜到底机位门禁',
+      meta: '角速度 ≤ 60°/s · 禁止穿模 · 关键点无遮挡',
+      badge: 'one-shot QA',
+      ok: true,
+    },
+  ];
+  const SEARCH_CHAIN = ['duckduckgo-html (免 Key)', 'brave-free (免费额度)', 'paid-fallback (付费兜底)'];
+  const SEARCH_CHECKS = [
+    {
+      name: '凭据脱敏门禁',
+      meta: '拒绝明文 apiKey，仅接受 env:VAR_NAME / ${VAR_NAME} keyRef',
+      badge: 'masked',
+      ok: true,
+    },
+    {
+      name: '静默失败检测',
+      meta: '识别 HTTP 200 空体 / captcha / rate-limit',
+      badge: 'silent-fail guard',
+      ok: true,
+    },
+    {
+      name: '结果结构校验 & 去重',
+      meta: '强制 { url, domain, publishedAt } · 并发 in-flight 去重',
+      badge: 'not_evaluated',
+      ok: false,
+    },
+  ];
+
+  function clearEl(el) {
+    if (!el) return;
+    if (typeof el.replaceChildren === 'function') { el.replaceChildren(); return; }
+    while (el.firstChild) el.removeChild(el.firstChild);
+    el.textContent = '';
+  }
+
+  function renderCards(container, items) {
+    if (!container) return;
+    clearEl(container);
+    if (typeof document.createElement !== 'function' || typeof container.appendChild !== 'function') {
+      container.textContent = items.map(i => i.name + ' [' + i.badge + ']').join(' | ');
+      return;
+    }
+    items.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'dsh-mss-card';
+      const title = document.createElement('b');
+      title.textContent = item.name;
+      const meta = document.createElement('div');
+      meta.className = 'muted';
+      meta.textContent = item.meta;
+      const badge = document.createElement('span');
+      badge.className = 'dsh-mss-badge ' + (item.ok ? 'dsh-mss-ok' : 'dsh-mss-warn');
+      badge.textContent = item.badge;
+      card.appendChild(title);
+      card.appendChild(meta);
+      card.appendChild(badge);
+      container.appendChild(card);
+    });
+  }
+
+  function renderModelSearchStudio() {
+    renderCards(document.getElementById('mssAssetGrid'), ASSET_CARDS);
+    renderCards(document.getElementById('mssSceneGrid'), SCENE_CARDS);
+    renderCards(document.getElementById('mssSearchGrid'), SEARCH_CHECKS);
+    const chainEl = document.getElementById('mssSearchChain');
+    if (chainEl) {
+      clearEl(chainEl);
+      if (typeof document.createElement === 'function' && typeof chainEl.appendChild === 'function') {
+        SEARCH_CHAIN.forEach((eng, idx) => {
+          const pill = document.createElement('span');
+          pill.className = 'dsh-mss-badge dsh-mss-ok';
+          pill.textContent = (idx + 1) + '. ' + eng;
+          chainEl.appendChild(pill);
+          if (idx < SEARCH_CHAIN.length - 1) {
+            const arrow = document.createElement('span');
+            arrow.className = 'muted';
+            arrow.textContent = '→';
+            chainEl.appendChild(arrow);
+          }
+        });
+      } else {
+        chainEl.textContent = SEARCH_CHAIN.join(' -> ');
+      }
+    }
+  }
+
+  window.__dshRenderModelSearchStudio = renderModelSearchStudio;
+  setTimeout(renderModelSearchStudio, 360);
+})();
+</script>
+
+
+<script>
+// v3.0.86 External Memory & Project Interchange Studio (pure DOM textContent, zero network/external CDN)
+(() => {
+  const SYNC_CARDS = [
+    {
+      name: '范围与授权白名单',
+      meta: '仅 scope=project 且 userConsent=true，未知类目/供应商默认拒绝',
+      badge: 'project + consent',
+      tone: 'ok',
+    },
+    {
+      name: '墓碑传播与过期排除',
+      meta: '删除走 tombstone 本地立即排除；expiresAt <= now 自动剔除',
+      badge: 'tombstone sync',
+      tone: 'ok',
+    },
+    {
+      name: '密钥脱敏与残留拒收',
+      meta: 'redact apiKey/token/secret/password 与 sk-/ghp_/AKIA/Bearer；残留即整条拒绝',
+      badge: 'secret guard',
+      tone: 'ok',
+    },
+    {
+      name: '外部内容隔离标记',
+      meta: '检索结果强制 trustLevel=untrusted，禁作指令或覆盖本地门禁',
+      badge: 'untrusted',
+      tone: 'warn',
+    },
+  ];
+
+  const PLAN_CARDS = [
+    {
+      name: 'CAS 内容寻址回收计划',
+      meta: 'sha256:<64 hex> 校验、去重、refCount；仅 dryRun:true 计划，不删真实文件',
+      badge: 'dryRun: true',
+      tone: 'ok',
+    },
+    {
+      name: 'OTIO 风格时间线互换',
+      meta: 'tracks / clips / gaps / transitions / markers 往返校验与缺素材/重叠/时长检查',
+      badge: 'OTIO_STYLE_JSON',
+      tone: 'ok',
+    },
+    {
+      name: '成片日志幂等与冲突保护',
+      meta: '同 hash 去重；同 projectId+version 但 hash 不同时保留双版本并标 conflict:true',
+      badge: 'conflict: preserve-both',
+      tone: 'warn',
+    },
+  ];
+
+  function clearEl(el) {
+    if (!el) return;
+    if (typeof el.replaceChildren === 'function') { el.replaceChildren(); return; }
+    while (el.firstChild) el.removeChild(el.firstChild);
+    el.textContent = '';
+  }
+
+  function renderCards(container, items) {
+    if (!container) return;
+    clearEl(container);
+    if (typeof document.createElement !== 'function' || typeof container.appendChild !== 'function') {
+      container.textContent = items.map(i => i.name + ' [' + i.badge + ']').join(' | ');
+      return;
+    }
+    items.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'dsh-ems-card';
+      const title = document.createElement('b');
+      title.textContent = item.name;
+      const meta = document.createElement('div');
+      meta.className = 'muted';
+      meta.textContent = item.meta;
+      const badge = document.createElement('span');
+      const toneCls = item.tone === 'err' ? 'dsh-ems-err' : (item.tone === 'warn' ? 'dsh-ems-warn' : 'dsh-ems-ok');
+      badge.className = 'dsh-ems-badge ' + toneCls;
+      badge.textContent = item.badge;
+      card.appendChild(title);
+      card.appendChild(meta);
+      card.appendChild(badge);
+      container.appendChild(card);
+    });
+  }
+
+  function renderExternalMemoryStudio() {
+    renderCards(document.getElementById('emsSyncGrid'), SYNC_CARDS);
+    renderCards(document.getElementById('emsPlanGrid'), PLAN_CARDS);
+  }
+
+  window.__dshRenderExternalMemoryStudio = renderExternalMemoryStudio;
+  setTimeout(renderExternalMemoryStudio, 380);
+})();
+</script>
+
 
 </body>
 </html>
