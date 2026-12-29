@@ -439,8 +439,10 @@ async function cmdAuditStage(opts) {
     }
     html = buildScaffoldStageHtml(recipe, { durationSec, motionProfile, layers })
   }
-  const res = auditStageMotionTelemetry(html, { fps, durationSec })
-  const ok = res.passed && !(strict && Array.isArray(res.gate?.warnings) && res.gate.warnings.length > 0)
+  const res = auditStageMotionTelemetry(html, { fps, durationSec, strict })
+  const strictGateWarn = strict && Array.isArray(res.gate?.warnings) && res.gate.warnings.length > 0
+  const strictTasteViol = strict && Array.isArray(res.tasteGate?.violations) && res.tasteGate.violations.length > 0
+  const ok = res.passed && !strictGateWarn && !strictTasteViol
   return {
     ok,
     strict,
@@ -1024,7 +1026,7 @@ async function main() {
   console.log(JSON.stringify(out, null, 2))
   if (out && out.passed === false) process.exit(2)
   if (cmd === 'audit-reel' && out && out.strict && Array.isArray(out.warnings) && out.warnings.length > 0) process.exit(2)
-  if (cmd === 'audit-stage' && out && out.strict && Array.isArray(out.gate?.warnings) && out.gate.warnings.length > 0) process.exit(2)
+  if (cmd === 'audit-stage' && out && out.strict && ((Array.isArray(out.gate?.warnings) && out.gate.warnings.length > 0) || (Array.isArray(out.tasteGate?.violations) && out.tasteGate.violations.length > 0))) process.exit(2)
   if (cmd === 'report-run' && out && out.strictGate && out.antiPptGate?.status !== 'passed') process.exit(2)
 }
 

@@ -9,6 +9,7 @@
 
 import vm from 'node:vm'
 import { evaluateAntiPptGate, detectPlaceholderMarkers } from './anti-ppt-gate.js'
+import { evaluateAntiAiSlopGate } from './anti-ai-slop-gate.js'
 
 function finiteNum(val, fallback = 0) {
   const n = Number(val)
@@ -241,11 +242,16 @@ export function auditStageMotionTelemetry(html, options = {}) {
     artTextUsed: Boolean(meta.artTextHint),
   })
 
+  const tasteGate = evaluateAntiAiSlopGate(html)
+  const strictTasteFail = Boolean(options.strict) && tasteGate.violations.length > 0
+  const passed = gate.passed && !strictTasteFail
+
   return {
-    ok: gate.passed,
-    passed: gate.passed,
+    ok: passed,
+    passed,
     score: gate.score,
     telemetry,
     gate,
+    tasteGate,
   }
 }
