@@ -34,5 +34,31 @@ jobs:
             writeFileSync('/tmp/dsh_bpy_audit.py', buildBlenderSceneAuditPythonScript());
           "
           python3 -m py_compile /tmp/dsh_bpy_scene.py /tmp/dsh_bpy_audit.py
+      - name: Record runtime versions
+        run: |
+          node --version
+          python3 --version
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
       - name: Run layered test suite
-        run: node --loader ./tests/helpers/mock-schemastery-loader.mjs --test tests/*.test.mjs dsh-creative-orchestrator/tests/*.test.mjs dsh-svg-motion/tests/*.test.mjs dsh-atomstudy/tests/*.test.mjs
+        id: layered
+        shell: bash
+        run: |
+          set -uo pipefail
+          LOG="$RUNNER_TEMP/layered.tap"
+          node --loader ./tests/helpers/mock-schemastery-loader.mjs --test --test-reporter=tap tests/*.test.mjs dsh-creative-orchestrator/tests/*.test.mjs dsh-svg-motion/tests/*.test.mjs dsh-atomstudy/tests/*.test.mjs > "$LOG" 2>&1
+          STATUS=$?
+          cat "$LOG"
+          echo "### Layered test results" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^(not ok|# (tests|pass|fail|skipped))" "$LOG" >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "$STATUS"
+      - name: Upload layered test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layered-test-log
+          path: ${{ runner.temp }}/layered.tap
+          if-no-files-found: warn
+          retention-days: 7
