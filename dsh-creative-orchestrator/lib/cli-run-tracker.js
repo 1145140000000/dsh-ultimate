@@ -157,6 +157,12 @@ export function normalizeCliRunEntry(raw = {}, { defaults = {}, isNew = false } 
     out.antiPptGate = { status: 'unverified', passed: null, score: null, violations: [], warnings: [] }
   }
 
+  if (raw.tasteGate !== undefined) {
+    out.tasteGate = sanitizeTasteGate(raw.tasteGate)
+  } else if (isNew) {
+    out.tasteGate = { status: 'unverified', passed: null, score: null, violations: [], warnings: [] }
+  }
+
   if (raw.stageTelemetry !== undefined) {
     out.stageTelemetry = sanitizeStageTelemetry(raw.stageTelemetry)
   }
@@ -304,4 +310,52 @@ export async function upsertCliRun(dataRoot, entry, { defaults = {} } = {}) {
     throw err
   }
   return saved
+}
+
+export function sanitizeTasteGate(raw) {
+  const unverified = () => ({ status: 'unverified', passed: null, score: null, violations: [], warnings: [] })
+  if (raw === null || raw === undefined) {
+    return unverified()
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('tasteGate must be a JSON object')
+  }
+  const rawStatus = typeof raw.status === 'string' ? raw.status.trim().toLowerCase() : ''
+  if (rawStatus === 'unverified') {
+    return unverified()
+  }
+  const hasExplicitPassed = typeof raw.passed === 'boolean'
+  const rawScore = Number(raw.score)
+  const hasScore = raw.score !== null && raw.score !== undefined && raw.score !== '' && Number.isFinite(rawScore)
+  if (!hasExplicitPassed && rawStatus !== 'passed' && rawStatus !== 'failed') {
+    return unverified()
+  }
+  if (!hasScore && !hasExplicitPassed) {
+    return unverified()
+  }
+  const cleanMsgList = (arr) => {
+    if (!Array.isArray(arr)) return []
+    const res = []
+    for (const item of arr) {
+      if (typeof item !== 'string') continue
+      const s = item.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200)
+      if (!s) continue
+      res.push(s)
+      if (res.length >= 20) break
+    }
+    return res
+  }
+  const score = hasScore ? Math.max(0, Math.min(100, Math.round(rawScore))) : null
+  const passed = hasExplicitPassed ? raw.passed : rawStatus === 'passed'
+  const violations = cleanMsgList(raw.violations)
+  const warnings = cleanMsgList(raw.warnings)
+  // Honest guard: never report passed=true when score is missing or violations exist
+  const finalPassed = passed && violations.length === 0 && (score === null || score >= 60)
+  return {
+    status: finalPassed ? 'passed' : 'failed',
+    passed: finalPassed,
+    score,
+    violations,
+    warnings,
+  }
 }

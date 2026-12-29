@@ -1823,6 +1823,20 @@ setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
             } else {
               parts.push('<span class="badge" style="font-size:10px;border-color:#94a3b8;color:#cbd5e1">闸门未核验</span>');
             }
+            const tg = r.tasteGate;
+            if (tg && (tg.status === 'passed' || tg.passed === true)) {
+              const tScore = Number.isFinite(Number(tg.score)) ? Math.round(Number(tg.score)) : '';
+              const tWarn = Array.isArray(tg.warnings) && tg.warnings.length ? tg.warnings.join('; ') : '';
+              const tLabel = tScore !== '' ? '审美:' + tScore + '分' : '审美通过';
+              parts.push('<span class="badge" style="font-size:10px;border-color:#34d399;color:#6ee7b7"' + (tWarn ? ' title="' + esc(tWarn) + '"' : '') + '>' + esc(tLabel) + '</span>');
+            } else if (tg && (tg.status === 'failed' || tg.passed === false)) {
+              const tScore = Number.isFinite(Number(tg.score)) ? Math.round(Number(tg.score)) : '';
+              const tViol = Array.isArray(tg.violations) && tg.violations.length ? tg.violations.join('; ') : '';
+              const tLabel = tScore !== '' ? 'AI味:' + tScore + '分' : 'AI味告警';
+              parts.push('<span class="badge" style="font-size:10px;border-color:#f87171;color:#fca5a5"' + (tViol ? ' title="' + esc(tViol) + '"' : '') + '>' + esc(tLabel) + '</span>');
+            } else {
+              parts.push('<span class="badge" style="font-size:10px;border-color:#94a3b8;color:#cbd5e1">审美未核验</span>');
+            }
             const st = r.stageTelemetry;
             if (st && typeof st === 'object') {
               if (Number.isFinite(Number(st.staticFrameRatio))) {

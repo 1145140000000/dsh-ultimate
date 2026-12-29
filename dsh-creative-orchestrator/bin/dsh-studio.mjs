@@ -406,8 +406,42 @@ async function cmdAuditReel(opts) {
   }
 }
 
+function formatAuditStageScorecard(res) {
+  const g = res.gate || {}
+  const t = res.tasteGate || {}
+  const m = res.telemetry || {}
+  const sfPct = Number.isFinite(Number(m.staticFrameRatio)) ? `${(Number(m.staticFrameRatio) * 100).toFixed(1)}%` : 'N/A'
+  const gScore = Number.isFinite(Number(g.score)) ? `${Math.round(Number(g.score))}/100` : 'N/A'
+  const tScore = Number.isFinite(Number(t.score)) ? `${Math.round(Number(t.score))}/100` : 'N/A'
+  const lines = [
+    `=== DSH 舞台一屏评分卡 (${res.preset || 'custom-stage'}) ===`,
+    `综合状态: ${res.ok ? 'PASS 通过' : 'FAIL 未通过'}${res.strict ? ' [strict]' : ''}`,
+    `反 PPT 闸门 (antiPptGate): ${g.passed ? '通过' : '未通过'} · ${gScore}`,
+    `去 AI 味审美 (tasteGate): ${t.passed ? '通过' : '未通过'} · ${tScore}`,
+    `关键遥测: 采样 ${m.sampledFrames ?? 'N/A'} 帧 | 静帧 ${sfPct} | 镜头 ${m.shotCount ?? 'N/A'} | 相机均移 ${m.cameraDeltaAvg ?? 'N/A'} | 弧长 ${m.heroPathArcLen ?? 'N/A'} | 遮罩 ${m.maskTransitionsObserved ?? 'N/A'}`,
+  ]
+  const issues = [
+    ...(Array.isArray(g.violations) ? g.violations.map(v => `[PPT违规] ${v}`) : []),
+    ...(Array.isArray(t.violations) ? t.violations.map(v => `[AI味违规] ${v}`) : []),
+    ...(Array.isArray(t.warnings) ? t.warnings.map(w => `[审美提醒] ${w}`) : []),
+  ]
+  if (issues.length) {
+    lines.push('问题明细:')
+    issues.slice(0, 6).forEach(x => lines.push(`  - ${x}`))
+  }
+  if (Array.isArray(t.suggestions) && t.suggestions.length) {
+    lines.push('修复建议:')
+    t.suggestions.slice(0, 4).forEach(x => lines.push(`  - ${x}`))
+  }
+  return lines.join('\n')
+}
+
 async function cmdAuditStage(opts) {
   const strict = optBool(opts.strict, 'strict') === true
+  const rawFormat = opts.format !== undefined ? optStr(opts.format, 'format', 'json').trim().toLowerCase() : 'json'
+  if (rawFormat !== 'json' && rawFormat !== 'summary') {
+    throw new Error(`invalid format: ${rawFormat} (allowed: json, summary)`)
+  }
   const fps = optNum(opts.fps, 'fps', 10, { min: 2, max: 60 })
   const rawDur = opts.duration !== undefined ? opts.duration : opts.durationSec
   const durationSec = rawDur !== undefined ? optNum(rawDur, 'duration', undefined, { min: 0.5, max: 300 }) : undefined
@@ -446,6 +480,7 @@ async function cmdAuditStage(opts) {
   return {
     ok,
     strict,
+    ...(rawFormat === 'summary' ? { format: 'summary' } : {}),
     ...(recipeId ? { preset: recipeId } : {}),
     ...(motionProfile ? { motionProfile } : {}),
     ...res,
@@ -850,6 +885,7 @@ async function main() {
     const id = optStr(opts.id, 'id', '', { required: true }).trim()
     const parsedPercent = opts.percent !== undefined ? optNum(opts.percent, 'percent', undefined, { min: 0, max: 100 }) : undefined
     const strictGate = optBool(opts.strictGate ?? opts['strict-gate'], 'strict-gate') === true
+    const strictTaste = optBool(opts.strictTaste ?? opts['strict-taste'], 'strict-taste') === true
     const rawPresets = parseCsv(opts.presets ?? opts.usedPresets, 'presets')
     const rawTransitions = parseCsv(opts.transitions ?? opts.usedTransitions, 'transitions')
     const cfgFile = inspectStudioConfigFile(dr)
@@ -913,6 +949,7 @@ async function main() {
     }
 
     let stageTelemetry = undefined
+    let tasteGate = { status: 'unverified', passed: null, score: null, violations: [], warnings: [] }
     const rawStageTelJson = opts['stage-telemetry-json'] ?? opts.stageTelemetryJson
     if (rawStageTelJson !== undefined) {
       const jsonText = optStr(rawStageTelJson, 'stage-telemetry-json', '', { required: true })
@@ -943,6 +980,15 @@ async function main() {
             warnings: stageAudit.gate.warnings,
           }
         }
+        if (stageAudit.tasteGate && typeof stageAudit.tasteGate === 'object') {
+          tasteGate = {
+            status: stageAudit.tasteGate.passed ? 'passed' : 'failed',
+            passed: Boolean(stageAudit.tasteGate.passed),
+            score: stageAudit.tasteGate.score,
+            violations: stageAudit.tasteGate.violations || [],
+            warnings: stageAudit.tasteGate.warnings || [],
+          }
+        }
       }
     }
 
@@ -961,6 +1007,7 @@ async function main() {
       artTextHint: optBool(opts.artTextHint, 'artTextHint'),
       colabRenderHint: optBool(opts.colabRenderHint, 'colabRenderHint'),
       antiPptGate,
+      tasteGate,
       ...(stageTelemetry !== undefined ? { stageTelemetry } : {}),
     }
     const run = await upsertCliRun(dr, entry, { defaults: swDefaults })
@@ -973,10 +1020,14 @@ async function main() {
     if (cfgFile.parseError) {
       warnings.push(`studio-config.json 损坏：${cfgFile.parseError}`)
     }
+    const strictGateFail = strictGate && antiPptGate.status !== 'passed'
+    const strictTasteFail = strictTaste && Array.isArray(tasteGate.violations) && tasteGate.violations.length > 0
     out = {
-      ok: strictGate ? antiPptGate.status === 'passed' : true,
+      ok: !strictGateFail && !strictTasteFail,
       strictGate,
+      strictTaste,
       antiPptGate,
+      tasteGate,
       ...(warnings.length ? { warnings } : {}),
       run,
     }
@@ -1023,11 +1074,16 @@ async function main() {
       ],
     }
   }
-  console.log(JSON.stringify(out, null, 2))
+  if (cmd === 'audit-stage' && out && out.format === 'summary') {
+    console.log(formatAuditStageScorecard(out))
+  } else {
+    console.log(JSON.stringify(out, null, 2))
+  }
   if (out && out.passed === false) process.exit(2)
   if (cmd === 'audit-reel' && out && out.strict && Array.isArray(out.warnings) && out.warnings.length > 0) process.exit(2)
   if (cmd === 'audit-stage' && out && out.strict && ((Array.isArray(out.gate?.warnings) && out.gate.warnings.length > 0) || (Array.isArray(out.tasteGate?.violations) && out.tasteGate.violations.length > 0))) process.exit(2)
   if (cmd === 'report-run' && out && out.strictGate && out.antiPptGate?.status !== 'passed') process.exit(2)
+  if (cmd === 'report-run' && out && out.strictTaste && Array.isArray(out.tasteGate?.violations) && out.tasteGate.violations.length > 0) process.exit(2)
 }
 
 main().catch(err => {
