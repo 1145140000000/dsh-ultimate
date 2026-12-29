@@ -34,6 +34,7 @@ import { auditHtmlSceneLayout } from '../lib/pre-render-audit.js'
 import { evaluateAntiPptGate } from '../lib/anti-ppt-gate.js'
 import { auditStageMotionTelemetry } from '../lib/stage-motion-telemetry.js'
 import { buildRenderCapturePlan } from '../lib/render-capture-plan.js'
+import { runReelPipeline, formatReelPipelineScorecard } from '../lib/reel-pipeline.js'
 import { buildCaptureExecutionSpec } from '../lib/frame-capture-runner.js'
 import { createChromiumWebGLRendererAdapter } from '../lib/chromium-webgl-renderer.js'
 import { runProcess } from '../lib/process-supervisor.js'
@@ -807,6 +808,36 @@ async function main() {
   else if (cmd === 'audit-stage') out = await cmdAuditStage(opts)
   else if (cmd === 'export-capture-plan') out = cmdExportCapturePlan(opts)
   else if (cmd === 'capture-stage') out = await cmdCaptureStage(opts)
+  else if (cmd === 'produce-reel') {
+    const rawFormat = opts.format !== undefined ? optStr(opts.format, 'format', 'json').trim().toLowerCase() : 'json'
+    if (rawFormat !== 'json' && rawFormat !== 'summary') {
+      throw new Error(`invalid format: ${rawFormat} (allowed: json, summary)`)
+    }
+    let layers = undefined
+    if (opts.layers !== undefined) {
+      const rawLayersStr = optStr(opts.layers, 'layers', '', { required: true })
+      try { layers = JSON.parse(rawLayersStr) } catch (err) { throw new Error(`invalid JSON for --layers: ${err?.message || err}`) }
+    }
+    const pipeRes = await runReelPipeline({
+      preset: opts.preset !== undefined ? optStr(opts.preset, 'preset', '', { required: true }) : optStr(opts.recipe, 'recipe', '', { required: true }),
+      motionProfile: opts['motion-profile'] !== undefined ? optStr(opts['motion-profile'], 'motion-profile') : (opts.motionProfile !== undefined ? optStr(opts.motionProfile, 'motionProfile') : undefined),
+      textureStyle: opts['texture-style'] !== undefined ? optStr(opts['texture-style'], 'texture-style') : (opts.textureStyle !== undefined ? optStr(opts.textureStyle, 'textureStyle') : undefined),
+      layers,
+      durationSec: opts.duration !== undefined ? optNum(opts.duration, 'duration', 8, { min: 0.5, max: 300 }) : (opts.durationSec !== undefined ? optNum(opts.durationSec, 'durationSec', 8, { min: 0.5, max: 300 }) : undefined),
+      fps: opts.fps !== undefined ? optNum(opts.fps, 'fps', 30, { min: 1, max: 120, integer: true }) : undefined,
+      width: opts.width !== undefined ? optNum(opts.width, 'width', 1280, { min: 64, max: 7680, integer: true }) : undefined,
+      height: opts.height !== undefined ? optNum(opts.height, 'height', 720, { min: 64, max: 4320, integer: true }) : undefined,
+      outDir: opts['out-dir'] !== undefined ? optStr(opts['out-dir'], 'out-dir') : (opts.outDir !== undefined ? optStr(opts.outDir, 'outDir') : undefined),
+      allowedRoot: opts['allowed-root'] !== undefined ? optStr(opts['allowed-root'], 'allowed-root') : (opts.allowedRoot !== undefined ? optStr(opts.allowedRoot, 'allowedRoot') : undefined),
+      dataRoot: opts.dataRoot !== undefined ? optStr(opts.dataRoot, 'dataRoot') : undefined,
+      fourthWall: optBool(opts['fourth-wall'] ?? opts.fourthWall, 'fourth-wall') === true,
+      withAudio: optBool(opts['with-audio'] ?? opts.withAudio, 'with-audio') === true,
+      strict: optBool(opts.strict, 'strict') === true,
+      strictTaste: optBool(opts['strict-taste'] ?? opts.strictTaste, 'strict-taste') === true,
+      dryRun: optBool(opts['dry-run'] ?? opts.dryRun, 'dry-run') === true,
+    })
+    out = { ...pipeRes, ...(rawFormat === 'summary' ? { format: 'summary' } : {}) }
+  }
   else if (cmd === 'scaffold-stage') {
     const recipes = listShowcaseRecipes()
     if (opts.list) {
@@ -1064,7 +1095,7 @@ async function main() {
   else {
     out = {
       ok: true,
-      usage: 'dsh-studio <capabilities|bootstrap|plan|compose|audit|audit-reel|audit-stage|export-capture-plan|capture-stage|scaffold-stage|report-run|render|quick-mv|workflow|inspect-frame> [--flags]',
+      usage: 'dsh-studio <capabilities|bootstrap|plan|compose|audit|audit-reel|audit-stage|export-capture-plan|capture-stage|produce-reel|scaffold-stage|report-run|render|quick-mv|workflow|inspect-frame> [--flags]',
       examples: [
         'dsh-studio capabilities',
         'dsh-studio plan --topic "FUTURE" --duration 30 --bpm 128',
@@ -1076,10 +1107,13 @@ async function main() {
   }
   if (cmd === 'audit-stage' && out && out.format === 'summary') {
     console.log(formatAuditStageScorecard(out))
+  } else if (cmd === 'produce-reel' && out && out.format === 'summary') {
+    console.log(formatReelPipelineScorecard(out))
   } else {
     console.log(JSON.stringify(out, null, 2))
   }
-  if (out && out.passed === false) process.exit(2)
+  if (cmd === 'produce-reel' && out && out.ok === false) process.exit(2)
+  if (cmd !== 'produce-reel' && out && out.passed === false) process.exit(2)
   if (cmd === 'audit-reel' && out && out.strict && Array.isArray(out.warnings) && out.warnings.length > 0) process.exit(2)
   if (cmd === 'audit-stage' && out && out.strict && ((Array.isArray(out.gate?.warnings) && out.gate.warnings.length > 0) || (Array.isArray(out.tasteGate?.violations) && out.tasteGate.violations.length > 0))) process.exit(2)
   if (cmd === 'report-run' && out && out.strictGate && out.antiPptGate?.status !== 'passed') process.exit(2)
