@@ -167,6 +167,24 @@ export function normalizeCliRunEntry(raw = {}, { defaults = {}, isNew = false } 
     out.stageTelemetry = sanitizeStageTelemetry(raw.stageTelemetry)
   }
 
+  if (raw.jobState !== undefined) {
+    out.jobState = sanitizeJobState(raw.jobState)
+  } else if (isNew) {
+    out.jobState = 'unverified'
+  }
+
+  if (raw.manifestStatus !== undefined) {
+    out.manifestStatus = sanitizeManifestStatus(raw.manifestStatus)
+  } else if (isNew) {
+    out.manifestStatus = 'unverified'
+  }
+
+  if (raw.paceSummary !== undefined) {
+    out.paceSummary = sanitizePaceSummary(raw.paceSummary)
+  } else if (isNew) {
+    out.paceSummary = null
+  }
+
   if (typeof raw.renderedMp4 === 'string' && raw.renderedMp4.trim() && !raw.renderedMp4.includes('\0')) {
     out.renderedMp4 = raw.renderedMp4.trim().slice(0, 512)
   }
@@ -368,5 +386,60 @@ export function sanitizeTasteGate(raw) {
     score,
     violations,
     warnings,
+  }
+}
+
+const JOB_STATE_WHITELIST = new Set([
+  'CREATED', 'STAGING', 'SAMPLING', 'GATE_PASSED', 'CAPTURE_READY',
+  'RENDERING', 'VERIFYING', 'COMMITTED', 'FAILED', 'INTERRUPTED',
+])
+const MANIFEST_STATUS_WHITELIST = new Set(['COMMITTED', 'PENDING', 'STALE', 'INVALID', 'unverified'])
+const PACE_VERDICT_WHITELIST = new Set(['BALANCED', 'DRAGGING', 'FRANTIC', 'FLAT', 'UNSCORED'])
+
+export function sanitizeJobState(raw) {
+  if (typeof raw !== 'string') return 'unverified'
+  const s = raw.trim().toUpperCase()
+  return JOB_STATE_WHITELIST.has(s) ? s : 'unverified'
+}
+
+export function sanitizeManifestStatus(raw) {
+  if (typeof raw !== 'string') return 'unverified'
+  const trimmed = raw.trim()
+  if (trimmed.toLowerCase() === 'unverified') return 'unverified'
+  const upper = trimmed.toUpperCase()
+  return MANIFEST_STATUS_WHITELIST.has(upper) ? upper : 'unverified'
+}
+
+function sanitizePaceWindow(w) {
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return null
+  const startSec = Number(w.startSec)
+  const endSec = Number(w.endSec)
+  const avgEnergy = Number(w.avgEnergy)
+  if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || endSec < startSec) return null
+  return {
+    startSec: Number(Math.max(0, startSec).toFixed(3)),
+    endSec: Number(Math.max(0, endSec).toFixed(3)),
+    avgEnergy: Number.isFinite(avgEnergy) ? Number(Math.min(1, Math.max(0, avgEnergy)).toFixed(3)) : 0,
+  }
+}
+
+export function sanitizePaceSummary(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const cutCountRaw = Number(raw.cutCount)
+  const cutDensityRaw = Number(raw.cutDensityPerMin)
+  const verdictRaw = typeof raw.verdict === 'string' ? raw.verdict.trim().toUpperCase() : 'UNSCORED'
+  const rawCurve = Array.isArray(raw.energyCurve) ? raw.energyCurve.slice(0, 64) : []
+  const energyCurve = []
+  for (const pt of rawCurve) {
+    const win = sanitizePaceWindow(pt)
+    if (win) energyCurve.push(win)
+  }
+  return {
+    cutCount: Number.isFinite(cutCountRaw) && cutCountRaw >= 0 ? Math.round(cutCountRaw) : 0,
+    cutDensityPerMin: Number.isFinite(cutDensityRaw) && cutDensityRaw >= 0 ? Number(cutDensityRaw.toFixed(3)) : 0,
+    verdict: PACE_VERDICT_WHITELIST.has(verdictRaw) ? verdictRaw : 'UNSCORED',
+    energyCurve,
+    quietestWindow: sanitizePaceWindow(raw.quietestWindow),
+    busiestWindow: sanitizePaceWindow(raw.busiestWindow),
   }
 }

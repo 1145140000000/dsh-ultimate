@@ -35,6 +35,10 @@ import { evaluateAntiPptGate } from '../lib/anti-ppt-gate.js'
 import { auditStageMotionTelemetry } from '../lib/stage-motion-telemetry.js'
 import { buildRenderCapturePlan } from '../lib/render-capture-plan.js'
 import { runReelPipeline, formatReelPipelineScorecard } from '../lib/reel-pipeline.js'
+import { analyzeStagePace } from '../lib/pace-review.js'
+import { buildTimedScriptRehearsal, buildRehearsalStageHtml, formatRehearsalSummary } from '../lib/timed-script-rehearsal.js'
+import { verifyProductionManifest, probeMp4Specs } from '../lib/production-manifest.js'
+import { recoverIncompleteJobs } from '../lib/reel-job-state-machine.js'
 import { buildCaptureExecutionSpec } from '../lib/frame-capture-runner.js'
 import { createChromiumWebGLRendererAdapter } from '../lib/chromium-webgl-renderer.js'
 import { runProcess } from '../lib/process-supervisor.js'
@@ -806,6 +810,145 @@ async function main() {
   else if (cmd === 'audit') out = await cmdAudit(opts)
   else if (cmd === 'audit-reel') out = await cmdAuditReel(opts)
   else if (cmd === 'audit-stage') out = await cmdAuditStage(opts)
+  else if (cmd === 'pace-review') {
+    const durationSec = opts.duration !== undefined ? optNum(opts.duration, 'duration', 8, { min: 0.5, max: 600 }) : undefined
+    const fps = opts.fps !== undefined ? optNum(opts.fps, 'fps', 10, { min: 2, max: 60 }) : 10
+    const windowSec = opts.window !== undefined ? optNum(opts.window, 'window', 2, { min: 0.25, max: 120 }) : undefined
+    let stageHtml
+    if (opts.stage !== undefined) {
+      const stagePath = resolve(optStr(opts.stage, 'stage', '', { required: true }))
+      if (!existsSync(stagePath)) throw new Error(`stage HTML not found: ${stagePath}`)
+      stageHtml = readFileSync(stagePath, 'utf8')
+    } else {
+      const presetId = opts.preset !== undefined ? optStr(opts.preset, 'preset', '', { required: true }) : optStr(opts.recipe, 'recipe', '', { required: true })
+      const recipes = listShowcaseRecipes()
+      const recipe = recipes.find((r) => r.id === presetId)
+      if (!recipe) throw new Error(`unknown preset: ${presetId}`)
+      stageHtml = buildScaffoldStageHtml(recipe, {
+        durationSec: durationSec ?? 8,
+        motionProfile: opts['motion-profile'] !== undefined ? assertValidMotionProfile(optStr(opts['motion-profile'], 'motion-profile')) : undefined,
+        textureStyle: opts['texture-style'] !== undefined ? optStr(opts['texture-style'], 'texture-style') : undefined,
+      })
+    }
+    const audit = auditStageMotionTelemetry(stageHtml, { fps, durationSec })
+    const pace = analyzeStagePace(audit, { durationSec: durationSec ?? audit.telemetry.durationSec, windowSec })
+    if (opts.out !== undefined) {
+      const outPath = resolve(optStr(opts.out, 'out', '', { required: true }))
+      await mkdir(dirname(outPath), { recursive: true })
+      await writeFile(outPath, JSON.stringify(pace, null, 2) + '\n', 'utf8')
+      out = { ok: true, outPath, ...pace }
+    } else {
+      out = { ok: true, ...pace }
+    }
+  }
+  else if (cmd === 'recover-jobs') {
+    const storeDir = opts['store-dir'] !== undefined
+      ? optStr(opts['store-dir'], 'store-dir', '', { required: true })
+      : optStr(opts.storeDir, 'storeDir', '', { required: true })
+    const dryRun = optBool(opts['dry-run'] ?? opts.dryRun, 'dry-run') === true
+    out = { ok: true, ...recoverIncompleteJobs(storeDir, { dryRun }) }
+  }
+  else if (cmd === 'verify-manifest') {
+    const assertSafeVmPath = (p, label) => {
+      const s = String(p ?? '').trim()
+      if (!s || s.includes('\0')) throw new Error(`invalid ${label} path`)
+      if (s.split(/[\\/]/).includes('..')) throw new Error(`path traversal is not allowed in ${label}: ${s}`)
+      return resolve(s)
+    }
+    const manifestPath = assertSafeVmPath(optStr(opts.manifest, 'manifest', '', { required: true }), 'manifest')
+    if (!existsSync(manifestPath)) throw new Error(`manifest not found: ${manifestPath}`)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    let stageHtml = undefined
+    if (opts.stage !== undefined) {
+      const sp = assertSafeVmPath(optStr(opts.stage, 'stage', '', { required: true }), 'stage')
+      if (!existsSync(sp)) throw new Error(`stage HTML not found: ${sp}`)
+      stageHtml = readFileSync(sp, 'utf8')
+    }
+    let config = undefined
+    if (opts.config !== undefined) {
+      const rawCfg = optStr(opts.config, 'config', '', { required: true }).trim()
+      const cfgTxt = rawCfg.startsWith('{') ? rawCfg : readFileSync(assertSafeVmPath(rawCfg, 'config'), 'utf8')
+      config = JSON.parse(cfgTxt)
+    }
+    let capturePlan = undefined
+    const rawPlan = opts['capture-plan'] ?? opts.capturePlan
+    if (rawPlan !== undefined) {
+      const cp = assertSafeVmPath(optStr(rawPlan, 'capture-plan', '', { required: true }), 'capture-plan')
+      capturePlan = JSON.parse(readFileSync(cp, 'utf8'))
+    }
+    let mp4BytesOrPath = undefined
+    let mp4Probe = undefined
+    if (opts.mp4 !== undefined) {
+      const mp = assertSafeVmPath(optStr(opts.mp4, 'mp4', '', { required: true }), 'mp4')
+      mp4BytesOrPath = mp
+      mp4Probe = probeMp4Specs(mp)
+    }
+    const expectAudio = optBool(opts['expect-audio'] ?? opts.expectAudio, 'expect-audio') === true
+    const expected = expectAudio
+      ? { ...(manifest.expected && typeof manifest.expected === 'object' ? manifest.expected : {}), requireAudio: true }
+      : undefined
+    const strict = optBool(opts.strict, 'strict') === true
+    const res = verifyProductionManifest(manifest, { stageHtml, config, capturePlan, mp4BytesOrPath, mp4Probe, expected })
+    out = { ok: res.committed || !strict, strict, manifestPath, ...res }
+  }
+  else if (cmd === 'rehearse-script') {
+    const rawFormat = opts.format !== undefined ? optStr(opts.format, 'format', 'json').trim().toLowerCase() : 'json'
+    if (rawFormat !== 'json' && rawFormat !== 'summary') {
+      throw new Error(`invalid format: ${rawFormat} (allowed: json, summary)`)
+    }
+    const assertSafeCliPath = (p, label) => {
+      const s = String(p ?? '').trim()
+      if (!s || s.includes('\0')) throw new Error(`invalid ${label} path`)
+      if (s.split(/[\\/]/).includes('..')) throw new Error(`path traversal is not allowed in ${label}: ${s}`)
+      return resolve(s)
+    }
+    const readJsonOrInline = (raw, label) => {
+      const s = optStr(raw, label, '', { required: true }).trim()
+      const txt = (s.startsWith('{') || s.startsWith('['))
+        ? s
+        : readFileSync(assertSafeCliPath(s, label), 'utf8')
+      try { return JSON.parse(txt) } catch (err) { throw new Error(`invalid JSON/file for --${label}: ${err?.message || err}`) }
+    }
+    let script = ''
+    if (opts.script !== undefined) {
+      const rawScript = optStr(opts.script, 'script', '', { required: true })
+      const candidate = resolve(rawScript.trim())
+      if (!rawScript.includes('\n') && !rawScript.includes('\0') && !rawScript.split(/[\\/]/).includes('..') && existsSync(candidate)) {
+        script = readFileSync(candidate, 'utf8')
+      } else {
+        script = rawScript
+      }
+    }
+    const words = opts.words !== undefined ? readJsonOrInline(opts.words, 'words') : undefined
+    const pace = opts.pace !== undefined ? readJsonOrInline(opts.pace, 'pace') : undefined
+    const overrides = opts.overrides !== undefined ? readJsonOrInline(opts.overrides, 'overrides') : undefined
+    const durationSec = opts.duration !== undefined ? optNum(opts.duration, 'duration', 8, { min: 0.5, max: 600 }) : undefined
+    const title = opts.title !== undefined ? optStr(opts.title, 'title', 'DSH Timed Script Rehearsal') : undefined
+
+    const rehearsal = buildTimedScriptRehearsal({ script, words, durationSec, pace, overrides, title })
+    const html = buildRehearsalStageHtml(rehearsal)
+
+    let outPath = null
+    if (opts.out !== undefined) {
+      outPath = assertSafeCliPath(optStr(opts.out, 'out', '', { required: true }), 'out')
+      await mkdir(dirname(outPath), { recursive: true })
+      await writeFile(outPath, html, 'utf8')
+    }
+    let jsonOutPath = null
+    const rawJsonOut = opts['json-out'] ?? opts.jsonOut
+    if (rawJsonOut !== undefined) {
+      jsonOutPath = assertSafeCliPath(optStr(rawJsonOut, 'json-out', '', { required: true }), 'json-out')
+      await mkdir(dirname(jsonOutPath), { recursive: true })
+      await writeFile(jsonOutPath, JSON.stringify(rehearsal, null, 2) + '\n', 'utf8')
+    }
+    out = {
+      ok: true,
+      ...(rawFormat === 'summary' ? { format: 'summary' } : {}),
+      ...(outPath ? { outPath } : {}),
+      ...(jsonOutPath ? { jsonOutPath } : {}),
+      ...rehearsal,
+    }
+  }
   else if (cmd === 'export-capture-plan') out = cmdExportCapturePlan(opts)
   else if (cmd === 'capture-stage') out = await cmdCaptureStage(opts)
   else if (cmd === 'produce-reel') {
@@ -818,11 +961,20 @@ async function main() {
       const rawLayersStr = optStr(opts.layers, 'layers', '', { required: true })
       try { layers = JSON.parse(rawLayersStr) } catch (err) { throw new Error(`invalid JSON for --layers: ${err?.message || err}`) }
     }
+    let overrides = undefined
+    if (opts.overrides !== undefined) {
+      const rawOvStr = optStr(opts.overrides, 'overrides', '', { required: true }).trim()
+      const jsonText = (rawOvStr.startsWith('{') || rawOvStr.startsWith('['))
+        ? rawOvStr
+        : (existsSync(resolve(rawOvStr)) ? readFileSync(resolve(rawOvStr), 'utf8') : rawOvStr)
+      try { overrides = JSON.parse(jsonText) } catch (err) { throw new Error(`invalid JSON/file for --overrides: ${err?.message || err}`) }
+    }
     const pipeRes = await runReelPipeline({
       preset: opts.preset !== undefined ? optStr(opts.preset, 'preset', '', { required: true }) : optStr(opts.recipe, 'recipe', '', { required: true }),
       motionProfile: opts['motion-profile'] !== undefined ? optStr(opts['motion-profile'], 'motion-profile') : (opts.motionProfile !== undefined ? optStr(opts.motionProfile, 'motionProfile') : undefined),
       textureStyle: opts['texture-style'] !== undefined ? optStr(opts['texture-style'], 'texture-style') : (opts.textureStyle !== undefined ? optStr(opts.textureStyle, 'textureStyle') : undefined),
       layers,
+      overrides,
       durationSec: opts.duration !== undefined ? optNum(opts.duration, 'duration', 8, { min: 0.5, max: 300 }) : (opts.durationSec !== undefined ? optNum(opts.durationSec, 'durationSec', 8, { min: 0.5, max: 300 }) : undefined),
       fps: opts.fps !== undefined ? optNum(opts.fps, 'fps', 30, { min: 1, max: 120, integer: true }) : undefined,
       width: opts.width !== undefined ? optNum(opts.width, 'width', 1280, { min: 64, max: 7680, integer: true }) : undefined,
@@ -830,6 +982,8 @@ async function main() {
       outDir: opts['out-dir'] !== undefined ? optStr(opts['out-dir'], 'out-dir') : (opts.outDir !== undefined ? optStr(opts.outDir, 'outDir') : undefined),
       allowedRoot: opts['allowed-root'] !== undefined ? optStr(opts['allowed-root'], 'allowed-root') : (opts.allowedRoot !== undefined ? optStr(opts.allowedRoot, 'allowedRoot') : undefined),
       dataRoot: opts.dataRoot !== undefined ? optStr(opts.dataRoot, 'dataRoot') : undefined,
+      jobStoreDir: opts['job-store-dir'] !== undefined ? optStr(opts['job-store-dir'], 'job-store-dir') : (opts.jobStoreDir !== undefined ? optStr(opts.jobStoreDir, 'jobStoreDir') : undefined),
+      idempotencyKey: opts['idempotency-key'] !== undefined ? optStr(opts['idempotency-key'], 'idempotency-key') : (opts.idempotencyKey !== undefined ? optStr(opts.idempotencyKey, 'idempotencyKey') : undefined),
       fourthWall: optBool(opts['fourth-wall'] ?? opts.fourthWall, 'fourth-wall') === true,
       withAudio: optBool(opts['with-audio'] ?? opts.withAudio, 'with-audio') === true,
       strict: optBool(opts.strict, 'strict') === true,
@@ -1098,7 +1252,7 @@ async function main() {
   else {
     out = {
       ok: true,
-      usage: 'dsh-studio <capabilities|bootstrap|plan|compose|audit|audit-reel|audit-stage|export-capture-plan|capture-stage|produce-reel|scaffold-stage|report-run|render|quick-mv|workflow|inspect-frame> [--flags]',
+      usage: 'dsh-studio <capabilities|bootstrap|plan|compose|audit|audit-reel|audit-stage|pace-review|rehearse-script|verify-manifest|recover-jobs|export-capture-plan|capture-stage|produce-reel|scaffold-stage|report-run|render|quick-mv|workflow|inspect-frame> [--flags]',
       examples: [
         'dsh-studio capabilities',
         'dsh-studio plan --topic "FUTURE" --duration 30 --bpm 128',
@@ -1112,6 +1266,8 @@ async function main() {
     console.log(formatAuditStageScorecard(out))
   } else if (cmd === 'produce-reel' && out && out.format === 'summary') {
     console.log(formatReelPipelineScorecard(out))
+  } else if (cmd === 'rehearse-script' && out && out.format === 'summary') {
+    console.log(formatRehearsalSummary(out))
   } else {
     console.log(JSON.stringify(out, null, 2))
   }
@@ -1121,6 +1277,7 @@ async function main() {
   if (cmd === 'audit-stage' && out && out.strict && ((Array.isArray(out.gate?.warnings) && out.gate.warnings.length > 0) || (Array.isArray(out.tasteGate?.violations) && out.tasteGate.violations.length > 0))) process.exit(2)
   if (cmd === 'report-run' && out && out.strictGate && out.antiPptGate?.status !== 'passed') process.exit(2)
   if (cmd === 'report-run' && out && out.strictTaste && Array.isArray(out.tasteGate?.violations) && out.tasteGate.violations.length > 0) process.exit(2)
+  if (cmd === 'verify-manifest' && out && out.strict && out.status !== 'COMMITTED') process.exit(2)
 }
 
 main().catch(err => {

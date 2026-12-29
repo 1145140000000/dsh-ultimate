@@ -357,6 +357,7 @@
             </div>
           </div>
           <div class="v304-grid" id="v304RecipeGrid"></div>
+  <section id="produceCheckPanel" hidden aria-live="polite" style="margin-top:14px;padding:14px 16px;border-radius:12px;border:1px solid rgba(56,189,248,.35);background:rgba(10,15,28,.9);color:#f8fafc;font:12px/1.5 ui-monospace,Menlo,monospace"></section>
         </section>
         <section class="v313-parallax-section" id="v313ParallaxSection" aria-label="2.5D 分层视差舞台">
           <div class="v313-head">
@@ -1278,9 +1279,174 @@ function renderV304Recipes() {
       <div style="display:flex;gap:6px;margin-top:auto">
         <button type="button" class="v304-apply" style="flex:1;margin-top:0" data-v304-apply="${r.id}">一键套用此配方到 Prompt Builder</button>
         <button type="button" class="btn-secondary" style="padding:5px 8px;font-size:11px;border-radius:8px;white-space:nowrap" data-v304-export="${r.id}">导出舞台 HTML</button>
+        <button type="button" class="btn-secondary" style="padding:5px 8px;font-size:11px;border-radius:8px;white-space:nowrap" data-v369-check="${r.id}">门禁体检</button>
       </div>
     </div>
   `).join('');
+}
+
+
+function renderProduceCheckPanel(panel, payload) {
+  if (!panel) return;
+  panel.hidden = false;
+  panel.replaceChildren();
+  const header = document.createElement('div');
+  header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px';
+  const title = document.createElement('strong');
+  title.style.fontSize = '13px';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'btn-secondary';
+  closeBtn.style.cssText = 'padding:3px 8px;font-size:11px;border-radius:6px';
+  closeBtn.textContent = '收起';
+  closeBtn.addEventListener('click', () => { panel.hidden = true; });
+
+  if (payload.error) {
+    title.style.color = '#fca5a5';
+    title.textContent = '门禁体检失败 · ' + String(payload.recipeName || '');
+    header.append(title, closeBtn);
+    const errP = document.createElement('div');
+    errP.style.color = '#fecaca';
+    errP.textContent = String(payload.error);
+    panel.append(header, errP);
+    return;
+  }
+
+  const d = payload.data || {};
+  const g = d.antiPptGate || {};
+  const t = d.tasteGate || {};
+  const m = d.telemetry || {};
+  const passed = Boolean(d.passed);
+  title.style.color = passed ? '#6ee7b7' : '#fcd34d';
+  title.textContent = '门禁体检：' + (passed ? '通过' : '未通过') + ' · ' + String(payload.recipeName || '');
+  header.append(title, closeBtn);
+
+  const metrics = document.createElement('div');
+  metrics.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;color:#cbd5e1';
+  const sfPct = Number.isFinite(Number(m.staticFrameRatio)) ? (Number(m.staticFrameRatio) * 100).toFixed(1) + '%' : 'N/A';
+  const items = [
+    'antiPptGate: ' + (Number.isFinite(Number(g.score)) ? Math.round(Number(g.score)) + '/100' : 'N/A'),
+    'tasteGate: ' + (Number.isFinite(Number(t.score)) ? Math.round(Number(t.score)) + '/100' : 'N/A'),
+    '采样帧: ' + (m.sampledFrames ?? 'N/A'),
+    '静帧: ' + sfPct,
+    '镜头: ' + (m.shotCount ?? 'N/A'),
+    '相机均移: ' + (m.cameraDeltaAvg ?? 'N/A'),
+    '弧长: ' + (m.heroPathArcLen ?? 'N/A'),
+    '遮罩: ' + (m.maskTransitionsObserved ?? 'N/A'),
+    '状态: ' + (d.jobState || 'unverified'),
+    '证据: ' + (d.manifestStatus || 'unverified'),
+  ];
+  for (const txt of items) {
+    const chip = document.createElement('span');
+    chip.style.cssText = 'padding:2px 8px;border-radius:999px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.6)';
+    chip.textContent = txt;
+    metrics.appendChild(chip);
+  }
+
+  const pace = d.paceSummary || null;
+  let paceNode = null;
+  if (pace && Array.isArray(pace.energyCurve) && pace.energyCurve.length > 0) {
+    const pWrap = document.createElement('div');
+    pWrap.style.cssText = 'margin:0 0 8px';
+    const pBar = document.createElement('div');
+    pBar.style.cssText = 'display:flex;gap:2px;height:10px;border-radius:999px;overflow:hidden;background:rgba(51,65,85,.7);margin-bottom:4px';
+    for (const pt of pace.energyCurve.slice(0, 64)) {
+      const seg = document.createElement('div');
+      const e = Number.isFinite(Number(pt?.avgEnergy)) ? Math.max(0, Math.min(1, Number(pt.avgEnergy))) : 0;
+      seg.style.cssText = 'flex:1;height:100%;background:rgba(56,189,248,' + (0.15 + e * 0.8).toFixed(2) + ')';
+      pBar.appendChild(seg);
+    }
+    const pMeta = document.createElement('div');
+    pMeta.style.cssText = 'font-size:11px;color:#94a3b8';
+    const cd = Number.isFinite(Number(pace.cutDensityPerMin)) ? Math.round(Number(pace.cutDensityPerMin)) + '镜/分' : 'N/A';
+    pMeta.textContent = '节奏: ' + (pace.verdict || 'UNSCORED') + ' · 切镜密度 ' + cd;
+    pWrap.append(pBar, pMeta);
+    paceNode = pWrap;
+  }
+  const pre = document.createElement('pre');
+  pre.style.cssText = 'margin:0 0 8px;padding:10px;border-radius:8px;background:rgba(2,6,23,.75);white-space:pre-wrap;word-break:break-word;color:#e2e8f0';
+  pre.textContent = String(d.scorecard || '');
+
+  if (paceNode) panel.append(header, metrics, paceNode, pre);
+  else panel.append(header, metrics, pre);
+
+  const cmdArr = Array.isArray(d.capturePlan?.captureCommand) ? d.capturePlan.captureCommand : [];
+  if (cmdArr.length) {
+    const cmdText = cmdArr.join(' ');
+    const cmdRow = document.createElement('div');
+    cmdRow.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn-secondary';
+    copyBtn.style.cssText = 'padding:4px 10px;font-size:11px;border-radius:6px';
+    copyBtn.textContent = '复制抓帧命令';
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(cmdText);
+        toast('已复制 captureCommand');
+      } catch {
+        toast('复制失败，请手动复制');
+      }
+    });
+    const cmdCode = document.createElement('code');
+    cmdCode.style.cssText = 'color:#7dd3fc;font-size:11px;word-break:break-all';
+    cmdCode.textContent = cmdText;
+    cmdRow.append(copyBtn, cmdCode);
+    panel.appendChild(cmdRow);
+  }
+}
+
+async function runV369ProduceCheck(recipe, btn) {
+  const panel = document.getElementById('produceCheckPanel');
+  const durationSec = Math.max(1, Math.min(300, Number(document.getElementById('durInput')?.value) || 8));
+  const csrf = window.__DSH_CSRF_TOKEN__ || '';
+  if (location.protocol === 'file:' || !csrf) {
+    renderProduceCheckPanel(panel, {
+      recipeName: recipe.name,
+      error: '当前为离线 file:// 或缺少 CSRF 令牌，请在 Studio WebUI 服务下运行门禁体检。',
+    });
+    return;
+  }
+  const origText = btn ? btn.textContent : '门禁体检';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '体检中…';
+  }
+  try {
+    const res = await fetch('/api/studio/produce-reel', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-dsh-csrf-token': csrf },
+      body: JSON.stringify({
+        preset: recipe.id,
+        durationSec,
+        strict: false,
+        strictTaste: false,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) {
+      renderProduceCheckPanel(panel, {
+        recipeName: recipe.name,
+        error: data.error || ('HTTP ' + res.status),
+      });
+      toast('门禁体检失败：' + (data.error || ('HTTP ' + res.status)));
+      return;
+    }
+    renderProduceCheckPanel(panel, { recipeName: recipe.name, data });
+    panel?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    toast('门禁体检完成：' + (data.passed ? '通过' : '未通过'));
+  } catch (err) {
+    renderProduceCheckPanel(panel, {
+      recipeName: recipe.name,
+      error: String(err?.message || err),
+    });
+    toast('门禁体检失败：' + String(err?.message || err));
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
 }
 
 function triggerHtmlDownload(filename, html) {
@@ -1386,6 +1552,13 @@ document.addEventListener('click', (e) => {
     const recipe = V304_DRIVE_RECIPES.find(r => r.id === exportBtn.dataset.v304Export);
     if (!recipe) return;
     exportV320RecipeStageHtml(recipe);
+    return;
+  }
+  const checkBtn = e.target.closest('[data-v369-check]');
+  if (checkBtn) {
+    const recipe = V304_DRIVE_RECIPES.find(r => r.id === checkBtn.dataset.v369Check);
+    if (!recipe) return;
+    runV369ProduceCheck(recipe, checkBtn);
     return;
   }
 });

@@ -41,6 +41,7 @@ import { STUDIO_RULE_TOGGLES, RULE_PRESETS, setRuleToggle, applyRulePreset } fro
 import { upsertCliRun, readCliRuns, resolveEffectiveSwitchState } from './cli-run-tracker.js'
 import { listShowcaseRecipes, buildScaffoldStageHtml } from './stage-scaffold.js'
 import { runReelPipeline, formatReelPipelineScorecard } from './reel-pipeline.js'
+import { analyzeStagePace } from './pace-review.js'
 import {
   getStudioConfig,
   loadStudioConfig,
@@ -559,7 +560,7 @@ export async function startCreativeWebUiServer({
             let body = ''
             for await (const chunk of req) {
               body += chunk
-              if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+              if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
             }
             let parsed = {}
             try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
@@ -723,7 +724,7 @@ export async function startCreativeWebUiServer({
         let rawBody = ''
         for await (const chunk of req) {
           rawBody += chunk
-          if (rawBody.length > 512 * 1024) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+          if (rawBody.length > 512 * 1024) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
         }
         let payload = {}
         try { payload = rawBody ? JSON.parse(rawBody) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON body' }); return }
@@ -846,7 +847,7 @@ export async function startCreativeWebUiServer({
           let body = ''
           for await (const chunk of req) {
             body += chunk
-            if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+            if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
           }
           let parsed = {}
           try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
@@ -922,7 +923,7 @@ export async function startCreativeWebUiServer({
         let body = ''
         for await (const chunk of req) {
           body += chunk
-          if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+          if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
         }
         let parsed = {}
         try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
@@ -948,11 +949,21 @@ export async function startCreativeWebUiServer({
             allowedRoot: resolvedDataRoot,
             dataRoot: resolvedDataRoot,
           })
+          const paceSummary = analyzeStagePace(
+            { telemetry: pipeRes.telemetry },
+            { durationSec: pipeRes.telemetry?.durationSec || pipeRes.summary?.durationSec || 8 },
+          )
+          const rawManifestStatus = pipeRes.manifest?.status
+          const manifestStatus = rawManifestStatus === 'COMMITTED' ? 'PENDING' : (rawManifestStatus || 'PENDING')
+          const jobState = pipeRes.ok ? 'CAPTURE_READY' : 'FAILED'
           json(res, 200, {
             ok: pipeRes.ok,
             passed: pipeRes.passed,
             dryRun: true,
             blockedBy: pipeRes.summary.blockedBy,
+            manifestStatus,
+            jobState,
+            paceSummary,
             antiPptGate: pipeRes.antiPptGate,
             tasteGate: pipeRes.tasteGate,
             telemetry: pipeRes.telemetry,
@@ -973,7 +984,7 @@ export async function startCreativeWebUiServer({
         let body = ''
         for await (const chunk of req) {
           body += chunk
-          if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+          if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
         }
         let parsed = {}
         try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
@@ -1028,7 +1039,7 @@ export async function startCreativeWebUiServer({
           let body = ''
           for await (const chunk of req) {
             body += chunk
-            if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+            if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
           }
           let parsed = {}
           try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
@@ -1153,7 +1164,7 @@ export async function startCreativeWebUiServer({
         let rawBody = ''
         for await (const chunk of req) {
           rawBody += chunk
-          if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+          if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
         }
         let parsed = null
         if (rawBody.trim()) {
@@ -1189,7 +1200,7 @@ export async function startCreativeWebUiServer({
           let rawBody = ''
           for await (const chunk of req) {
             rawBody += chunk
-            if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+            if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
           }
           let parsed = null
           if (rawBody.trim()) {
@@ -1293,7 +1304,7 @@ export async function startCreativeWebUiServer({
           let rawBody = ''
           for await (const chunk of req) {
             rawBody += chunk
-            if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+            if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
           }
           if (rawBody.trim()) {
             try { bodyObj = JSON.parse(rawBody) } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
@@ -1357,7 +1368,7 @@ export async function startCreativeWebUiServer({
           let rawBody = ''
           for await (const chunk of req) {
             rawBody += chunk
-            if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+            if (rawBody.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }, { connection: 'close' }); return }
           }
           if (rawBody.trim()) {
             try { bodyObj = JSON.parse(rawBody) } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }

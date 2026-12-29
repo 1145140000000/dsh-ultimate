@@ -83,7 +83,7 @@ test('v3.0.20 POST /api/studio/scaffold-stage enforces CSRF, validates params, a
     // Deterministic window.renderFrame(t) inside vm
     const sm = data.html.match(/<script>([\s\S]*?)<\/script>/);
     assert.ok(sm);
-    const ctx = { window: {}, document: { getElementById: () => ({ style: {} }) }, Math, Number };
+    const ctx = { window: {}, document: { getElementById: () => ({ style: {} }), querySelectorAll: () => [] }, Math, Number };
     vm.runInNewContext(sm[1], ctx);
     const f1 = ctx.window.renderFrame(2.5);
     const f2 = ctx.window.renderFrame(2.5);

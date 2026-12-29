@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = process.cwd()
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 test('home-overview: mirrors stay byte-identical and updatePanel preserved', async () => {
   const a = await readFile(join(ROOT, '..', 'ui', 'production-dashboard.html'), 'utf8')

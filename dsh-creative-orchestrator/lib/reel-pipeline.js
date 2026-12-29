@@ -29,6 +29,9 @@ import { sanitizeLayerBindings } from './secondary-fx-layer.js'
 import { auditStageMotionTelemetry } from './stage-motion-telemetry.js'
 import { buildRenderCapturePlan } from './render-capture-plan.js'
 import { upsertCliRun } from './cli-run-tracker.js'
+import { applyOverridesLayer } from './overrides-layer.js'
+import { buildProductionManifest, probeMp4Specs, sha256Canonical, verifyProductionManifest } from './production-manifest.js'
+import { acquireReelJob, transitionReelJob, releaseReelJobLock, deriveIdempotencyKey } from './reel-job-state-machine.js'
 
 const BLOCKED_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
@@ -141,8 +144,8 @@ export async function runReelPipeline(options = {}) {
   const dryRun = opts.dryRun === true
   const strict = opts.strict === true
   const strictTaste = opts.strictTaste === true
-  const withAudio = opts.withAudio === true
-  const fourthWall = opts.fourthWall === true
+  const baseWithAudio = opts.withAudio === true
+  const baseFourthWall = opts.fourthWall === true
   const wantRender = opts.render === true
   const rawEngine = opts.engine !== undefined && opts.engine !== null && opts.engine !== ''
     ? String(opts.engine).trim().toLowerCase()
@@ -157,18 +160,40 @@ export async function runReelPipeline(options = {}) {
     throw new Error(`invalid mp4 filename: ${rawMp4} (must end with .mp4)`)
   }
 
-  const durationSec = clamp(finiteNum(opts.durationSec, 8), 0.5, 300)
-  const fps = Math.round(clamp(finiteNum(opts.fps, 30), 1, 120))
+  const rawGeneratedSpec = {
+    durationSec: clamp(finiteNum(opts.durationSec, 8), 0.5, 300),
+    fps: Math.round(clamp(finiteNum(opts.fps, 30), 1, 120)),
+    width: Math.round(clamp(finiteNum(opts.width, 1280), 64, 7680)),
+    height: Math.round(clamp(finiteNum(opts.height, 720), 64, 4320)),
+    motionProfile: opts.motionProfile !== undefined && opts.motionProfile !== null && opts.motionProfile !== ''
+      ? String(opts.motionProfile)
+      : undefined,
+    textureStyle: opts.textureStyle !== undefined && opts.textureStyle !== null && opts.textureStyle !== ''
+      ? String(opts.textureStyle).trim()
+      : undefined,
+    fourthWall: baseFourthWall,
+    withAudio: baseWithAudio,
+    layers: opts.layers,
+  }
+  const overridesResult = opts.overrides && typeof opts.overrides === 'object'
+    ? applyOverridesLayer(rawGeneratedSpec, opts.overrides)
+    : { spec: rawGeneratedSpec, appliedKeys: [], ignoredKeys: [], protectedFields: [] }
+  const effSpec = overridesResult.spec
+
+  const durationSec = clamp(finiteNum(effSpec.durationSec, 8), 0.5, 300)
+  const fps = Math.round(clamp(finiteNum(effSpec.fps, 30), 1, 120))
   const auditFps = clamp(finiteNum(opts.auditFps, 10), 2, 60)
-  const width = Math.round(clamp(finiteNum(opts.width, 1280), 64, 7680))
-  const height = Math.round(clamp(finiteNum(opts.height, 720), 64, 4320))
-  const motionProfile = opts.motionProfile !== undefined && opts.motionProfile !== null && opts.motionProfile !== ''
-    ? assertValidMotionProfile(String(opts.motionProfile))
+  const width = Math.round(clamp(finiteNum(effSpec.width, 1280), 64, 7680))
+  const height = Math.round(clamp(finiteNum(effSpec.height, 720), 64, 4320))
+  const motionProfile = effSpec.motionProfile !== undefined && effSpec.motionProfile !== null && effSpec.motionProfile !== ''
+    ? assertValidMotionProfile(String(effSpec.motionProfile))
     : undefined
-  const textureStyle = opts.textureStyle !== undefined && opts.textureStyle !== null && opts.textureStyle !== ''
-    ? String(opts.textureStyle).trim()
+  const textureStyle = effSpec.textureStyle !== undefined && effSpec.textureStyle !== null && effSpec.textureStyle !== ''
+    ? String(effSpec.textureStyle).trim()
     : undefined
-  const layers = opts.layers !== undefined ? sanitizeLayerBindings(opts.layers) : undefined
+  const fourthWall = effSpec.fourthWall === true
+  const withAudio = effSpec.withAudio === true
+  const layers = effSpec.layers !== undefined ? sanitizeLayerBindings(effSpec.layers) : undefined
 
   const rawOutDir = opts.outDir !== undefined && opts.outDir !== null && opts.outDir !== ''
     ? assertSafeDirInput(opts.outDir, 'outDir')
@@ -267,6 +292,7 @@ export async function runReelPipeline(options = {}) {
     percent: ok ? 100 : 80,
     usedPresets: [recipe.id],
     usedTransitions: audit.telemetry.usedTransitions || [],
+    appliedOverrides: overridesResult.appliedKeys,
     antiPptGate,
     tasteGate,
     stageTelemetry: {
@@ -296,57 +322,155 @@ export async function runReelPipeline(options = {}) {
   let renderError = null
   let exitCode = ok ? 0 : 2
   let runReceipt = receiptEntry
+  let job = null
+  let jobPath = null
+  let jobKey = null
+  const jobStoreDir = opts.jobStoreDir ? String(opts.jobStoreDir).trim() : null
 
   if (!dryRun) {
-    mkdirSync(resolvedOutDir, { recursive: true })
-    stageHtmlPath = writeScaffoldStageFile(join(rawOutDir, 'stage.html'), html, { allowedRoot })
-    capturePlanPath = writeJsonAtomic(join(rawOutDir, 'capture-plan.json'), capturePlan, allowedRoot)
-    receiptEntry.outPath = stageHtmlPath
-
-    if (wantRender) {
-      if (!ok) {
-        renderError = `render blocked by gate(s): ${blockedBy.join(', ')}`
-        exitCode = 2
-      } else {
-        const finalRenderArgs = [
-          captureScript,
-          '--engine', rawEngine,
-          '--stage', stageHtmlPath,
-          '--plan', capturePlanPath,
-          '--out-dir', join(resolvedOutDir, 'frames'),
-          '--mp4', mp4TargetPath,
-          ...(withAudio ? ['--with-audio'] : []),
-        ]
-        try {
-          execFileSync(process.execPath, finalRenderArgs, { encoding: 'utf8', timeout: 180000 })
-          if (existsSync(mp4TargetPath)) {
-            const st = statSync(mp4TargetPath)
-            if (st.size > 0) {
-              rendered = true
-              renderedMp4 = mp4TargetPath
-              mp4Bytes = st.size
-              receiptEntry.outPath = mp4TargetPath
-              receiptEntry.renderedMp4 = mp4TargetPath
-              receiptEntry.mp4Bytes = mp4Bytes
-            } else {
-              renderError = 'capture script exited 0 but output MP4 is empty'
-              exitCode = 2
-            }
-          } else {
-            renderError = 'capture script exited 0 but output MP4 does not exist'
-            exitCode = 2
-          }
-        } catch (err) {
-          renderError = String(err?.stderr || err?.message || err).trim().slice(0, 400)
-          exitCode = 2
+    if (jobStoreDir) {
+      jobKey = deriveIdempotencyKey({
+        key: opts.idempotencyKey,
+        stageHash: sha256Canonical(html),
+        configHash: sha256Canonical({ preset: recipe.id, durationSec, fps, width, height, motionProfile: motionProfile || null, textureStyle: textureStyle || null, fourthWall, withAudio }),
+      })
+      const acq = acquireReelJob(jobStoreDir, { idempotencyKey: jobKey, mp4Path: mp4TargetPath })
+      if (!acq.acquired) {
+        return {
+          ok: false,
+          passed,
+          dryRun,
+          strict,
+          strictTaste,
+          exitCode: 2,
+          rendered: false,
+          renderedMp4: null,
+          mp4Bytes: 0,
+          engine: rawEngine,
+          blockedReason: acq.reason,
+          job: acq.job,
+          jobPath: acq.jobPath,
+          summary: { preset: recipe.id, blockedBy: [acq.reason] },
         }
       }
+      job = acq.job
+      jobPath = acq.jobPath
+      job = transitionReelJob(jobStoreDir, jobKey, 'STAGING')
     }
 
-    runReceipt = await upsertCliRun(dataRoot, receiptEntry)
+    try {
+      mkdirSync(resolvedOutDir, { recursive: true })
+      stageHtmlPath = writeScaffoldStageFile(join(rawOutDir, 'stage.html'), html, { allowedRoot })
+      capturePlanPath = writeJsonAtomic(join(rawOutDir, 'capture-plan.json'), capturePlan, allowedRoot)
+      receiptEntry.outPath = stageHtmlPath
+
+      if (jobStoreDir && jobKey) {
+        job = transitionReelJob(jobStoreDir, jobKey, 'SAMPLING')
+        if (!ok) {
+          job = transitionReelJob(jobStoreDir, jobKey, 'FAILED', { error: `blocked by gate(s): ${blockedBy.join(', ')}` })
+        } else {
+          job = transitionReelJob(jobStoreDir, jobKey, 'GATE_PASSED')
+          job = transitionReelJob(jobStoreDir, jobKey, 'CAPTURE_READY')
+        }
+      }
+
+      if (wantRender) {
+        if (!ok) {
+          renderError = `render blocked by gate(s): ${blockedBy.join(', ')}`
+          exitCode = 2
+        } else {
+          if (jobStoreDir && jobKey) {
+            job = transitionReelJob(jobStoreDir, jobKey, 'RENDERING', { mp4Path: mp4TargetPath })
+          }
+          const finalRenderArgs = [
+            captureScript,
+            '--engine', rawEngine,
+            '--stage', stageHtmlPath,
+            '--plan', capturePlanPath,
+            '--out-dir', join(resolvedOutDir, 'frames'),
+            '--mp4', mp4TargetPath,
+            ...(withAudio ? ['--with-audio'] : []),
+          ]
+          try {
+            const runExec = typeof opts.execRunner === 'function' ? opts.execRunner : execFileSync
+            runExec(process.execPath, finalRenderArgs, { encoding: 'utf8', timeout: 180000 })
+            if (existsSync(mp4TargetPath)) {
+              const st = statSync(mp4TargetPath)
+              if (st.size > 0) {
+                rendered = true
+                renderedMp4 = mp4TargetPath
+                mp4Bytes = st.size
+                receiptEntry.outPath = mp4TargetPath
+                receiptEntry.renderedMp4 = mp4TargetPath
+                receiptEntry.mp4Bytes = mp4Bytes
+                if (jobStoreDir && jobKey) {
+                  job = transitionReelJob(jobStoreDir, jobKey, 'VERIFYING', { mp4Path: mp4TargetPath })
+                }
+              } else {
+                renderError = 'capture script exited 0 but output MP4 is empty'
+                exitCode = 2
+                if (jobStoreDir && jobKey) job = transitionReelJob(jobStoreDir, jobKey, 'FAILED', { error: renderError })
+              }
+            } else {
+              renderError = 'capture script exited 0 but output MP4 does not exist'
+              exitCode = 2
+              if (jobStoreDir && jobKey) job = transitionReelJob(jobStoreDir, jobKey, 'FAILED', { error: renderError })
+            }
+          } catch (err) {
+            renderError = String(err?.stderr || err?.message || err).trim().slice(0, 400)
+            exitCode = 2
+            if (jobStoreDir && jobKey) job = transitionReelJob(jobStoreDir, jobKey, 'FAILED', { error: renderError })
+          }
+        }
+      }
+
+      runReceipt = await upsertCliRun(dataRoot, receiptEntry)
+    } finally {
+      if (jobStoreDir && jobKey) {
+        releaseReelJobLock(jobStoreDir, jobKey)
+      }
+    }
   } else if (wantRender && !ok) {
     renderError = `render blocked by gate(s): ${blockedBy.join(', ')}`
     exitCode = 2
+  }
+
+  const manifestConfig = {
+    preset: recipe.id,
+    durationSec,
+    fps,
+    width,
+    height,
+    motionProfile: motionProfile || null,
+    textureStyle: textureStyle || null,
+    fourthWall,
+    withAudio,
+  }
+  const mp4Probe = rendered && renderedMp4 ? probeMp4Specs(renderedMp4) : null
+  const manifest = buildProductionManifest({
+    stageHtml: html,
+    config: manifestConfig,
+    capturePlan,
+    telemetry: audit.telemetry,
+    antiPptGate,
+    tasteGate,
+    determinism: opts.determinism,
+    mp4Path: rendered ? renderedMp4 : null,
+    mp4Bytes: rendered ? mp4Bytes : null,
+    mp4Probe,
+    expected: { width, height, fps, durationSec, requireAudio: withAudio },
+  })
+  let manifestPath = null
+  if (!dryRun) {
+    manifestPath = writeJsonAtomic(join(rawOutDir, 'production-manifest.json'), manifest, allowedRoot)
+    if (jobStoreDir && jobKey && job && job.state === 'VERIFYING') {
+      const verdict = verifyProductionManifest(manifest)
+      if (verdict.committed && verdict.status === 'COMMITTED') {
+        job = transitionReelJob(jobStoreDir, jobKey, 'COMMITTED', { manifestPath, mp4Path: renderedMp4 })
+      } else {
+        job = transitionReelJob(jobStoreDir, jobKey, 'FAILED', { manifestPath, error: `manifest not COMMITTED (${verdict.status})` })
+      }
+    }
   }
 
   const finalOk = ok && !(wantRender && !dryRun && !rendered)
@@ -367,6 +491,12 @@ export async function runReelPipeline(options = {}) {
     renderCommand: [process.execPath, ...renderArgs],
     stageHtmlPath,
     capturePlanPath,
+    manifestPath,
+    manifest,
+    ...(job ? { job, jobPath } : {}),
+    appliedOverrides: overridesResult.appliedKeys,
+    ignoredOverrides: overridesResult.ignoredKeys,
+    protectedOverrideFields: overridesResult.protectedFields,
     summary: {
       preset: recipe.id,
       motionProfile: motionProfile || null,

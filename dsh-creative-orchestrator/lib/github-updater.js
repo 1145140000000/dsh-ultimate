@@ -450,7 +450,7 @@ export async function checkForUpdate(options = {}) {
         updateAvailable: false,
         rateLimited: true,
         resetAt: error.resetAt || null,
-        error: error.message,
+        error: redactSecrets(error?.message || error, resolveToken(options)),
         hint: '可在环境变量中设置可选 GITHUB_TOKEN（或 GH_TOKEN）以提高 GitHub API 配额，或稍后重试。',
       }
     }

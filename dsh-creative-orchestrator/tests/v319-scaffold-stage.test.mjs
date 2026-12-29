@@ -17,10 +17,10 @@ const pluginRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(pluginRoot, '..');
 const cliBin = path.join(pluginRoot, 'bin/dsh-studio.mjs');
 
-test('v3.0.19 listShowcaseRecipes extracts all 21 real recipes from preset-showcase.html', () => {
+test('v3.0.19 listShowcaseRecipes extracts all 25 real recipes from preset-showcase.html', () => {
   const recipes = listShowcaseRecipes();
-  assert.equal(recipes.length, 21, `expected 21 recipes, got ${recipes.length}`);
-  assert.equal(new Set(recipes.map((r) => r.id)).size, 21);
+  assert.equal(recipes.length, 25, `expected 25 recipes, got ${recipes.length}`);
+  assert.equal(new Set(recipes.map((r) => r.id)).size, 25);
   assert.ok(recipes.some((r) => r.id === 'ref-exam-umbrella-decay' && r.accent.toUpperCase() === '#C8232C'));
   assert.ok(recipes.some((r) => r.id === 'ref-summer-blueprint-pv' && r.accent.toUpperCase() === '#4F63FF'));
 });
@@ -32,7 +32,7 @@ test('v3.0.19 dsh-studio scaffold-stage generates deterministic zero-CDN stage H
     const listOut = execFileSync(process.execPath, [cliBin, 'scaffold-stage', '--list'], { encoding: 'utf8' });
     const listJson = JSON.parse(listOut);
     assert.equal(listJson.ok, true);
-    assert.equal(listJson.count, 21);
+    assert.equal(listJson.count, 25);
 
     // Real generation
     const relOut = 'stages/blueprint-demo.html';
@@ -63,7 +63,7 @@ test('v3.0.19 dsh-studio scaffold-stage generates deterministic zero-CDN stage H
     const makeEl = () => ({ style: {} });
     const ctx = {
       window: {},
-      document: { getElementById: () => makeEl() },
+      document: { getElementById: () => makeEl(), querySelectorAll: () => [] },
       Math,
       Number,
     };

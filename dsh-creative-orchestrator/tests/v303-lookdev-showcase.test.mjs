@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = process.cwd()
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 test('v3.0.3: dual mirrors of preset-showcase.html and production-dashboard.html are byte-identical and offline-safe', async () => {
   for (const name of ['preset-showcase.html', 'production-dashboard.html']) {

@@ -156,7 +156,7 @@ function normalizeToolSchema(schema) {
         return normalized.schema
       })
     } else if (key === 'additionalProperties' && value && typeof value === 'object') {
-      // dsh-tools accepts only boolean additionalProperties. Runtime validators own value checks.
+      // runtime validators check values
       result.additionalProperties = true
     } else if (SUPPORTED_SCHEMA_KEYS.has(key)) result[key] = value
   }
@@ -274,7 +274,7 @@ export function createTools(store, config={}, ctx={}, ready=Promise.resolve(), r
     makeTool('creative_asset_register','保存素材元数据；只登记，不复制或上传文件。',{id:str,record:obj},['id','record'],a=>store.writeRecord('assets',a.id,a.record)),
     makeTool('creative_motion_style_profiles','查看可选动效风格档案；包含克制高级、KIRO 高能、拼贴、Chrome 3D 与 VJ。',{},[],()=>({profiles:Object.values(MOTION_STYLE_PROFILES)})),
     makeTool('creative_motion_style_resolve','解析并校验动效风格档案，可覆盖强度、配色、运动与音频响应参数。',{id:str,intensity:{type:'number'},palette:{type:'array',items:str},motion:obj,typography:obj,audio:obj,render:obj,transitions:{type:'array',items:str}},['id'],a=>resolveMotionStyle(a)),
-    // creative_audio_beat_grid & creative_audio_sections_validate registered via lib/registrars/audio-and-timeline-tools.js
+    // audio tools in lib/registrars/
     makeTool('creative_motion_recipe_resolve','解析可复用的转场、粒子或镜头运动配方；参数有界且程序化种子可复现。',{name:str,overrides:obj,seed:str},['name'],a=>resolveMotionRecipe(a.name,a.overrides||{},a.seed||'dsh')),
     ...registerVideoPipelineTools({ makeTool, str, obj, rendererRegistry, transitionRenderJob, store, activeConfig, resolvePath, randomUUID, renderAudioProject, renderVideoPipeline, dataRoot, resolveConfiguredRenderRoot, schedulerReady, renderScheduler, unlink }),
     makeTool('creative_ecosystem_contracts','列出跨插件素材、分镜、渲染任务和 QA 报告的数据契约版本；契约声明不代表外部插件已安装。',{},[],()=>({contracts:listIntegrationContracts(),compatibilityPolicy:'explicit-versioned-handoff; unknown fields are reported; no implicit path or credential sharing'})),
@@ -496,7 +496,7 @@ export function apply(ctx, config={}) {
   const getToolRegistrationReport = (opts = {}) => registrationTracker.getReport(opts)
   const updater = createGithubUpdater({ dataRoot: root, packageRoot: dirname(fileURLToPath(import.meta.url)), ctx, repo: activeConfig.updaterRepo || DEFAULT_UPDATE_REPO })
   const tools = createTools(store,activeConfig,ctx,ready,rendererRegistry,root,dispatcher,workers,renderScheduler,schedulerReady,externalProviders,getWebUiStatus,getToolRegistrationReport,(next,meta)=>dynamicConfig.applyUpdate(next,meta),updater)
-  // Native workflow dispatch is deliberately allowlisted; task/config/approval administration tools are excluded.
+  // allowlisted native workflows only
   const nativeWorkflowToolNames = new Set(VIDEO_WORKFLOW_PRESETS.flatMap(workflow => workflow.steps.filter(item => item.type === 'tool' && (!item.integration || item.integration === 'native')).map(item => item.tool)).filter(Boolean))
   const nativeWriteTools = new Set(['creative_render_execute','creative_video_render_pipeline','creative_video_finalize','creative_asset_register','creative_prompt_version','creative_knowledge_save','creative_audio_project_export','creative_video_contact_sheet','creative_video_frame_extract','creative_audio_loudness_normalize','creative_video_transcode','creative_video_proxy_set','creative_video_trim','creative_video_rotate','creative_video_crop','creative_video_gif_create','creative_image_convert','creative_audio_fade','creative_quality_repair_tasks_create','creative_media_audio_extract','creative_video_subtitle_extract','creative_video_timeline_render','creative_video_timeline_preview'])
   const nativeTools = Object.fromEntries(tools.filter(item => nativeWorkflowToolNames.has(item.name)).map(item => [item.name, { execute: input => item.execute(input), supportsIdempotency: false, allowAtLeastOnce: nativeWriteTools.has(item.name) }]))
@@ -597,8 +597,7 @@ export function apply(ctx, config={}) {
   }
   let toolsToRegister = tools
   if (toolSurface === 'guided') {
-    // AtomStudy is a sibling plugin tool, not owned by this package's createTools().
-    // Register the eight local core tools here; the ninth remains delegated to dsh-atomstudy.
+    // 8 local tools; 9th in dsh-atomstudy
     const localCoreNames = GUIDED_CORE_TOOLS.filter(name => byName.has(name))
     const delegatedCoreNames = GUIDED_CORE_TOOLS.filter(name => !byName.has(name))
     if (delegatedCoreNames.length) ctx.logger?.info?.(`[orchestrator] guided core tools delegated to sibling plugins: ${delegatedCoreNames.join(', ')}`)

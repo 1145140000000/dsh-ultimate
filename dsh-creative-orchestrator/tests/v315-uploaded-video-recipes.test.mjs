@@ -45,14 +45,14 @@ test('v3.0.15 dual HTML mirrors are byte-identical, zero external CDN, and prese
   assert.match(rootDash, /loadUpdate\s*\(/)
 })
 
-test('v3.0.15 preset-showcase.html has 19 recipes and 7 unique v315* @keyframes with zero broken refs', () => {
+test('v3.0.15 preset-showcase.html has 25 recipes and 7 unique v315* @keyframes with zero broken refs', () => {
   const html = readFileSync(resolve(REPO_ROOT, 'ui/preset-showcase.html'), 'utf8')
-  assert.match(html, /全部 \(19\)/)
+  assert.match(html, /全部 \(21\)/)
 
   const arrMatch = html.match(/const V304_DRIVE_RECIPES = \[([\s\S]*?)\n\];/)
   assert.ok(arrMatch, 'V304_DRIVE_RECIPES array must exist')
   const idMatches = [...arrMatch[1].matchAll(/id:\s*'([^']+)'/g)].map(m => m[1])
-  assert.equal(idMatches.length, 19, `expected 19 recipes, got ${idMatches.length}`)
+  assert.equal(idMatches.length, 25, `expected 25 recipes, got ${idMatches.length}`)
   for (const id of V315_RECIPE_IDS) {
     assert.ok(idMatches.includes(id), `missing recipe id: ${id}`)
   }

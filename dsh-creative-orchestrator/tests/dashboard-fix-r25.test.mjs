@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = process.cwd()
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 test('dashboard-fix-r25: both production-dashboard.html mirrors are byte-identical and clean', async () => {
   const a = await readFile(join(ROOT, '..', 'ui', 'production-dashboard.html'), 'utf8')
@@ -12,7 +13,7 @@ test('dashboard-fix-r25: both production-dashboard.html mirrors are byte-identic
 
   // No hardcoded personal placeholder path
   assert.ok(!a.includes('/home/jeson/code-anim'), 'personal path placeholder must be removed')
-  assert.ok(a.includes('/path/to/your/projects'), 'generic placeholder should be present')
+  assert.ok(a.includes('/path/to/media'), 'generic placeholder should be present')
 
   // No literal 0/0 步 rendering expression
   assert.ok(!a.includes("${t.progress?.completed || 0}/${t.progress?.total || 0} 步"), '0/0 步 bug expression must be removed')

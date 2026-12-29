@@ -96,7 +96,7 @@ function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
       total += chunk.length
       if (total > maxBytes) {
         fail(makeHttpError(413, 'payload too large'))
-        req.destroy()
+        req.resume() // drain instead of destroying socket so 413 response can be read
         return
       }
       chunks.push(chunk)
@@ -131,7 +131,7 @@ export function createColabWorkerServer({
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://127.0.0.1')
     const json = (status, body) => {
-      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...(status === 413 ? { connection: 'close' } : {}) })
       res.end(JSON.stringify(body))
     }
 

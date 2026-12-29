@@ -74,7 +74,7 @@ function readJsonBody(req, maxBytes = DEFAULT_MAX_BODY_BYTES) {
         const err = new Error('payload too large')
         err.statusCode = 413
         fail(err)
-        req.destroy()
+        req.resume() // drain instead of destroying socket so 413 response can be read
         return
       }
       chunks.push(chunk)
@@ -150,7 +150,7 @@ export function startAeWorkerServer({
   const server = createServer(async (req, res) => {
     const sendJson = (status, payload) => {
       if (res.headersSent) return
-      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...(status === 413 ? { connection: 'close' } : {}) })
       res.end(JSON.stringify(payload))
     }
 
