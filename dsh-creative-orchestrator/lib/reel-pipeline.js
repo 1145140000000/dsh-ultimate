@@ -9,9 +9,15 @@
  *   4. `upsertCliRun()` -> persistent run receipt (skipped when `dryRun: true`)
  */
 
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __RP_DIR = dirname(fileURLToPath(import.meta.url))
+const DEFAULT_CAPTURE_SCRIPT = resolve(__RP_DIR, '../../scripts/capture-stage-frames.mjs')
+const ALLOWED_ENGINES = new Set(['auto', 'playwright', 'cdp'])
 import {
   listShowcaseRecipes,
   buildScaffoldStageHtml,
@@ -137,6 +143,19 @@ export async function runReelPipeline(options = {}) {
   const strictTaste = opts.strictTaste === true
   const withAudio = opts.withAudio === true
   const fourthWall = opts.fourthWall === true
+  const wantRender = opts.render === true
+  const rawEngine = opts.engine !== undefined && opts.engine !== null && opts.engine !== ''
+    ? String(opts.engine).trim().toLowerCase()
+    : 'auto'
+  if (!ALLOWED_ENGINES.has(rawEngine)) {
+    throw new Error(`invalid engine: ${rawEngine} (allowed: auto, playwright, cdp)`)
+  }
+  const rawMp4 = opts.mp4 !== undefined && opts.mp4 !== null && opts.mp4 !== ''
+    ? assertSafeDirInput(opts.mp4, 'mp4')
+    : 'render.mp4'
+  if (rawMp4.startsWith('-') || !/\.mp4$/i.test(rawMp4)) {
+    throw new Error(`invalid mp4 filename: ${rawMp4} (must end with .mp4)`)
+  }
 
   const durationSec = clamp(finiteNum(opts.durationSec, 8), 0.5, 300)
   const fps = Math.round(clamp(finiteNum(opts.fps, 30), 1, 120))
@@ -259,21 +278,93 @@ export async function runReelPipeline(options = {}) {
     },
   }
 
+  const captureScript = opts.captureScript ? resolve(String(opts.captureScript)) : DEFAULT_CAPTURE_SCRIPT
+  const mp4TargetPath = join(resolvedOutDir, rawMp4)
+  const renderArgs = [
+    captureScript,
+    '--engine', rawEngine,
+    '--stage', stageHtmlPath || join(resolvedOutDir, 'stage.html'),
+    '--plan', capturePlanPath || join(resolvedOutDir, 'capture-plan.json'),
+    '--out-dir', join(resolvedOutDir, 'frames'),
+    '--mp4', mp4TargetPath,
+    ...(withAudio ? ['--with-audio'] : []),
+  ]
+
+  let rendered = false
+  let renderedMp4 = null
+  let mp4Bytes = 0
+  let renderError = null
+  let exitCode = ok ? 0 : 2
   let runReceipt = receiptEntry
+
   if (!dryRun) {
     mkdirSync(resolvedOutDir, { recursive: true })
     stageHtmlPath = writeScaffoldStageFile(join(rawOutDir, 'stage.html'), html, { allowedRoot })
     capturePlanPath = writeJsonAtomic(join(rawOutDir, 'capture-plan.json'), capturePlan, allowedRoot)
     receiptEntry.outPath = stageHtmlPath
+
+    if (wantRender) {
+      if (!ok) {
+        renderError = `render blocked by gate(s): ${blockedBy.join(', ')}`
+        exitCode = 2
+      } else {
+        const finalRenderArgs = [
+          captureScript,
+          '--engine', rawEngine,
+          '--stage', stageHtmlPath,
+          '--plan', capturePlanPath,
+          '--out-dir', join(resolvedOutDir, 'frames'),
+          '--mp4', mp4TargetPath,
+          ...(withAudio ? ['--with-audio'] : []),
+        ]
+        try {
+          execFileSync(process.execPath, finalRenderArgs, { encoding: 'utf8', timeout: 180000 })
+          if (existsSync(mp4TargetPath)) {
+            const st = statSync(mp4TargetPath)
+            if (st.size > 0) {
+              rendered = true
+              renderedMp4 = mp4TargetPath
+              mp4Bytes = st.size
+              receiptEntry.outPath = mp4TargetPath
+              receiptEntry.renderedMp4 = mp4TargetPath
+              receiptEntry.mp4Bytes = mp4Bytes
+            } else {
+              renderError = 'capture script exited 0 but output MP4 is empty'
+              exitCode = 2
+            }
+          } else {
+            renderError = 'capture script exited 0 but output MP4 does not exist'
+            exitCode = 2
+          }
+        } catch (err) {
+          renderError = String(err?.stderr || err?.message || err).trim().slice(0, 400)
+          exitCode = 2
+        }
+      }
+    }
+
     runReceipt = await upsertCliRun(dataRoot, receiptEntry)
+  } else if (wantRender && !ok) {
+    renderError = `render blocked by gate(s): ${blockedBy.join(', ')}`
+    exitCode = 2
   }
 
+  const finalOk = ok && !(wantRender && !dryRun && !rendered)
+  if (!finalOk && exitCode === 0) exitCode = 2
+
   return {
-    ok,
+    ok: finalOk,
     passed,
     dryRun,
     strict,
     strictTaste,
+    exitCode,
+    rendered,
+    renderedMp4,
+    mp4Bytes,
+    engine: rawEngine,
+    ...(renderError ? { renderError } : {}),
+    renderCommand: [process.execPath, ...renderArgs],
     stageHtmlPath,
     capturePlanPath,
     summary: {
@@ -282,6 +373,9 @@ export async function runReelPipeline(options = {}) {
       textureStyle: textureStyle || null,
       fourthWall,
       withAudio,
+      renderRequested: wantRender,
+      rendered,
+      engine: rawEngine,
       durationSec,
       fps,
       width,

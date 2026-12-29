@@ -835,6 +835,9 @@ async function main() {
       strict: optBool(opts.strict, 'strict') === true,
       strictTaste: optBool(opts['strict-taste'] ?? opts.strictTaste, 'strict-taste') === true,
       dryRun: optBool(opts['dry-run'] ?? opts.dryRun, 'dry-run') === true,
+      render: optBool(opts.render, 'render') === true,
+      mp4: opts.mp4 !== undefined ? optStr(opts.mp4, 'mp4') : undefined,
+      engine: opts.engine !== undefined ? optStr(opts.engine, 'engine') : undefined,
     })
     out = { ...pipeRes, ...(rawFormat === 'summary' ? { format: 'summary' } : {}) }
   }

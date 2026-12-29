@@ -40,6 +40,7 @@ import { sendRenderWebhook } from './im-notifier.js'
 import { STUDIO_RULE_TOGGLES, RULE_PRESETS, setRuleToggle, applyRulePreset } from './rules-and-prompts.js'
 import { upsertCliRun, readCliRuns, resolveEffectiveSwitchState } from './cli-run-tracker.js'
 import { listShowcaseRecipes, buildScaffoldStageHtml } from './stage-scaffold.js'
+import { runReelPipeline, formatReelPipelineScorecard } from './reel-pipeline.js'
 import {
   getStudioConfig,
   loadStudioConfig,
@@ -355,6 +356,7 @@ export async function startCreativeWebUiServer({
     '/api/studio/cli-runs/prune',
     '/api/studio/cli-runs',
     '/api/studio/scaffold-stage',
+    '/api/studio/produce-reel',
     '/api/studio/frame-review/export',
   ])
 
@@ -909,6 +911,57 @@ export async function startCreativeWebUiServer({
           { id: 'rules', title: '规则与提示词开关', status: 'done', detail: `已启用 ${Object.values(STUDIO_RULE_TOGGLES).filter(r => r.enabled).length} / ${Object.keys(STUDIO_RULE_TOGGLES).length} 项` },
         ]
         json(res, 200, { ok: true, steps, doctor: diag, config: cfg })
+        return
+      }
+
+      if (path === '/api/studio/produce-reel') {
+        if (reqMethod !== 'POST') {
+          json(res, 405, { ok: false, error: 'produce-reel requires POST with csrf token' }, { allow: 'POST' })
+          return
+        }
+        let body = ''
+        for await (const chunk of req) {
+          body += chunk
+          if (body.length > 65536) { json(res, 413, { ok: false, error: 'payload too large' }); return }
+        }
+        let parsed = {}
+        try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          json(res, 400, { ok: false, error: 'request body must be a JSON object' })
+          return
+        }
+        try {
+          const pipeRes = await runReelPipeline({
+            preset: parsed.preset,
+            motionProfile: parsed.motionProfile,
+            textureStyle: parsed.textureStyle,
+            layers: parsed.layers,
+            durationSec: parsed.durationSec,
+            fps: parsed.fps,
+            fourthWall: parsed.fourthWall === true,
+            withAudio: parsed.withAudio === true,
+            strict: parsed.strict === true,
+            strictTaste: parsed.strictTaste === true,
+            // Force dryRun & disable render over HTTP for safety
+            dryRun: true,
+            render: false,
+            allowedRoot: resolvedDataRoot,
+            dataRoot: resolvedDataRoot,
+          })
+          json(res, 200, {
+            ok: pipeRes.ok,
+            passed: pipeRes.passed,
+            dryRun: true,
+            blockedBy: pipeRes.summary.blockedBy,
+            antiPptGate: pipeRes.antiPptGate,
+            tasteGate: pipeRes.tasteGate,
+            telemetry: pipeRes.telemetry,
+            capturePlan: pipeRes.capturePlan,
+            scorecard: formatReelPipelineScorecard(pipeRes),
+          })
+        } catch (err) {
+          json(res, 400, { ok: false, error: String(err?.message || err) })
+        }
         return
       }
 

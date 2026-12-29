@@ -167,6 +167,17 @@ export function normalizeCliRunEntry(raw = {}, { defaults = {}, isNew = false } 
     out.stageTelemetry = sanitizeStageTelemetry(raw.stageTelemetry)
   }
 
+  if (typeof raw.renderedMp4 === 'string' && raw.renderedMp4.trim() && !raw.renderedMp4.includes('\0')) {
+    out.renderedMp4 = raw.renderedMp4.trim().slice(0, 512)
+  }
+
+  if (raw.mp4Bytes !== undefined && raw.mp4Bytes !== null) {
+    const nb = Number(raw.mp4Bytes)
+    if (Number.isFinite(nb) && nb >= 0) {
+      out.mp4Bytes = Math.floor(nb)
+    }
+  }
+
   return out
 }
 
