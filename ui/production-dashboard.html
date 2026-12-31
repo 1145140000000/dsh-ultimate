@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light">
+<meta name="dsh-dashboard-build" content="3.0.0-20270101-bugfix1">
 <title>NACHO STUDIO — Amashiro Editorial Workstation</title>
 <style>:root{--bg:#0B0F17;--bg2:#101723;--surface:rgba(16,22,33,.72);--surface-solid:#101621;--surface2:rgba(255,255,255,.028);--ink:#F2F6FC;--ink2:#8D9CB0;--accent:#8AD0F8;--accent2:#CBE9FC;--silver:#E6EEF8;--star:#D2E4FF;--ok:#67C997;--warn:#E0B268;--danger:#DE7B7B;--line:rgba(214,230,248,.09);--line-strong:rgba(138,208,248,.38);--shadow:0 16px 44px rgba(2,6,14,.36);--blur:18px;--radius:16px;--motion-scale:0.85;--ease-expo:cubic-bezier(.16,1,.3,1)}*{box-sizing:border-box}html,body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:13.5px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","PingFang SC","Noto Sans CJK SC","Source Han Sans SC","WenQuanYi Zen Hei","Droid Sans Fallback","Noto Sans JP","Inter",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background .3s ease,color .25s ease}body{background-image:radial-gradient(ellipse 68% 50% at 82% -4%,rgba(138,208,248,.13),transparent 58%),radial-gradient(ellipse 46% 38% at 12% 100%,rgba(203,233,252,.07),transparent 55%),linear-gradient(180deg,var(--bg),var(--bg2))}/* Mica Ambient Wash + Subtle Micro-Grain Texture */
 .mica-wash{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.75;background:radial-gradient(circle at 18% 14%,rgba(138,208,248,.14),transparent 46%),radial-gradient(circle at 84% 22%,rgba(182,168,255,.09),transparent 44%),radial-gradient(circle at 52% 88%,rgba(120,210,235,.08),transparent 52%);filter:saturate(135%)}.mica-noise{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.026;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}/* Subtle Amashiro editorial coordinate grid */
@@ -3422,7 +3423,7 @@ details.panel{background:var(--surface-solid);color:var(--ink);border-color:var(
 <div class="brand-badge" aria-hidden="true"><img src="/assets/themes/nachoneko/icons/neko-paw.svg" alt="" width="18" height="18"></div>
 <div style="min-width:0">
 <div class="brand-title">Nacho Studio</div>
-<div class="brand-sub">Amashiro · DSH Ultimate 2.0</div>
+<div class="brand-sub">Amashiro · DSH Ultimate 3.0</div>
 </div>
 </div>
 <div class="top-controls">
@@ -3457,8 +3458,8 @@ details.panel{background:var(--surface-solid);color:var(--ink);border-color:var(
 <button class="nav-item" data-view="audio"><span class="nav-index">04</span><svg class="ico" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="nav-label">音频工作站</span></button>
 <button class="nav-item" data-view="workflows"><span class="nav-index">05</span><svg class="ico" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><line x1="8.5" y1="7.5" x2="10.8" y2="15.3"/><line x1="15.5" y1="7.5" x2="13.2" y2="15.3"/></svg><span class="nav-label">导演与工作流</span></button>
 <button class="nav-item" data-view="monitor"><span class="nav-index">06</span><svg class="ico" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span class="nav-label">生产监控</span></button>
-<button class="nav-item" data-view="presets"><span class="nav-index">08</span><svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg><span class="nav-label">动效预设展厅</span></button>
 <button class="nav-item" data-view="theme"><span class="nav-index">07</span><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg><span class="nav-label">画风与无障碍</span></button>
+<button class="nav-item" data-view="presets"><span class="nav-index">08</span><svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg><span class="nav-label">动效预设展厅</span></button>
 </nav>
 <main class="main-col">
 <!-- Dashboard -->
@@ -3572,7 +3573,6 @@ details.panel{background:var(--surface-solid);color:var(--ink);border-color:var(
 <option value="running">执行中</option><option value="interrupted">已中断</option><option value="paused">已暂停</option><option value="awaiting_approval">等待审批</option>
 <option value="resuming">恢复中</option><option value="completed">成功</option><option value="failed">失败</option><option value="cancelled">已取消</option>
 </select>
-<label class="muted" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;padding:0 6px"><input id="showProbesToggle" type="checkbox">显示测试探针</label>
 <label class="muted" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;padding:0 6px"><input id="showProbesToggle" type="checkbox">显示测试探针</label>
 </div>
 </div>
@@ -41933,7 +41933,7 @@ details.panel{background:var(--surface-solid);color:var(--ink);border-color:var(
 </aside>
 </div>
 <footer class="bottom-drawer">
-<span>AMASHIRO NATSUKI · DSH ULTIMATE 2.0 · R8.5.2 NACHO STUDIO</span>
+<span>AMASHIRO NATSUKI · DSH ULTIMATE 3.0.0 · build 20270101-bugfix1 · NACHO STUDIO</span>
 <span id="bottomSummary" class="muted">等待同步…</span>
 </footer>
 </div>
@@ -42316,14 +42316,14 @@ function renderAll() {
 
   const tq = String($('taskSearch')?.value || '').trim().toLowerCase();
   const tf = $('taskFilter')?.value || 'all';
-  const filteredTasks = visTasks.filter(t => (tf === 'all' || t.status === tf) && (!tq || `${t.title} ${t.id}`.toLowerCase().includes(tq)));
+  const filteredTasks = dedupTasks.filter(t => (tf === 'all' || t.status === tf) && (!tq || `${t.title} ${t.id}`.toLowerCase().includes(tq)));
   $('taskList').innerHTML = filteredTasks.length
-    ? filteredTasks.map((t, i) => `<div class="card interactive stagger-item ${state.selectedTask === t.id ? 'selected' : ''}" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}</b><span class="badge ${esc(t.status)}">${esc(fmtStatusLabel(t.status))}</span></div><div class="muted">${esc(t.id)} · ${esc(fmtTaskProgress(t.progress))}</div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
+    ? filteredTasks.map((t, i) => `<div class="card interactive stagger-item ${state.selectedTask === t.id ? 'selected' : ''}" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}${t.repeatCount > 1 ? ` <span class="badge">×${t.repeatCount}</span>` : ''}</b><span class="badge ${esc(t.status)}">${esc(fmtStatusLabel(t.status))}</span></div><div class="muted">${esc(t.id)} · ${esc(fmtTaskProgress(t.progress))}</div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
     : `<div class="empty">${hiddenProbeTaskCount > 0 && !showProbes ? `暂无真实任务记录（已默认隐藏 ${hiddenProbeTaskCount} 个测试探针，可勾选右上角「显示测试探针」查看）` : '没有匹配的任务'}</div>`;
 
   $('audioList').innerHTML = audioList.length
-    ? audioList.map((a, i) => `<div class="card stagger-item" style="--stagger:${i}"><b>${esc(a.title)}</b><div class="muted">${a.sampleRate} Hz · ${a.trackCount} 轨 · ${a.clipCount ?? 0} 片段 · 时长 ${a.durationSec ?? '未知'}s</div></div>`).join('')
-    : emptyCard('暂无音频工程');
+    ? audioList.map((a, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between;gap:6px;align-items:center"><b>${esc(a.title)}</b>${a.status ? `<span class="badge ${esc(a.status)}">${esc(fmtStatusLabel(a.status))}</span>` : ''}</div><div class="muted">${a.sampleRate} Hz · ${a.trackCount} 轨 · ${a.clipCount ?? 0} 片段 · 时长 ${a.durationSec ?? '未知'}s${a.updatedAt ? ' · 更新 ' + esc(fmtTime(a.updatedAt)) : ''}</div>${Number.isFinite(a.percent) ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, a.percent))}%"></i></div><div class="muted">${Math.max(0, Math.min(100, a.percent))}%</div>` : ''}</div>`).join('')
+    : `<div style="grid-column:1/-1">${emptyCard('暂无音频工程')}</div>`;
 
   $('workflowList').innerHTML = workflowsList.length
     ? workflowsList.map((w, i) => `<div class="card stagger-item" style="--stagger:${i}"><div style="display:flex;justify-content:space-between"><b>${esc(w.name)}</b><span class="badge">${esc(w.category)}</span></div><div class="muted">${esc(w.description)}（${w.stepCount} 步）</div></div>`).join('')
@@ -42463,7 +42463,24 @@ async function postUpdate(action, extra = {}) {
   }
 }
 
+let refreshInFlight = false;
 async function refresh() {
+  if (refreshInFlight) return;
+  refreshInFlight = true;
+  try { await refreshInner(); } finally { refreshInFlight = false; }
+}
+async function refreshSlow() {
+  const api = window.DSHDashboardBridge;
+  if (!api) return;
+  const [diagRes, docRes] = await Promise.all([
+    Promise.resolve().then(() => api.getDiagnostics?.()).catch(() => null),
+    Promise.resolve().then(() => api.getDoctor?.()).catch(() => null),
+  ]);
+  if (diagRes && typeof diagRes === 'object') state.diagnostics = diagRes;
+  if (docRes && typeof docRes === 'object') state.doctor = docRes;
+  renderAll();
+}
+async function refreshInner() {
   const toArr = (v) => (Array.isArray(v) ? v : []);
   const api = window.DSHDashboardBridge;
   if (!api) {
@@ -42473,7 +42490,7 @@ async function refresh() {
     return;
   }
   try {
-    const [board, projects, jobs, pluginsRes, wfRes, rendersRes, audioRes, diagRes, docRes, harnessRes, healthRes] = await Promise.all([
+    const [board, projects, jobs, pluginsRes, wfRes, rendersRes, audioRes, harnessRes, healthRes] = await Promise.all([
       Promise.resolve().then(() => api.getProductionBoard?.({ limit: 100 })).catch(() => null),
       Promise.resolve().then(() => api.listProjects?.({ limit: 100 })).catch(() => null),
       Promise.resolve().then(() => api.listRenderJobs?.({ limit: 100 })).catch(() => null),
@@ -42481,8 +42498,6 @@ async function refresh() {
       Promise.resolve().then(() => api.getWorkflows?.()).catch(() => ({ workflows: [] })),
       api.req('/api/studio/renders').catch(() => ({ renders: [], cliRuns: [] })),
       Promise.resolve().then(() => api.getAudioProjects?.()).catch(() => ({ projects: [] })),
-      Promise.resolve().then(() => api.getDiagnostics?.()).catch(() => null),
-      Promise.resolve().then(() => api.getDoctor?.()).catch(() => null),
       Promise.resolve().then(() => api.getHarnessTasks?.()).catch(() => ({ tasks: [] })),
       Promise.resolve().then(() => api.getHealth?.()).catch(() => null),
     ]);
@@ -42494,8 +42509,6 @@ async function refresh() {
     state.plugins = toArr(pluginsRes?.plugins);
     state.workflows = toArr(wfRes?.workflows);
     state.audio = toArr(audioRes?.projects);
-    state.diagnostics = diagRes && typeof diagRes === 'object' ? diagRes : null;
-    state.doctor = docRes && typeof docRes === 'object' ? docRes : null;
     state.harnessTasks = toArr(harnessRes?.tasks);
     state.health = healthRes && typeof healthRes === 'object' ? healthRes : null;
     $('connDot')?.classList.add('live');
@@ -42579,7 +42592,6 @@ $('pruneRunsTaskBtn')?.addEventListener('click', pruneCliRuns);
 $('pruneRunsMonitorBtn')?.addEventListener('click', pruneCliRuns);
 $('taskSearch').addEventListener('input', renderAll);
 $('taskFilter').addEventListener('change', renderAll);
-$('showProbesToggle')?.addEventListener('change', renderAll);
 $('showProbesToggle')?.addEventListener('change', renderAll);
 $('fullscreenBtn').addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); });
 
@@ -42671,7 +42683,9 @@ window.addEventListener('error', e => {
 });
 window.addEventListener('dsh-dashboard-bridge-ready', refresh);
 if (window.DSHDashboardBridge) refresh();
-setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 15000);
+setInterval(() => { if (window.DSHDashboardBridge) refresh(); }, 5000);
+refreshSlow();
+setInterval(() => { if (window.DSHDashboardBridge) refreshSlow(); }, 60000);
   const segBtn = document.getElementById('segRerenderBtn');
   if (segBtn) {
     segBtn.addEventListener('click', async () => {
