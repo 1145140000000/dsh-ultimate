@@ -46,34 +46,7 @@ export const MAX_MATCH_STRENGTH = 0.75
 export const EXPOSURE_WARN_STOPS = 0.15
 export const EXPOSURE_STRONG_WARN_STOPS = 1 / 3
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function clamp(v, min, max) {
-  return Math.max(min, Math.min(max, v))
-}
-
-function round2(n) {
-  return Math.round(n * 100) / 100
-}
-
-function round3(n) {
-  return Math.round(n * 1000) / 1000
-}
-
-function round4(n) {
-  return Math.round(n * 10000) / 10000
-}
-
-function toFiniteNumber(v) {
-  if (typeof v === 'number' && Number.isFinite(v)) return v
-  if (typeof v === 'string' && v.trim() !== '') {
-    const n = Number(v)
-    if (Number.isFinite(n)) return n
-  }
-  return null
-}
+import { clampValue as clamp, isPlainObject, round2, round3, round4, toFiniteNumber } from './core/spec-engine.js'
 
 export function sanitizeColorMatchAnchorParam(raw, maxLen = 120) {
   return String(raw ?? '')

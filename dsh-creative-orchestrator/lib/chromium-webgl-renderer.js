@@ -23,6 +23,7 @@ import { verifyUiReferenceManifest } from './ui-reference-gate.js'
 import { audit3dTitleDesign } from './title-3d-quality-gate.js'
 import { verifyResearchBrief } from './research-brief-gate.js'
 import { get as httpGet } from 'node:http'
+import { sanitizeNumber, sanitizeObject } from './core/spec-engine.js'
 
 function createCdpWebSocket(urlString) {
   if (typeof globalThis.WebSocket === 'function') return new globalThis.WebSocket(urlString)
@@ -37,7 +38,7 @@ function createCdpWebSocket(urlString) {
   const key = randomBytes(16).toString('base64')
   const req = httpGet({
     hostname: target.hostname,
-    port: Number(target.port),
+    port: sanitizeNumber(target.port, { fallback: 80, min: 1, max: 65535, integer: true }),
     path: `${target.pathname}${target.search}`,
     headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Key': key, 'Sec-WebSocket-Version': '13' },
   })

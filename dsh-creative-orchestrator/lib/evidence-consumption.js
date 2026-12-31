@@ -50,12 +50,8 @@ const CONTEXT_FIELDS = ['producerId', 'consumerId',
   'semanticVersion', 'generationId', 'temporalClass',
   'scope', 'restrictions', 'dissent', 'lineage', 'layer']
 
-export function canonicalJson(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canonicalJson).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canonicalJson(v[k])).join(',') + '}'
-}
+import { canonicalJson } from './core/spec-engine.js'
+export { canonicalJson }
 export const digestDomain = (domain, v) => createHash('sha256')
   .update('DSH-EVIDENCE-CONSUMPTION-V1:' + domain + '\0' +
     canonicalJson(v)).digest('hex')

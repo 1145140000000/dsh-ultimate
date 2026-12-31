@@ -20,6 +20,7 @@ import { lookup } from 'node:dns/promises'
 import http from 'node:http'
 import https from 'node:https'
 import { assertEgress, resolvePinnedEgress, appendAuditDurable } from './side-effect-boundary.js'
+import { sanitizeNumber, sanitizeObject } from './core/spec-engine.js'
 
 const permits = new Map()
 const revoked = new Set()
@@ -85,10 +86,10 @@ export function commitEgressPermit(permitId, { url, method = null, pinnedAddress
   return { ok: true, code: 'committed', permit }
 }
 
-const SENSITIVE_HEADERS = ['authorization', 'cookie', 'proxy-authorization', 'x-api-key']
+const SENSITIVE_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization', 'x-api-key'])
 function stripSensitive(headers) {
-  const out = { ...headers }
-  for (const k of Object.keys(out)) if (SENSITIVE_HEADERS.includes(k.toLowerCase())) delete out[k]
+  const out = sanitizeObject(headers)
+  for (const k of Object.keys(out)) if (SENSITIVE_HEADERS.has(k.toLowerCase())) delete out[k]
   return out
 }
 
@@ -98,8 +99,9 @@ function constrainedRequest(url, { method, headers, body, pinnedLookup, timeoutM
   return new Promise((resolveReq, rejectReq) => {
     const mod = url.protocol === 'https:' ? https : http
     const Agent = url.protocol === 'https:' ? https.Agent : http.Agent
+    const safeTimeout = sanitizeNumber(timeoutMs, { fallback: 20000, min: 1, max: 300000, integer: true })
     const req = mod.request(url, {
-      method, headers, timeout: timeoutMs,
+      method, headers, timeout: safeTimeout,
       agent: new Agent({ keepAlive: false, maxSockets: 1 }),
       ...(pinnedLookup ? { lookup: pinnedLookup } : {}),
     }, res => {
@@ -145,7 +147,8 @@ export async function guardedEgress({
   if (!authorizationId || !purpose) return { ok: false, code: 'egress-authorization-required' }
   let currentUrl = String(url || '')
   let currentMethod = String(method).toUpperCase()
-  let currentHeaders = { ...headers }
+  let currentHeaders = sanitizeObject(headers)
+  const safeTimeoutMs = sanitizeNumber(timeoutMs, { fallback: 20000, min: 1, max: 300000, integer: true })
   let currentBody = body
   const initialOrigin = (() => { try { return new URL(currentUrl).origin } catch { return null } })()
   for (let hop = 0; hop <= maxRedirects; hop++) {
@@ -177,7 +180,7 @@ export async function guardedEgress({
     try {
       resp = typeof testTransport === 'function'
         ? await testTransport({ url: pinned.url, method: currentMethod, headers: currentHeaders, body: currentBody, permit: committed.permit })
-        : await constrainedRequest(pinned.url, { method: currentMethod, headers: currentHeaders, body: currentBody, pinnedLookup: pinned.lookup, timeoutMs, maxBodyBytes })
+        : await constrainedRequest(pinned.url, { method: currentMethod, headers: currentHeaders, body: currentBody, pinnedLookup: pinned.lookup, timeoutMs: safeTimeoutMs, maxBodyBytes })
     } catch (e) {
       appendAuditDurable(audit, { event: 'execution.operation_failed', kind: 'egress', permitId: created.permit.permitId, code: String(e?.code || 'egress-failed') })
       return { ok: false, code: String(e?.code || 'egress-failed'), hops: hop }
@@ -244,7 +247,7 @@ export function guardedFetchAdapter({
   return async function guardedFetch(url, opts = {}) {
     if (opts.signal?.aborted) throw Object.assign(new Error('egress aborted'), { code: 'egress-aborted' })
     const redirectMode = opts.redirect === 'manual' ? 'manual' : opts.redirect === 'error' ? 'error' : 'follow'
-    const headers = { ...(opts.headers || {}) }
+    const headers = sanitizeObject(opts.headers)
     let body = opts.body ?? null
     if (body !== null && typeof body !== 'string' && !Buffer.isBuffer(body)) body = String(body)
     if (body !== null && headers['content-length'] === undefined && headers['Content-Length'] === undefined) {

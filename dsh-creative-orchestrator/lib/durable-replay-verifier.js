@@ -25,13 +25,7 @@ export const REPLAY_LIMITS = Object.freeze({
 })
 
 // --- independent primitives (not shared with production code) ---
-function canon(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
-  const keys = Object.keys(v).filter(k => v[k] !== undefined).sort()
-  return '{' + keys.map(k => JSON.stringify(k) + ':' + canon(v[k]))
-    .join(',') + '}'
-}
+import { canonicalJson as canon } from './core/spec-engine.js'
 const sha = (domain, v) => 'sha256:' + createHash('sha256')
   .update(domain + '\n' + canon(v)).digest('hex')
 const plainSha = (domain, v) => createHash('sha256')

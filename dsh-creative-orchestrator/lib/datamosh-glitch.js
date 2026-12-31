@@ -19,7 +19,7 @@ export const DATAMOSH_GLITCH_DEFAULTS = Object.freeze({
 const FIELD_BANDS = [["amount", 0, 1, 0.05, 0.8, "损坏强度", ""], ["blockPx", 4, 64, 8, 32, "宏块边长", " px"], ["smear", 0, 1, 0, 0.7, "拖影", ""], ["slicePx", 0, 120, 0, 60, "切片位移", " px"], ["rgbSplitPx", 0, 40, 0, 20, "RGB分离", " px"]]
 
 function isFiniteNumber(v) { return typeof v === 'number' && Number.isFinite(v) }
-function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)) }
+import { clampValue as clamp } from './core/spec-engine.js'
 function sanitizeText(v) { return String(v ?? '').replace(/[<>]/g, '').trim().slice(0, 120) }
 
 export function sanitizeDatamoshGlitchParam(input = {}) {

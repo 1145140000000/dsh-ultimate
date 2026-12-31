@@ -51,9 +51,7 @@ const DEFAULT_FIX_BY_CATEGORY = Object.freeze({
   landmark: 'reframe_crop',
 })
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
+import { isPlainObject } from './core/spec-engine.js'
 
 export function sanitizeDetailContinuityParam(raw, maxLen = 120) {
   return String(raw ?? '')

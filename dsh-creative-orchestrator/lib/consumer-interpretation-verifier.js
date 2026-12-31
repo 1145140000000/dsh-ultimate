@@ -36,12 +36,7 @@ const INCOMPLETE = new Set(['lineage_incomplete',
   'completeness_unresolved', 'generation_not_found'])
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 const arr = v => Array.isArray(v) ? v : []
-function canon(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
-}
+import { canonicalJson as canon } from './core/spec-engine.js'
 const digest = v => createHash('sha256')
   .update('DSH-CONSUMER-INTERPRETATION-V1\0' + canon(v)).digest('hex')
 const counts = xs => { const m = new Map()

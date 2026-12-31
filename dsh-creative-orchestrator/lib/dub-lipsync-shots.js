@@ -33,9 +33,7 @@ export function sanitizeDubParam(raw, maxLen = 120) {
     .slice(0, maxLen)
 }
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
+import { isPlainObject } from './core/spec-engine.js'
 
 function countSpeakableChars(text) {
   return String(text ?? '')

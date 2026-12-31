@@ -11,26 +11,7 @@
  * - Date: 2026-12-30
  */
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function round2(n) {
-  return Math.round(n * 100) / 100
-}
-
-function round3(n) {
-  return Math.round(n * 1000) / 1000
-}
-
-function toFiniteNumber(v) {
-  if (typeof v === 'number' && Number.isFinite(v)) return v
-  if (typeof v === 'string' && v.trim() !== '') {
-    const n = Number(v)
-    if (Number.isFinite(n)) return n
-  }
-  return null
-}
+import { isPlainObject, round2, round3, toFiniteNumber } from './core/spec-engine.js'
 
 export function sanitizeCtaLoopHookParam(raw, maxLen = 120) {
   return String(raw ?? '')

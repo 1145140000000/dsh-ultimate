@@ -34,12 +34,8 @@ const TOP_FIELDS = new Set(['schemaVersion', 'policy', 'nodes',
 const DERIVED_KINDS = new Set(['projection', 'composite',
   'counterfactual'])
 
-export function canonicalJson(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canonicalJson).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canonicalJson(v[k])).join(',') + '}'
-}
+import { canonicalJson } from './core/spec-engine.js'
+export { canonicalJson }
 export const digestDomain = (domain, v) => createHash('sha256')
   .update('DSH-DEPENDENCY-CLOSURE-V1:' + domain + '\0' +
     canonicalJson(v)).digest('hex')

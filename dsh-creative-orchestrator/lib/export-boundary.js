@@ -32,12 +32,8 @@ export const TRANSFORM_KINDS = Object.freeze([
 export const LIMITS = Object.freeze({
   maxMembers: 10000, maxStringLength: 100000 })
 
-export function canonicalJson(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canonicalJson).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canonicalJson(v[k])).join(',') + '}'
-}
+import { canonicalJson } from './core/spec-engine.js'
+export { canonicalJson }
 export const digestOf = v => createHash('sha256')
   .update('DSH-EXPORT-BOUNDARY-V1\0' + canonicalJson(v)).digest('hex')
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)

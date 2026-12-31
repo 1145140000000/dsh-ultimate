@@ -32,12 +32,7 @@ const QUARANTINE = new Set(['schema_version_mismatch',
   'authority_forged', 'malformed_input'])
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 const arr = v => Array.isArray(v) ? v : []
-function canon(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
-}
+import { canonicalJson as canon } from './core/spec-engine.js'
 const digest = v => createHash('sha256')
   .update('DSH-CLAIM-COMPOSITION-V1\0' + canon(v)).digest('hex')
 const counts = xs => { const m = new Map()

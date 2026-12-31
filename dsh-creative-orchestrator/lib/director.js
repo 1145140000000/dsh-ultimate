@@ -1,21 +1,13 @@
 import { buildAudioMotionPlan } from './audio-motion-director.js'
 import { evaluateDirectorAssetGate } from './director-anchor-consumption.js'
 import { computePacketDigest } from './packet-render-continuity.js'
+import { clampValue, sanitizeNumber, sanitizeString, stableHash32, stableHashHex } from './core/spec-engine.js'
 export { assertPacketCandidateSelectable, classifyDirectorAsset } from './director-anchor-consumption.js'
 
-const cap = (value, max = 5000) => String(value ?? '').slice(0, max)
-const finite = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
-
-function hashDirectorSeed(input) {
-  const s = String(input ?? 'dsh-director-v2')
-  let h = 2166136261 >>> 0
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  return h >>> 0
-}
+const cap = (value, max = 5000) => sanitizeString(value, { fallback: '', maxLength: max, trim: false })
+const finite = (value, fallback) => sanitizeNumber(value, { fallback })
+const clamp = (value, min, max) => clampValue(value, min, max)
+const hashDirectorSeed = (input) => stableHash32(String(input ?? 'dsh-director-v2'))
 
 export function computeDirectorPlanDigest(plan) {
   if (!plan || typeof plan !== 'object') return '00000000'
@@ -36,7 +28,7 @@ export function computeDirectorPlanDigest(plan) {
         }))
       : [],
   }
-  return hashDirectorSeed(JSON.stringify(core)).toString(16).padStart(8, '0')
+  return stableHashHex(JSON.stringify(core))
 }
 
 const VISUAL_GRAMMAR = [

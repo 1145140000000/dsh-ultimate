@@ -38,20 +38,7 @@ const LAYER_WEIGHTS = Object.freeze({
   fg: Object.freeze({ squash: 0.65, tilt: 0.85, sway: 1.25, shadow: 0.45 }),
 })
 
-function finiteNum(val, fallback = 0) {
-  const n = Number(val)
-  return Number.isFinite(n) ? n : fallback
-}
-
-function clamp(val, min, max) {
-  const n = Number(val)
-  if (n === Infinity) return max
-  if (n === -Infinity) return min
-  if (!Number.isFinite(n)) return min
-  if (n < min) return min
-  if (n > max) return max
-  return n
-}
+import { clampInf as clamp, finiteNum } from './core/spec-engine.js'
 
 export function resolveCutoutPhysicsProfile(profile) {
   if (profile && typeof profile === 'object' && !Array.isArray(profile)) {

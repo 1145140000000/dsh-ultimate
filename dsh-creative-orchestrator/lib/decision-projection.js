@@ -53,12 +53,8 @@ export const LIMITS = Object.freeze({
 // arrays order-significant, strings as-is (no Unicode folding --
 // variants digest differently), numbers via JSON.stringify,
 // booleans distinct. Non-JSON-like values are rejected upstream.
-export function canonicalJson(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canonicalJson).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canonicalJson(v[k])).join(',') + '}'
-}
+import { canonicalJson } from './core/spec-engine.js'
+export { canonicalJson }
 // Domain-separated digests (RB-62-29): one domain per artifact type.
 export const digestDomain = (domain, v) => createHash('sha256')
   .update('DSH-DECISION-PROJECTION-V1:' + domain + '\0' +

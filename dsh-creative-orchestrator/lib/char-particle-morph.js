@@ -20,7 +20,7 @@ export const CHAR_PARTICLE_MORPH_DEFAULTS = Object.freeze({
 const FIELD_BANDS = [["particleCount", 50, 8000, 300, 4000, "粒子数", ""], ["convergence", 0, 1, 0.15, 1, "收敛进度", ""], ["swirlPx", 0, 240, 0, 120, "螺旋偏移", " px"], ["glyphScale", 1, 6, 1, 4, "字形倍率", "x"], ["sampleStepPx", 2, 32, 4, 16, "采样步长", " px"]]
 
 function isFiniteNumber(v) { return typeof v === 'number' && Number.isFinite(v) }
-function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)) }
+import { clampValue as clamp } from './core/spec-engine.js'
 function sanitizeText(v) { return String(v ?? '').replace(/[<>]/g, '').trim().slice(0, 120) }
 
 export function sanitizeCharParticleMorphParam(input = {}) {

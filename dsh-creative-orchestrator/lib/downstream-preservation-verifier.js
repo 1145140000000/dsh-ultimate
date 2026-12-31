@@ -21,12 +21,7 @@ const FIELDS = ['version', 'projectionId', 'kind', 'source',
   'statusGeneration', 'decisionBoundary', 'authority',
   'projectionDigest']
 
-function canon(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
-}
+import { canonicalJson as canon } from './core/spec-engine.js'
 const sha = v => createHash('sha256').update(canon(v)).digest('hex')
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isStr = v => typeof v === 'string' && v.length > 0 && v.length <= 512

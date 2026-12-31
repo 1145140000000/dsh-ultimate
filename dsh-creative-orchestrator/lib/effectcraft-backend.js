@@ -42,7 +42,7 @@ const SEMANTIC_PARAMS = {
 }
 const AE_INTERNAL = /^(ADBE|AE_|effect\.)/i
 
-function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)) }
+import { clampValue as clamp } from './core/spec-engine.js'
 
 export function sanitizeEffectCraftParam(input = {}) {
   const src = input && typeof input === 'object' ? input : {}
