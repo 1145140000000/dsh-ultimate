@@ -1,4 +1,5 @@
 import { isIP } from 'node:net'
+import { guardedFetchAdapter } from './egress-guard.js'
 
 const API_BASE = 'https://api.deepseek.com/v1/tools'
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -37,8 +38,8 @@ function responseError(data, status) {
   return String(raw).replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [redacted]').slice(0, 400)
 }
 
-export function createDeepSeekWebClient({ fetchImpl = globalThis.fetch, secretProvider, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
-  if (typeof fetchImpl !== 'function') throw new TypeError('fetch implementation is required')
+export function createDeepSeekWebClient({ fetchImpl = null, secretProvider, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  if (!fetchImpl) fetchImpl = guardedFetchAdapter({ purpose: 'deepseek-web', timeoutMs: 120_000, maxBodyBytes: MAX_RESPONSE_BYTES })
   if (typeof secretProvider !== 'function') throw new TypeError('host secret provider is required')
   const defaultTimeout = Math.max(1000, Math.min(120_000, Number(timeoutMs) || DEFAULT_TIMEOUT_MS))
 

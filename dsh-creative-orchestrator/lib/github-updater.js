@@ -16,6 +16,9 @@ import { cp, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, wri
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
+import { transitionInstall, verifySignedUpdateManifest } from './supply-chain-integrity.js'
+import { verifyTreeAgainstManifestFiles } from './execution-integrity.js'
+import { guardedFetchAdapter } from './egress-guard.js'
 
 export const DEFAULT_REPO = '1145140000000/dsh-ultimate'
 export const PACKAGE_SUBDIR = 'dsh-creative-orchestrator'
@@ -237,9 +240,12 @@ function resolveToken(options = {}) {
 }
 
 function resolveFetch(options = {}) {
-  const impl = options.fetchImpl || globalThis.fetch
-  if (typeof impl !== 'function') throw new Error('fetch implementation unavailable (Node.js >= 20 required)')
-  return impl
+  // Default transport (Round 13): guarded egress (permit+DNS pin+per-hop
+  // re-authorization); injected fetchImpl remains an explicit test seam.
+  // Manual-redirect callers re-enter resolveFetch per hop, so each hop
+  // is independently authorized. Body cap = archive cap.
+  if (options.fetchImpl) return options.fetchImpl
+  return guardedFetchAdapter({ purpose: 'github-updater', timeoutMs: 300000, maxBodyBytes: MAX_ARCHIVE_BYTES })
 }
 
 async function githubJson(url, options = {}) {
@@ -924,9 +930,31 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
       if (expectedSha && download.sha256 !== expectedSha) {
         throw new Error(`SHA-256 mismatch: expected ${expectedSha}, got ${download.sha256}`)
       }
+      if (!expectedSha && options.allowUnverified !== true && options.allowUnverifiedFallback !== true) {
+        throw Object.assign(new Error('update integrity unverified: no asset digest or checksums entry; refusing install (pass allowUnverified to override explicitly)'), { code: 'update-integrity-unverified' })
+      }
+      if (options.requireSignedManifest === true && !options.signedManifest) {
+        throw Object.assign(new Error('signed update manifest required but not provided; refusing install'), { code: 'signed-manifest-required' })
+      }
+      if (options.signedManifest) {
+        const verdict = verifySignedUpdateManifest({ manifest: options.signedManifest.manifest, signature: options.signedManifest.signature, currentVersion: fromVersion, pinnedKeys: options.pinnedUpdateKeys })
+        if (!verdict.ok) throw Object.assign(new Error(`signed update manifest refused: ${verdict.code}`), { code: verdict.code })
+        if (options.signedManifest.manifest.archiveSha256 !== download.sha256) {
+          throw Object.assign(new Error('signed manifest archive hash does not match downloaded archive'), { code: 'signed-manifest-archive-mismatch' })
+        }
+      }
+      // Install transaction (Round 11): journal state through the switch;
+      // verification of the extracted tree against the signed manifest
+      // happens before anything touches the installed package.
+      let installTx = { state: 'prepared', fromVersion, archiveSha256: download.sha256 }
       await extractArchive(archivePath, source.format, extractDir)
       const sourcePkg = findPackageRoot(extractDir, PACKAGE_SUBDIR)
       if (!sourcePkg) throw new Error(`archive does not contain ${PACKAGE_SUBDIR}/package.json`)
+      if (options.signedManifest) {
+        const tree = verifyTreeAgainstManifestFiles(sourcePkg, options.signedManifest.manifest.files)
+        if (!tree.ok) throw Object.assign(new Error(`extracted tree does not match signed manifest: missing=${tree.missing.length} extra=${tree.extra.length} changed=${tree.changed.length}`), { code: 'signed-manifest-tree-mismatch' })
+        installTx = transitionInstall(installTx, 'verified').tx
+      }
       const sourceInfo = await readPackageVersion(sourcePkg)
       if (!sourceInfo?.version) throw new Error('downloaded package.json has no version')
       if (parseSemver(checked.latestVersion) && parseSemver(sourceInfo.version) && compareVersions(sourceInfo.version, checked.latestVersion) !== 0) {
@@ -950,6 +978,8 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
         return { ...plan, applied: false, message: 'dryRun: archive validated, installed plugin untouched' }
       }
       if (!existsSync(join(packageRoot, 'package.json'))) throw new Error(`installed package root not found: ${packageRoot}`)
+      if (installTx.state === 'prepared') installTx = transitionInstall(installTx, 'verified').tx
+      installTx = transitionInstall(installTx, 'installing').tx
       backupDir = await backupPackage(packageRoot, backupsRoot, fromVersion)
       await replaceDirectoryContents(sourcePkg, packageRoot, { preserve: preserve || PRESERVE })
       const installedInfo = await readPackageVersion(packageRoot)
@@ -957,6 +987,18 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
         await replaceDirectoryContents(backupDir, packageRoot, { preserve: preserve || PRESERVE })
         throw new Error('post-copy version check failed; previous files restored')
       }
+      if (options.signedManifest) {
+        // Post-switch verification: what is installed must still match the
+        // signed manifest (preserved user files excluded from exact match
+        // by checking only manifest-listed files are present and unchanged).
+        const post = verifyTreeAgainstManifestFiles(packageRoot, options.signedManifest.manifest.files)
+        const onlyExtra = post.ok || (post.missing.length === 0 && post.changed.length === 0 && post.violations.length === 0)
+        if (!onlyExtra) {
+          await replaceDirectoryContents(backupDir, packageRoot, { preserve: preserve || PRESERVE })
+          throw Object.assign(new Error('post-install tree does not match signed manifest; previous files restored'), { code: 'post-install-tree-mismatch' })
+        }
+      }
+      installTx = transitionInstall(installTx, 'committed').tx
       let reload = null
       if (options.reload === false) {
         reload = { status: 'not-requested', hotReloaded: false }
@@ -973,6 +1015,8 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
           backupDir,
           sha256: download.sha256,
           digestVerified: Boolean(expectedSha),
+          signedManifest: Boolean(options.signedManifest),
+          installTxState: installTx.state,
           releaseTag: checked.release?.tag || null,
         }
         state.lastUpdate = entry

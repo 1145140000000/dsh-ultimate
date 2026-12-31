@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { runProcess } from './process-supervisor.js'
+import { guardedFetchAdapter } from './egress-guard.js'
 import { resolveChromiumExecutable } from './chromium-discovery.js'
 import { randomBytes, createHash } from 'node:crypto'
 import {
@@ -204,7 +205,7 @@ async function launchBrowser(binary, profileDir, signal, cdpTimeoutMs = 90000) {
     signal?.addEventListener?.('abort', onFetchAbort, { once: true })
     let response
     try {
-      response = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: fetchController.signal })
+      response = await guardedFetchAdapter({ purpose: 'cdp:chromium-discovery', allowPrivateNetwork: true, privateOnlyLoopback: true, allowHttp: true, timeoutMs: 5000, maxBodyBytes: 1024 * 1024 })(`http://127.0.0.1:${port}/json/version`, { signal: fetchController.signal, redirect: 'error' })
     } finally {
       clearTimeout(fetchTimer)
       signal?.removeEventListener?.('abort', onFetchAbort)

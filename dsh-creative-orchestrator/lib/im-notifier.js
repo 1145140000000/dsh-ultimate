@@ -5,6 +5,14 @@
  * Discord, Telegram, QQ/OneBot, or generic HTTP webhooks.
  */
 
+import { lookup } from 'node:dns/promises'
+import { assertEgress } from './side-effect-boundary.js'
+import { guardedEgress } from './egress-guard.js'
+
+// Default transport (Round 12): egress permit + DNS pinning + fresh
+// no-pool Agent via guardedEgress. Webhooks never follow redirects
+// (maxRedirects: 0); a redirect response is refused, not chased.
+
 export function buildWebhookPayload({
   provider = 'generic',
   title = 'DSH Ultimate 3.0 渲染完成',
@@ -27,33 +35,6 @@ export function buildWebhookPayload({
 }
 
 
-function isBlockedSsrfHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '')
-  if (!h) return true
-  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h === 'metadata.google.internal') return true
-  if (h === '::' || h === '::1' || h === '0:0:0:0:0:0:0:0' || h === '0:0:0:0:0:0:0:1' || h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd')) return true
-  const v4Mapped = /^(?:0{1,4}:){0,5}ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(h) || /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(h)
-  if (v4Mapped) return isBlockedSsrfHost(v4Mapped[1])
-  const v4MappedHex = /^(?:0{1,4}:){0,5}ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h) || /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h)
-  if (v4MappedHex) {
-    const hi = parseInt(v4MappedHex[1], 16)
-    const lo = parseInt(v4MappedHex[2], 16)
-    return isBlockedSsrfHost(`${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`)
-  }
-  if (h === '0.0.0.0' || h.startsWith('127.') || h.startsWith('169.254.') || h.startsWith('10.') || h.startsWith('192.168.')) return true
-  const m100 = /^100\.(\d+)\./.exec(h)
-  if (m100) {
-    const second = Number(m100[1])
-    if (second >= 64 && second <= 127) return true
-  }
-  const m172 = /^172\.(\d+)\./.exec(h)
-  if (m172) {
-    const second = Number(m172[1])
-    if (second >= 16 && second <= 31) return true
-  }
-  return false
-}
-
 export async function sendRenderWebhook({
   webhookUrl,
   provider = 'generic',
@@ -62,36 +43,46 @@ export async function sendRenderWebhook({
   outputPath = '',
   durationSec = null,
   details = '',
-  fetchFn = globalThis.fetch,
+  fetchFn = null,
+  lookupFn = lookup,
   allowPrivateNetwork = false,
+  authorizationId = 'webhook',
+  audit = null,
 } = {}) {
   const urlStr = String(webhookUrl || '').trim()
-  if (/[\u0000-\u001f\u007f]/.test(urlStr)) {
-    return { ok: false, code: 'invalid-webhook-url', error: 'webhookUrl must not contain control characters' }
+  const egress = assertEgress({ url: urlStr, purpose: 'webhook', allowPrivateNetwork, allowHttp: true })
+  if (!egress.ok) {
+    const code = egress.code === 'egress-ssrf-blocked' ? 'ssrf-blocked' : 'invalid-webhook-url'
+    return { ok: false, code, error: `webhook egress refused: ${egress.code}` }
   }
-  if (!/^https?:\/\//i.test(urlStr)) {
-    return { ok: false, code: 'invalid-webhook-url', error: 'webhookUrl must start with http:// or https://' }
-  }
-  let parsedUrl
-  try {
-    parsedUrl = new URL(urlStr)
-  } catch {
-    return { ok: false, code: 'invalid-webhook-url', error: 'webhookUrl is not a valid URL' }
-  }
-  if (!allowPrivateNetwork && isBlockedSsrfHost(parsedUrl.hostname)) {
-    return { ok: false, code: 'ssrf-blocked', error: `Refusing webhook target host (${parsedUrl.hostname})` }
-  }
-  if (typeof fetchFn !== 'function') {
-    return { ok: false, code: 'fetch-unavailable', error: 'global fetch is not available' }
-  }
+  const parsedUrl = egress.url
   const payload = buildWebhookPayload({ provider, title, status, outputPath, durationSec, details })
   try {
-    const resp = await fetchFn(urlStr, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-      ...(allowPrivateNetwork ? {} : { redirect: 'manual' }),
-    })
+    let resp
+    if (typeof fetchFn === 'function') {
+      // Injected transport (tests / explicit caller choice): egress policy
+      // above still applies; DNS pinning is the default transport's job.
+      resp = await fetchFn(urlStr, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        ...(allowPrivateNetwork ? {} : { redirect: 'manual' }),
+      })
+    } else {
+      const body = JSON.stringify(payload)
+      const guarded = await guardedEgress({
+        url: urlStr, purpose: 'webhook', authorizationId, method: 'POST',
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) },
+        body, maxRedirects: 0, timeoutMs: 15000, lookupFn,
+        allowPrivateNetwork, allowHttp: true, audit,
+      })
+      if (!guarded.ok && guarded.status === undefined) {
+        const code = guarded.code === 'egress-redirect-limit' ? 'ssrf-redirect-blocked'
+          : guarded.code === 'AUDIT_UNAVAILABLE' ? 'AUDIT_UNAVAILABLE' : 'ssrf-blocked'
+        return { ok: false, code, provider, error: `webhook egress refused: ${guarded.code}` }
+      }
+      resp = guarded
+    }
     if (!allowPrivateNetwork && resp.status >= 300 && resp.status < 400) {
       return { ok: false, code: 'ssrf-redirect-blocked', status: resp.status, provider, error: `Refusing redirect from webhook target (HTTP ${resp.status})` }
     }

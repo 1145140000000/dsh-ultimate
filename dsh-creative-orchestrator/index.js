@@ -1,3 +1,4 @@
+import { ORCHESTRATOR_DEFAULTS, normalizeOrchestratorConfig, validateOrchestratorConfig } from './lib/orchestrator-config.js'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { unlink } from 'node:fs/promises'
@@ -12,6 +13,8 @@ import { listRegisteredPlugins, checkPluginCapability } from './lib/plugin-regis
 import { createToolRegistrationTracker } from './lib/tool-registration.js'
 import { createCompactMetaTools, createDispatchGate, renderPrecheck } from './lib/compact-gateway.js'
 import { runWithExecutionContext } from './lib/execution-context.js'
+import { hostProxyFetch } from './lib/host-proxy.js'
+import { verifyPluginLoadIntegrity } from './lib/plugin-integrity.js'
 import { GUIDED_CORE_TOOLS, resolvePipelineMode } from './lib/pipeline-mode.js'
 import { buildDynamicDirectorPrompt } from './lib/rules-and-prompts.js'
 import { getStudioConfig, loadStudioConfig, recordToolLog, flushToolLogsNow, resolveConfiguredRenderRoot } from './lib/studio-config-store.js'
@@ -69,6 +72,7 @@ import { normalizeSetup, setupStatus, SETUP_PROFILES } from './lib/setup.js'
 import { diagnoseEnvironment } from './lib/diagnostics.js'
 import { MOTION_STYLE_PROFILES, resolveMotionStyle } from './lib/motion-style-profile.js'
 import { buildBeatGrid, annotateAudioSections, buildThreeBandMotionCurves } from './lib/audio-analysis.js'
+import { synchronizeTwoTracks as sync2 } from './lib/two-track-sync.js'
 import { bundleHtmlProjectSync } from './lib/scene-bundler.js'
 import { PYTHON_ANIM_PRESETS, buildPythonAnimScript, createPythonAnimRendererAdapter } from './lib/python-anim-renderer.js'
 import { probeAllWebChannels, buildWebChannelPipelinePlan, askWebChannel } from './lib/multi-ai-webchannel.js'
@@ -78,6 +82,8 @@ import { MOTION_CANVAS_PRESETS, buildMotionCanvasProject, createMotionCanvasRend
 import { BLENDER_HERO_PRESETS, buildBlenderPythonScript, createBlenderRendererAdapter } from './lib/blender-renderer.js'
 import { AE_EDIT_TRANSITIONS, buildAeEditTimelineScript, buildAeExtendScript, buildAeRenderCommand } from './lib/ae-extendscript.js'
 import { createRemoteJobPacket, signRemotePacket } from './lib/remote-worker-protocol.js'
+import { createEffectCraftRendererAdapter as ecAdapter } from './lib/effectcraft-job-manager.js'
+import { createPanelExecutionAdapter as panelAdapter } from './lib/panel-execution-adapter.js'
 import { LINUX_OPEN_SOURCE_AE_ALTERNATIVES, buildNatronPyScript, buildOtioTimelineJson, runNatronHeadless, runOtioConvert, runRealEsrganUpscale, runRifeFrameInterpolation } from './lib/linux-enhance-bridge.js'
 import { buildWebglPostShaderBundle } from './lib/webgl-post-shader.js'
 import { buildJianyingDraftExport, applyJianyingDraftEditCommands } from './lib/jianying-bridge.js'
@@ -87,6 +93,8 @@ import { runStudioDoctor } from './lib/studio-doctor.js'
 import { buildMultiEngineMixPlan } from './lib/multi-engine-director.js'
 import { separateStemsWithDemucs, extractLyricsWithWhisperX } from './lib/vocal-auto-align.js'
 import { fetchPublicAssetToMediaRoot } from './lib/asset-fetcher.js'
+import { registerCreationToolchainTools } from './lib/creation-toolchain-tool.js'
+import { planAssetAcquisition, acquireAsset, deriveAssetLayers, searchFreeStock, buildGeminiImageRequest, parseGeminiImageResponse } from './lib/asset-generation-pipeline.js'
 import { createMediaSourceRegistry, validateAudioSourcePlugin, extractAudioWithYtDlp } from './lib/media-sources.js'
 import { buildColabEntryManifest } from './lib/colab-entry.js'
 import { resolveImageGenerationCapability, auditHookVariants, unpackReferenceBeats, buildPublishSpecPack } from './lib/content-growth-tools.js'
@@ -126,15 +134,11 @@ import { createCreativeProject, updateCreativeProject, registerProjectAsset, lis
 import { resolve as resolvePath, relative as relativePath, isAbsolute as isAbsolutePath } from 'node:path'
 import { createDynamicConfig, createPluginLifecycle, unwrapConfigValue } from './lib/dynamic-config.js'
 import { validateOutputAgainstSchema } from './lib/output-schema.js'
-
 const execFileAsync = promisify(execFile)
 const CLI_ALLOWED_COMMANDS = new Set(['doctor', 'capabilities', 'plan', 'compose', 'audit', 'render', 'quick-mv', 'edit'])
 const output = { schema:{type:'object',additionalProperties:true}, render:(_a,v)=>[{type:'text',text:JSON.stringify(v)}] }
 const SUPPORTED_SCHEMA_KEYS = new Set(['type','oneOf','properties','required','additionalProperties','items','enum','const','description','title','default','examples'])
 const RANGE_SCHEMA_KEYS = new Set(['minimum','maximum','exclusiveMinimum','exclusiveMaximum','minItems','maxItems','minLength','maxLength','pattern','format','multipleOf'])
-
-// Keep the public JSON Schema inside dsh-tools' supported subset. Former validation
-// constraints are retained as descriptions and enforced at execution time.
 function normalizeToolSchema(schema) {
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return schema
   const result = {}
@@ -158,7 +162,6 @@ function normalizeToolSchema(schema) {
         return normalized.schema
       })
     } else if (key === 'additionalProperties' && value && typeof value === 'object') {
-      // runtime validators check values
       result.additionalProperties = true
     } else if (SUPPORTED_SCHEMA_KEYS.has(key)) result[key] = value
   }
@@ -168,7 +171,6 @@ function normalizeToolSchema(schema) {
   }
   return { schema: result, constraints }
 }
-
 function applyToolConstraints(args, schema, constraints = null) {
   const value = args && typeof args === 'object' ? structuredClone(args) : args
   const applyNode = (target, node, nodeConstraints) => {
@@ -204,13 +206,11 @@ function applyToolConstraints(args, schema, constraints = null) {
   }
   return value
 }
-
 const tool = (name,description,properties,required,execute) => {
   const normalized = normalizeToolSchema({type:'object',properties,required,additionalProperties:false})
   return {name,description,parameters:normalized.schema,output,execute:async args=>execute(applyToolConstraints(args, normalized.schema, normalized.constraints))}
 }
 const str={type:'string'}, obj={type:'object',additionalProperties:true}, arr={type:'array',items:{type:'object',additionalProperties:true}}, strArr={type:'array',items:{type:'string'}}
-
 async function editStoredVideoTimeline(store, args, reason, edit) {
   const project = await store.readRecord('projects', args.projectId)
   if (!project) return { ok: false, error: 'project not found' }
@@ -222,8 +222,11 @@ async function editStoredVideoTimeline(store, args, reason, edit) {
   const updated = await updateCreativeProject(store, { id: args.projectId, expectedRevision: args.expectedProjectRevision, patch: { timeline }, reason: `video-timeline:${reason}` })
   return { ok: true, projectId: updated.id, projectRevision: updated.revision, timelineRevision: updated.timeline.revision, contentHash: updated.contentHash, validation }
 }
-
-export function createTools(store, config={}, ctx={}, ready=Promise.resolve(), rendererRegistry=new Map(), dataRoot=join(homedir(),'.dsh','creative-orchestrator'), dispatcher=null, workers=new Map(), renderScheduler=null, schedulerReady=async()=>{}, externalProviders=null, getWebUiStatus=(()=>({ok:false,enabled:false,url:null,port:null})), getToolRegistrationReport=(()=>null), applyConfigUpdate=null, updater=null) {
+export function createTools(store, config={}, ctx={}, ready=Promise.resolve(), rendererRegistry=new Map(), dataRoot=join(homedir(),'.dsh','creative-orchestrator'), dispatcher=null, workers=new Map(), renderScheduler=null, schedulerReady=async()=>{}, externalProviders=null, getWebUiStatus=(()=>({ok:false,enabled:false,url:null,port:null})), getToolRegistrationReport=(()=>null), applyConfigUpdate=null, updater=null, integrityGate=null) {
+  if (!integrityGate?.ok) {
+    const gate = verifyPluginLoadIntegrity({ pluginRoot: dirname(fileURLToPath(import.meta.url)) })
+    if (!gate.ok) return []
+  }
   const activeConfig = config
   const mediaToolkit = createMediaToolkit()
   const mediaOptions = () => ({ allowedRoots: activeConfig.mediaRoots || [], ffmpegPath: activeConfig.ffmpegPath || 'ffmpeg', ffprobePath: activeConfig.ffprobePath || 'ffprobe' })
@@ -252,20 +255,18 @@ export function createTools(store, config={}, ctx={}, ready=Promise.resolve(), r
     makeTool('creative_plugin_registry_list','列出 DSH Ultimate 2.0 生态全部已注册插件、版本、能力、工具列表与权限边界。',{},[],()=>listRegisteredPlugins()),
     makeTool('creative_plugin_capability_check','校验指定插件或能力在当前生态兼容版本中是否可用。',{pluginId:str,capability:str,toolId:str},[],a=>checkPluginCapability(a)),
     makeTool('creative_visual_narrative_compose','将导演分镜计划直接编译为包含 12 种视觉语法、AE 级缓动、2.5D 视差与字幕安全区的确定性 HTML/SVG 场景工程。',{directorPlan:obj,stylePreset:str,palette:arr,shotContent:obj,subtitleCues:arr,width:{type:'number'},height:{type:'number'}},['directorPlan'],a=>composeVisualNarrativeHtml(a.directorPlan,a)),
-    makeTool('creative_style_showcase_compose','编译纯代码多风格卡点视频工程（支持 14 种风格：开场代码粒子、四版式大字卡、扁平科普、傅里叶数学、赛博故障、水墨国风、数据赛跑、8-bit 像素等），输出确定性 HTML（window.renderFrame(t)）与同步音轨 cue 表。',{segments:arr,width:{type:'integer',minimum:320,maximum:3840},height:{type:'integer',minimum:240,maximum:2160},fps:{type:'number',minimum:1,maximum:120},bpm:{type:'number',minimum:40,maximum:240},accentColor:str,title:str},[],a=>{const segs=Array.isArray(a.segments)&&a.segments.length?a.segments:getDefaultShowcaseSegments();const audio=buildShowcaseAudioCues(segs,a.bpm||120);const html=composeStyleShowcaseHtml({segments:segs,width:a.width||1280,height:a.height||720,fps:a.fps||30,accentColor:a.accentColor||'#d97757',title:a.title||'DSH Pure-Code Beat-Synced Showcase'});return {ok:true,catalog:STYLE_SHOWCASE_CATALOG,segmentCount:segs.length,totalDurationSec:audio.totalDurationSec,audioCues:audio.cues,html}}),
+    makeTool('creative_style_showcase_compose','编译纯代码多风格卡点视频工程（14 种风格），输出确定性 HTML 与同步音轨 cue 表。',{segments:arr,width:{type:'integer',minimum:320,maximum:3840},height:{type:'integer',minimum:240,maximum:2160},fps:{type:'number',minimum:1,maximum:120},bpm:{type:'number',minimum:40,maximum:240},accentColor:str,title:str},[],a=>{const segs=Array.isArray(a.segments)&&a.segments.length?a.segments:getDefaultShowcaseSegments();const audio=buildShowcaseAudioCues(segs,a.bpm||120);const html=composeStyleShowcaseHtml({segments:segs,width:a.width||1280,height:a.height||720,fps:a.fps||30,accentColor:a.accentColor||'#d97757',title:a.title||'DSH Pure-Code Beat-Synced Showcase'});return {ok:true,catalog:STYLE_SHOWCASE_CATALOG,segmentCount:segs.length,totalDurationSec:audio.totalDurationSec,audioCues:audio.cues,html}}),
     makeTool('creative_beat_audio_synth','纯程序化多乐器 WAV 编曲合成器（支持 piano/bass808/supersaw/guzheng/guitar/strings/brass/marimba/bell/pluck/chiptune 共 11 种乐器，以及 hype-edm/comedy-bounce/chill-lofi/dramatic-cyber/vocaloid-hyperpop/guzheng-cyber/suspense-piano 7 种情绪预设，含侧链压缩与立体声扩展）。',{outputPath:str,durationSec:{type:'number',minimum:0.5,maximum:300},bpm:{type:'number',minimum:40,maximum:240},mood:str,instrument:str,stereo:{type:'boolean'},cues:arr,seed:{type:'integer'}},['outputPath'],a=>a.outputPath==='__list_instruments__'?{ok:true,instruments:listSynthesizerInstruments(),moods:Object.keys(MOOD_BGM_PRESETS)}:writeSynthesizedBeatWav(a.outputPath,{durationSec:a.durationSec||12,bpm:a.bpm||null,mood:a.mood||'hype-edm',instrument:a.instrument||null,stereo:Boolean(a.stereo),cues:a.cues||[],seed:a.seed||2026})),
-    ...registerDirectorTools({ makeTool, str, obj, arr, ctx, activeConfig, buildDirectorPlan, resolveVideoStylePreset, resolveAnimationPreset, matchDirectorShotsToAssets, buildDirectorProductionPacket, runPlanner, buildVideoTimelineFromDirectorPlan, buildGraphicDesignSpec, buildMicroShotPlan, COLOR_LOCKS, compileSequenceTimeline, buildSequenceTimelineHtml, renderOverlapContactSheet }),
+    ...registerDirectorTools({ makeTool, str, obj, arr, ctx, activeConfig, buildDirectorPlan, resolveVideoStylePreset, resolveAnimationPreset, matchDirectorShotsToAssets, buildDirectorProductionPacket, runPlanner, buildVideoTimelineFromDirectorPlan, buildGraphicDesignSpec, buildMicroShotPlan, COLOR_LOCKS, compileSequenceTimeline, buildSequenceTimelineHtml, renderOverlapContactSheet, thinkingDir: join(dataRoot, 'thinking') }),
     ...registerMediaAndProjectTools(__domainDeps),
-    ...registerAudioAndTimelineTools({ makeTool, arr, str, obj, validateTimeline, buildBeatGrid, annotateAudioSections }),
+    ...registerAudioAndTimelineTools({ makeTool, arr, str, obj, validateTimeline, buildBeatGrid, annotateAudioSections, synchronizeTwoTracks: sync2 }),
     ...registerVideoTimelineTools(__domainDeps),
-
     makeTool('creative_quality_repair_plan','将技术 QA 问题转换为可审批的修复任务草案；不执行工具、不修改媒体，也不会把覆盖缺口标成已修复。',{report:obj},['report'],a=>buildQualityRepairPlan(a.report)),
     makeTool('creative_quality_repair_tasks_create','把 QA 修复建议转为持久化、逐步审批的 DSH 任务；每一步只创建工具意图，不会自动执行或绕过审批。',{report:obj,taskId:str,title:str},['report'],async a=>{const plan=buildQualityRepairPlan(a.report);const steps=plan.tasks.map(item=>({id:item.id,title:item.action,action:JSON.stringify({kind:'dsh-tool-intent',tool:item.tool,issueCode:item.issueCode,evidenceValue:item.evidenceValue}),sideEffect:'none',riskLevel:'low',approvalPolicy:'always',requiredCapabilities:[`tool:${item.tool}`]}));if(!steps.length)return {ok:false,error:'no-actionable-repair-issues',plan};const task=await store.createTask({id:a.taskId,title:a.title||`QA repair: ${a.report.verdict||'review'}`,goal:'按 QA 证据逐项审查并修复；每一步执行前必须单独审批，完成后重新渲染和复测。',steps});return {ok:true,task,plan,execution:{queued:true,started:false,approvalRequired:true,automaticExecution:false}}}),
     makeTool('creative_visual_qa','基于真实渲染器/检测器提供的量化证据进行规则 QA；不替代人工审美判断。',{evidence:obj},['evidence'],a=>evaluateVisualEvidence(a.evidence)),
     makeTool('creative_review_validate','校验三轮审查记录的时间覆盖、镜头覆盖、输出版本、问题闭环、证据摘要与用户验收绑定；只验证记录一致性，不声称实际看过影片。',{record:obj},['record'],a=>validateReviewRecord(a.record)),
     ...registerAudioProjectTools(__domainDeps),
     makeTool('creative_image_convert','将 PNG/JPEG/WebP/GIF 图片转换为 PNG/JPG/WebP；质量参数仅对有损格式生效。',{inputPath:str,outputPath:str,format:{type:'string',enum:['png','jpg','webp']},quality:{type:'integer',minimum:1,maximum:100},overwrite:{type:'boolean'},timeoutMs:{type:'integer',minimum:1000,maximum:120000}},['inputPath','outputPath','format'],a=>mediaToolkit.convertImage(a.inputPath,a.outputPath,{...mediaOptions(),format:a.format,quality:a.quality,overwrite:a.overwrite===true,timeoutMs:a.timeoutMs||120000})),
-
     makeTool('creative_prompt_version','创建并持久化内容哈希固定的提示词版本。',{name:str,body:str,modelTarget:str,variables:{type:'array',items:str},rubric:{type:'array',items:str}},['body'],async a=>{const p=createPromptVersion(a); await store.writeRecord('prompts',p.id,p); return p}),
     makeTool('creative_prompt_list','列出已保存的提示词版本。',{},[],async()=>{const prompts=await store.listRecords('prompts');return {ok:true,count:prompts.length,prompts}}),
     makeTool('creative_knowledge_search','按关键词检索本地知识条目；返回原始条目与来源元数据。',{query:str},['query'],async a=>{const q=String(a.query||'').toLowerCase().trim(); const rows=await store.listRecords('knowledge'); const items=rows.filter(x=>JSON.stringify(x).toLowerCase().includes(q)).slice(0,30); return {ok:true,count:items.length,items}}),
@@ -276,7 +277,6 @@ export function createTools(store, config={}, ctx={}, ready=Promise.resolve(), r
     makeTool('creative_asset_register','保存素材元数据；只登记，不复制或上传文件。',{id:str,record:obj},['id','record'],a=>store.writeRecord('assets',a.id,a.record)),
     makeTool('creative_motion_style_profiles','查看可选动效风格档案；包含克制高级、KIRO 高能、拼贴、Chrome 3D 与 VJ。',{},[],()=>({profiles:Object.values(MOTION_STYLE_PROFILES)})),
     makeTool('creative_motion_style_resolve','解析并校验动效风格档案，可覆盖强度、配色、运动与音频响应参数。',{id:str,intensity:{type:'number'},palette:{type:'array',items:str},motion:obj,typography:obj,audio:obj,render:obj,transitions:{type:'array',items:str}},['id'],a=>resolveMotionStyle(a)),
-    // audio tools in lib/registrars/
     makeTool('creative_motion_recipe_resolve','解析可复用的转场、粒子或镜头运动配方；参数有界且程序化种子可复现。',{name:str,overrides:obj,seed:str},['name'],a=>resolveMotionRecipe(a.name,a.overrides||{},a.seed||'dsh')),
     ...registerVideoPipelineTools({ makeTool, str, obj, rendererRegistry, transitionRenderJob, store, activeConfig, resolvePath, randomUUID, renderAudioProject, renderVideoPipeline, dataRoot, resolveConfiguredRenderRoot, schedulerReady, renderScheduler, unlink }),
     makeTool('creative_ecosystem_contracts','列出跨插件素材、分镜、渲染任务和 QA 报告的数据契约版本；契约声明不代表外部插件已安装。',{},[],()=>({contracts:listIntegrationContracts(),compatibilityPolicy:'explicit-versioned-handoff; unknown fields are reported; no implicit path or credential sharing'})),
@@ -299,7 +299,6 @@ makeTool('creative_deepseek_web_status','检查 DeepSeek 联网状态；若插�
     makeTool('creative_comfyui_queue','读取 ComfyUI 当前运行和等待队列；返回任务 ID 与序号，不读取生成文件。',{endpoint:str,allowRemote:{type:'boolean'}},[],a=>externalProviders.comfyQueue({endpoint:a.endpoint||'http://127.0.0.1:8188',allowRemote:a.allowRemote===true})),
     makeTool('creative_comfyui_node_catalog','读取 ComfyUI 实际安装的节点类型、显示名称和分类；以服务实时返回为准，不假设自定义节点已安装。',{endpoint:str,allowRemote:{type:'boolean'}},[],a=>externalProviders.comfyNodeCatalog({endpoint:a.endpoint||'http://127.0.0.1:8188',allowRemote:a.allowRemote===true})),
     makeTool('creative_comfyui_interrupt','向 ComfyUI 请求中断当前执行任务；这是有副作用的远程操作，仅在用户明确要求停止生成时调用。',{endpoint:str,allowRemote:{type:'boolean'}},[],a=>externalProviders.comfyInterrupt({endpoint:a.endpoint||'http://127.0.0.1:8188',allowRemote:a.allowRemote===true})),
-
     makeTool('creative_visual_style_cards_list','列出 13 张可复用视频视觉风格卡（01–13）与情绪-动效参数预设。',{},[],()=>({ok:true,count:13,cards:listVisualStyleCards()})),
     makeTool('creative_visual_style_card_resolve','解析指定视觉风格卡（支持编号 01–13 或风格 ID）及情绪动效参数，用于先定造型/色彩/材质/构图/光影。',{idOrCode:str,emotion:str,emotionOverrides:obj},['idOrCode'],a=>resolveVisualStyleCard(a.idOrCode,{emotion:a.emotion,emotionOverrides:a.emotionOverrides})),
     makeTool('creative_animation_preset_resolve','解析动画预设为确定性运动配方；参数有界，可通过 seed 复现。',{id:str,overrides:obj,seed:str},['id'],a=>resolveAnimationPreset(a.id,a.overrides||{},a.seed||'dsh')),
@@ -344,66 +343,26 @@ makeTool('creative_deepseek_web_status','检查 DeepSeek 联网状态；若插�
     makeTool('creative_blender_scene_compose','【Blender 3D 光追场景生成器】生成可直接交给 blender-cycles 渲染器后台运行（blender -b -P）的 bpy 3D 脚本，支持 5 大 3D 预设（含 cutout-stage-3d 抠图主体 3D 置入与 kinetic-3d-title）、OPTIX/CUDA GPU 自动加速、Blender 合成器 Fog Glow 光晕与透明 RGBA 通道导出。',{preset:str,title:str,subtitle:str,cutoutImagePath:str,engine:str,gpuDevice:str,enableCompositor:{type:'boolean'},transparentBg:{type:'boolean'},samples:{type:'integer'},fastCpu:{type:'boolean'},width:{type:'number'},height:{type:'number'},fps:{type:'number'},durationSec:{type:'number'},accentColor:str,vdbVolumes:arr,bakePhysicsCache:{type:'boolean'},explosionFx:{type:'boolean'},volumetricFog:{type:'boolean'},pbrMaterials:arr,renderTier:str,fStop:{type:'number'},strictPhysics:{type:'boolean'}},[],a=>({rendererId:'blender-cycles',availablePresets:BLENDER_HERO_PRESETS,...buildBlenderPythonScript(a)})),
     makeTool('creative_image_cutout_extract','【像素级透明抠图与主体分离】对 mediaRoots 内的实拍照片执行天空去除（sky-silhouette）或主体裁剪抠图（subject-crop），输出带真实 Alpha 透明通道的 PNG 与 imageDataUri，可直接喂给 creative_image_code_reconstruct({mode:"klein-collage"}) 做前景 3D 旋转变形与背景透视网格穿插。',{imagePath:str,outputPath:str,mode:str,lumaThreshold:{type:'number'},preserveWarmLights:{type:'boolean'},crop:obj,maxWidth:{type:'integer'},edgeFadePx:{type:'integer'},returnDataUri:{type:'boolean'}},['imagePath'],a=>extractTransparentCutout({imagePath:a.imagePath,outputPath:a.outputPath||null,mode:a.mode||'sky-silhouette',lumaThreshold:a.lumaThreshold??95,preserveWarmLights:a.preserveWarmLights!==false,crop:a.crop||null,maxWidth:a.maxWidth||1280,edgeFadePx:a.edgeFadePx??8,allowedRoots:activeConfig.mediaRoots||[],pythonPath:activeConfig.externalRuntimePaths?.python||'python3',returnDataUri:a.returnDataUri===true})),
     makeTool('creative_image_code_reconstruct','【参考图代码重构引擎】将搜集到的地图/实拍图按用途分流：支持 semantic-vector（拆解建筑/地标为独立可动矢量元素）、map-route-trace（城市地图矢量网格+发光路线追踪）、halftone-matrix（图像转动态点阵）与 crop-isolate（局部裁切放大高亮）；可单独改变或隐藏部分元素（focusIds）。',{mode:str,title:str,subtitle:str,width:{type:'number'},height:{type:'number'},fps:{type:'number'},durationSec:{type:'number'},palette:obj,crop:obj,elements:arr,routes:arr,focusIds:arr,sourceImageDataUri:str,underlayOpacity:{type:'number'}},[],a=>({availableModes:RECONSTRUCT_MODES,...buildCodeReconstructedSceneHtml(a)})),
+    makeTool('creative_asset_acquire','【真实素材管线，DeepSeek 不要再函数作图】按生图(Gemini/OpenAI兼容,env key)→免费素材库(Openverse/Wikimedia,记license)→本地素材库顺序获取真实素材并派生 color/lineart/watercolor/cutout 四层；函数绘制仅最后兜底且必须大声报告降级，禁止静默替代。operation=plan 只规划，search 只检索，acquire 获取+分层，layers 对已有图片分层。',{operation:{type:'string',enum:['plan','search','acquire','layers']},subject:str,style:{type:'string',enum:['ink-watercolor','lineart','photo','flat-illustration']},outDir:str,inputPath:str},['operation'],async a=>{const outDir=a.outDir||join(root,'acquired-assets');if(a.operation==='plan')return planAssetAcquisition({subject:a.subject,style:a.style,mediaRoots:activeConfig.mediaRoots||[]});if(a.operation==='search')return searchFreeStock({query:a.subject});if(a.operation==='layers')return deriveAssetLayers({inputPath:a.inputPath,outDir,ffmpegPath:activeConfig.ffmpegPath||'ffmpeg'});const key=process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY;const generateImage=key?async({prompt})=>{const req=buildGeminiImageRequest({prompt});const res=await fetch(req.url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(req.body)});if(!res.ok)return{error:'gemini-image-http-'+res.status};const parsed=parseGeminiImageResponse(await res.json());return parsed.ok?{bytes:parsed.bytes,provider:'gemini'}:parsed}:null;const download=async url=>{const res=await fetch(url,{headers:{'User-Agent':'DSH-asset-pipeline/1.0'}});if(!res.ok)throw new Error('download-http-'+res.status);const buf=Buffer.from(await res.arrayBuffer());if(buf.length>25*1024*1024)throw new Error('asset-too-large');return{bytes:buf}};return acquireAsset({subject:a.subject,style:a.style,outDir,mediaRoots:activeConfig.mediaRoots||[],deps:{generateImage,download,ffmpegPath:activeConfig.ffmpegPath||'ffmpeg'}})}),
     makeTool('creative_asset_fetch_to_media','【联网素材安全落盘工具】配合 creative_deepseek_asset_research / creative_deepseek_web_search 使用：将搜到的公开地图、实拍照片、纹理或音视频 URL 安全下载到 mediaRoots/fetched-assets（带 SSRF 防护与 SHA-256 校验），并自动返回可直接喂给 creative_sequence_compose / creative_kinetic_primitive_compose 的 imageDataUri。',{url:str,filename:str,outputDir:str,returnDataUri:{type:'boolean'},maxBytes:{type:'integer'},allowProxyFakeIp:{type:'boolean'}},['url'],a=>fetchPublicAssetToMediaRoot({url:a.url,filename:a.filename||null,outputDir:a.outputDir||null,allowedRoots:activeConfig.mediaRoots||[],returnDataUri:a.returnDataUri===true,maxBytes:a.maxBytes||10*1024*1024,allowProxyFakeIp:a.allowProxyFakeIp===true})),
+    ...registerCreationToolchainTools({ makeTool, str, obj, arr, activeConfig, root: join(homedir(), '.dsh', 'creative-orchestrator') }),
     ...registerPostAndPipelineTools({ makeTool, str, obj, arr, activeConfig, createMediaSourceRegistry, validateAudioSourcePlugin, extractAudioWithYtDlp, buildColabEntryManifest, resolveImageGenerationCapability, auditHookVariants, unpackReferenceBeats, buildPublishSpecPack, bundleHtmlProjectSync, buildBeatCutEditPlan, executePostEdit, wrapWithAePostPipeline, AE_EDIT_TRANSITIONS, buildAeEditTimelineScript, buildAeExtendScript, buildAeRenderCommand, createRemoteJobPacket, signRemotePacket, runRifeFrameInterpolation, runRealEsrganUpscale, runNatronHeadless, buildNatronPyScript, buildOtioTimelineJson, runOtioConvert, applyJianyingDraftEditCommands, buildJianyingDraftExport, runScultaPipe, buildScultaPipeScript, PRORES_PROFILES, encodeProResMaster, runRvmVideoMatting, runColmapCameraTrack, measureMvThreeWayLoudness }),
   ]
 }
-
 export const name = 'dsh-creative-orchestrator'
 export const inject = ['tools', 'systemPrompt']
-
-const ORCHESTRATOR_DEFAULTS = Object.freeze({
-  dataRoot: '',
-  chromiumPath: 'chromium',
-  ffmpegPath: 'ffmpeg',
-  renderLeaseMs: 90000,
-  toolDispatchTimeoutMs: 1800000,
-  toolDispatchMaxInputBytes: 1024 * 1024,
-  externalProviderTimeoutMs: 30000,
-  toolSurface: 'full',
-  pipelineMode: 'guided',
-  masterEnabled: true,
-})
-
-function normalizeOrchestratorConfig(rawValues, defaults = ORCHESTRATOR_DEFAULTS) {
-  const merged = { ...defaults, ...(rawValues && typeof rawValues === 'object' ? rawValues : {}) }
-  const posNum = (v, fb) => (Number.isFinite(v) && v > 0 ? v : fb)
-  const str = (v, fb) => (typeof v === 'string' && v.trim() ? v.trim() : fb)
-  merged.dataRoot = typeof merged.dataRoot === 'string' ? merged.dataRoot : defaults.dataRoot
-  merged.chromiumPath = str(merged.chromiumPath, defaults.chromiumPath)
-  merged.ffmpegPath = str(merged.ffmpegPath, defaults.ffmpegPath)
-  merged.renderLeaseMs = posNum(merged.renderLeaseMs, defaults.renderLeaseMs)
-  merged.toolDispatchTimeoutMs = posNum(merged.toolDispatchTimeoutMs, defaults.toolDispatchTimeoutMs)
-  merged.toolDispatchMaxInputBytes = posNum(merged.toolDispatchMaxInputBytes, defaults.toolDispatchMaxInputBytes)
-  merged.externalProviderTimeoutMs = posNum(merged.externalProviderTimeoutMs, defaults.externalProviderTimeoutMs)
-  merged.toolSurface = merged.toolSurface === 'full' ? 'full' : 'compact'
-  merged.pipelineMode = merged.pipelineMode === 'studio' ? 'studio' : 'guided'
-  merged.masterEnabled = merged.masterEnabled !== false
-  const mr = Array.isArray(merged.mediaRoots) ? merged.mediaRoots : (Array.isArray(merged.media?.mediaRoots) ? merged.media.mediaRoots : defaults.mediaRoots)
-  if (Array.isArray(mr)) merged.mediaRoots = [...mr]
-  if (merged.media?.ffmpegPath) merged.ffmpegPath = str(merged.media.ffmpegPath, merged.ffmpegPath)
-  if (merged.media?.ffprobePath) merged.ffprobePath = str(merged.media.ffprobePath, merged.ffprobePath)
-  return merged
-}
-
-function validateOrchestratorConfig(merged, rawValues) {
-  for (const key of ['renderLeaseMs', 'toolDispatchTimeoutMs', 'toolDispatchMaxInputBytes', 'externalProviderTimeoutMs']) {
-    if (key in rawValues && rawValues[key] !== undefined && (!Number.isFinite(rawValues[key]) || rawValues[key] <= 0)) {
-      return { ok: false, error: new TypeError(`invalid positive number for ${key}`) }
-    }
-  }
-  if ('masterEnabled' in rawValues && rawValues.masterEnabled !== undefined && typeof rawValues.masterEnabled !== 'boolean') {
-    return { ok: false, error: new TypeError('invalid boolean for masterEnabled') }
-  }
-  if ('toolSurface' in rawValues && rawValues.toolSurface !== undefined && rawValues.toolSurface !== 'full' && rawValues.toolSurface !== 'compact') {
-    return { ok: false, error: new TypeError('invalid toolSurface (expected full or compact)') }
-  }
-  return { ok: true, value: merged }
-}
-
 const ACTIVE_ORCHESTRATORS = new WeakMap()
-
 export function apply(ctx, config={}) {
+  const integrityCfg = (config && typeof config === 'object' && config.pluginIntegrity) || {}
+  const integrity = verifyPluginLoadIntegrity({
+    pluginRoot: dirname(fileURLToPath(import.meta.url)),
+    inventoryPath: integrityCfg.inventoryPath || null,
+    expectedDigest: integrityCfg.expectedDigest || null,
+  })
+  if (!integrity.ok) {
+    ctx?.logger?.error?.(`[creative-orchestrator] plugin integrity failed (${integrity.code}); registering nothing`)
+    return { registered: false, integrity, tools: [], dispose: () => {} }
+  }
   if (ctx && typeof ctx === "object") {
     const existing = ACTIVE_ORCHESTRATORS.get(ctx)
     if (existing && !existing.lifecycle.isDisposed()) return existing
@@ -411,7 +370,6 @@ export function apply(ctx, config={}) {
   const initialRoot = unwrapConfigValue(config?.dataRoot)
   const root = typeof initialRoot === 'string' && initialRoot.trim() ? initialRoot : join(homedir(),'.dsh','creative-orchestrator')
   const store = createStore(root)
-
   const dynamicConfig = createDynamicConfig({
     ctx,
     rawConfig: config,
@@ -424,13 +382,11 @@ export function apply(ctx, config={}) {
   const lifecycle = createPluginLifecycle(ctx, dynamicConfig, { pluginId: name })
   lifecycle.addDisposer(() => flushToolLogsNow(root))
   const activeConfig = dynamicConfig.getLiveProxy()
-
   const ready = store.readSettings().then(saved => {
     if (saved && typeof saved === 'object' && !dynamicConfig.isDisposed()) {
       return dynamicConfig.applyUpdate(saved, { reason: 'store.readSettings' })
     }
   })
-
   const rendererRegistry = new Map([
     ['svg-native', createSvgRendererAdapter()],
     ['chromium-webgl', createChromiumWebGLRendererAdapter({ chromiumPath: activeConfig.chromiumPath || 'chromium', ffmpegPath: activeConfig.ffmpegPath || 'ffmpeg' })],
@@ -438,6 +394,7 @@ export function apply(ctx, config={}) {
     ['python-anim', createPythonAnimRendererAdapter({ pythonPath: activeConfig.externalRuntimePaths?.python || 'python3', ffmpegPath: activeConfig.ffmpegPath || 'ffmpeg' })],
     ['motion-canvas', createMotionCanvasRendererAdapter()],
     ['blender-cycles', createBlenderRendererAdapter({ blenderPath: activeConfig.externalRuntimePaths?.blender || 'blender', ffmpegPath: activeConfig.ffmpegPath || 'ffmpeg' })],
+    ['effectcraft', ecAdapter({ binaryPath: activeConfig.externalRuntimePaths?.effectcraft || process.env.EFFECTCRAFT_CLI || '', workDir: join(root, 'ec-jobs'), dataRoot: root })],
   ])
   const renderScheduler = createRenderScheduler({ store, staleLeaseMs: activeConfig.renderLeaseMs || 90000 })
   const schedulerReady = async () => { await ready; for (const rendererId of rendererRegistry.keys()) if (!renderScheduler.hasResource(rendererId)) await renderScheduler.registerResource({ rendererId, capabilities: [], maxConcurrency: 1 }) }
@@ -461,13 +418,13 @@ export function apply(ctx, config={}) {
     deepseekCredentialReady: () => typeof secretProviderRef.current === 'function' || (activeConfig.deepseekSecretRef === 'env:DEEPSEEK_API_KEY' && Boolean(process.env.DEEPSEEK_API_KEY)),
   })
   const registerExternalSecretProvider = provider => {
+    if (lifecycle.isDisposed()) throw new Error('plugin disposed')
     if (typeof provider !== 'function') throw new TypeError('secret provider must be a function')
     currentSecretProvider = provider
     secretProviderRef.current = provider
     providerClientRef.current = createExternalProviderClient({ timeoutMs: dynamicConfig.get().externalProviderTimeoutMs || 30000, secretProvider: provider })
     return { registered: true, credentialStorage: 'host-owned', secretValuesPersisted: false }
   }
-
   lifecycle.addDisposer(dynamicConfig.subscribe((nextCfg, prevCfg) => {
     if (nextCfg.externalProviderTimeoutMs !== prevCfg.externalProviderTimeoutMs) {
       providerClientRef.current = createExternalProviderClient({
@@ -480,7 +437,6 @@ export function apply(ctx, config={}) {
       rendererRegistry.set("threejs-webgl", createThreeJsRendererAdapter({ chromiumPath: nextCfg.chromiumPath || "chromium", ffmpegPath: nextCfg.ffmpegPath || "ffmpeg" }))
     }
   }))
-
   const workers = new Map()
   lifecycle.addDisposer(() => {
     for (const worker of workers.values()) {
@@ -488,23 +444,22 @@ export function apply(ctx, config={}) {
     }
     workers.clear()
   })
-
   const webUiState = { ok: false, enabled: activeConfig.enableWebUI !== false, host: activeConfig.webUiHost || '127.0.0.1', port: null, url: null, baseUrl: null, dashboard: null, diagnostics: null, plugins: null, workflows: null, health: null, code: 'pending', missingResources: [], searchedPaths: [], remediation: null, settingsSectionId: 'creative-studio', error: null }
   const getWebUiStatus = () => ({ ...webUiState })
-  const pipelineMode = resolvePipelineMode(dynamicConfig.get().pipelineMode || process.env.DSH_PIPELINE_MODE || 'guided')
+  const pipelineMode = resolvePipelineMode(process.env.DSH_PIPELINE_MODE || dynamicConfig.get().pipelineMode || 'guided') // R19 env wins
   const toolSurface = pipelineMode === 'guided' ? 'guided' : (dynamicConfig.get().toolSurface === 'compact' ? 'compact' : 'full')
   const hostRegisterAvailable = typeof ctx?.tools?.register === 'function'
   const registrationTracker = createToolRegistrationTracker({ surface: toolSurface, hostRegisterAvailable })
   const getToolRegistrationReport = (opts = {}) => registrationTracker.getReport(opts)
   const updater = createGithubUpdater({ dataRoot: root, packageRoot: dirname(fileURLToPath(import.meta.url)), ctx, repo: activeConfig.updaterRepo || DEFAULT_UPDATE_REPO })
-  const tools = createTools(store,activeConfig,ctx,ready,rendererRegistry,root,dispatcher,workers,renderScheduler,schedulerReady,externalProviders,getWebUiStatus,getToolRegistrationReport,(next,meta)=>dynamicConfig.applyUpdate(next,meta),updater)
-  // allowlisted native workflows only
+  const tools = createTools(store,activeConfig,ctx,ready,rendererRegistry,root,dispatcher,workers,renderScheduler,schedulerReady,externalProviders,getWebUiStatus,getToolRegistrationReport,(next,meta)=>dynamicConfig.applyUpdate(next,meta),updater,integrity)
   const nativeWorkflowToolNames = new Set(VIDEO_WORKFLOW_PRESETS.flatMap(workflow => workflow.steps.filter(item => item.type === 'tool' && (!item.integration || item.integration === 'native')).map(item => item.tool)).filter(Boolean))
   const nativeWriteTools = new Set(['creative_render_execute','creative_video_render_pipeline','creative_video_finalize','creative_asset_register','creative_prompt_version','creative_knowledge_save','creative_audio_project_export','creative_video_contact_sheet','creative_video_frame_extract','creative_audio_loudness_normalize','creative_video_transcode','creative_video_proxy_set','creative_video_trim','creative_video_rotate','creative_video_crop','creative_video_gif_create','creative_image_convert','creative_audio_fade','creative_quality_repair_tasks_create','creative_media_audio_extract','creative_video_subtitle_extract','creative_video_timeline_render','creative_video_timeline_preview'])
-  const nativeTools = Object.fromEntries(tools.filter(item => nativeWorkflowToolNames.has(item.name)).map(item => [item.name, { execute: input => item.execute(input), supportsIdempotency: false, allowAtLeastOnce: nativeWriteTools.has(item.name) }]))
+  const nativeTools = Object.fromEntries(tools.filter(item => nativeWorkflowToolNames.has(item.name)).map(item => [item.name, { execute: input => lifecycle.isDisposed() ? { ok: false, error: 'plugin disposed', code: 'plugin-disposed', tool: item.name } : item.execute(input), supportsIdempotency: false, allowAtLeastOnce: nativeWriteTools.has(item.name) }]))
   if (Object.keys(nativeTools).length) dispatcher.registerProvider('native', { label: 'DSH Creative Orchestrator', tools: nativeTools })
-  const registerToolAdapter = (providerId, adapter) => dispatcher.registerProvider(providerId, adapter)
+  const registerToolAdapter = (providerId, adapter) => { if (lifecycle.isDisposed()) throw new Error('plugin disposed'); return dispatcher.registerProvider(providerId, adapter) }
   const createWorker = options => {
+    if (lifecycle.isDisposed()) throw new Error('plugin disposed')
     if (!options || typeof options.workerId !== 'string') throw new TypeError('createWorker requires an explicit workerId')
     if (workers.has(options.workerId)) throw new Error(`worker already exists: ${options.workerId}`)
     const worker = createDurableWorker({ store, ...options, executeStep: dispatcher.executeStep, resumeStep: dispatcher.resumeStep })
@@ -513,13 +468,15 @@ export function apply(ctx, config={}) {
     worker.stop = async () => { await originalStop(); if (workers.get(options.workerId) === worker) workers.delete(options.workerId) }
     return worker
   }
-  const registerRenderer = adapter => { const shape=validateRendererAdapter(adapter); if(!shape.ok) throw new TypeError(shape.errors.join('; ')); if(typeof adapter.id!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(adapter.id)) throw new TypeError('renderer adapter requires a safe id'); rendererRegistry.set(adapter.id,adapter); return { registered:true, id:adapter.id } }
-  const registerRenderResource = options => { if(!rendererRegistry.has(options?.rendererId)) throw new Error('renderer adapter is not registered'); return renderScheduler.registerResource(options) }
+  const registerRenderer = adapter => { if (lifecycle.isDisposed()) throw new Error('plugin disposed'); const shape=validateRendererAdapter(adapter); if(!shape.ok) throw new TypeError(shape.errors.join('; ')); if(typeof adapter.id!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(adapter.id)) throw new TypeError('renderer adapter requires a safe id'); if(rendererRegistry.has(adapter.id)) throw new Error(`renderer id already registered (shadowing refused): ${adapter.id}`); rendererRegistry.set(adapter.id,adapter); return { registered:true, id:adapter.id } }
+  const registerRenderResource = options => { if (lifecycle.isDisposed()) throw new Error('plugin disposed'); if(!rendererRegistry.has(options?.rendererId)) throw new Error('renderer adapter is not registered'); return renderScheduler.registerResource(options) }
+  const panelExec = panelAdapter({ effectcraftJobs: rendererRegistry.get('effectcraft')?.manager, dataRoot: root })
   const createDashboardBridge = () => ({
     getProductionBoard: async ({ limit = 100, status } = {}) => { await ready; const page = await store.listTasksPage({ limit, status: status || null, cursor: 0 }); const records = await Promise.all((page.items || []).map(item => store.getTask(item.id))); return { ...summarizeProductionBoard(records.filter(Boolean)), page: { total: page.total, limit: page.limit, cursor: page.cursor, nextCursor: page.nextCursor, hasMore: page.hasMore } } },
     listProjects: async ({ limit = 100, status } = {}) => { await ready; const rows = await store.listRecords('projects'); return rows.filter(item => !status || item.status === status).sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, Math.max(1, Math.min(100, Number(limit) || 100))).map(item => ({ id:item.id, title:item.title, status:item.status, revision:item.revision, assetCount:(item.assetIds || []).length, updatedAt:item.updatedAt })) },
     listRenderJobs: async ({ limit = 100, projectId, status } = {}) => { await ready; return listRenderJobs(store, { limit, projectId, status }) },
     getTaskEvents: async ({ id, after = 0, limit = 80 } = {}) => { await ready; return replayTaskEvents(store, id, { after, limit }) },
+    panelExecution: panelExec,
   })
   const commonNames = ['creative_setup_status','creative_setup_diagnose','creative_director_plan','creative_studio_director_hub','creative_studio_scene_compose','creative_studio_audio_mix','creative_studio_media_hub','creative_studio_render_hub','creative_micro_shot_plan','creative_sequence_compose','creative_hybrid_3d_popout_compose','creative_project_list','creative_video_timeline_render','creative_render_quality_evaluate']
   const commonNameSet = new Set(commonNames)
@@ -527,7 +484,41 @@ export function apply(ctx, config={}) {
     registrationTracker.recordDefinition(item, { compactDirect: commonNameSet.has(item.name) })
   }
   const byName = new Map(tools.map(item => [item.name, item]))
-  const dispatchGate = createDispatchGate(tools)
+  const dispatchGate = createDispatchGate(tools, { delegatedNames: [...GUIDED_CORE_TOOLS.filter(name => !byName.has(name)), 'creative_catalog_search', 'creative_tool_describe', 'creative_tool_invoke'] })
+  const gatedCache = new Map()
+  const gatedTool = (item) => {
+    if (gatedCache.has(item.name)) return gatedCache.get(item.name)
+    const rawExecute = item.execute
+    const gated = {
+      ...item,
+      execute: async (...args) => {
+        if (lifecycle.isDisposed()) return { ok: false, error: 'plugin disposed', code: 'plugin-disposed', tool: item.name }
+        const startedAt = Date.now()
+        const gateCheck = dispatchGate.check(item.name)
+        if (!gateCheck.ok) return { ok: false, error: 'denied', code: gateCheck.code, tool: item.name }
+        const renderCheck = await renderPrecheck(item.name, args[0] || {}, { dir: join(root, 'thinking'), audit: dispatchGate.gate.audit })
+        if (!renderCheck.ok) return { ok: false, error: 'render denied', code: renderCheck.code, tool: item.name }
+        if (lifecycle.isDisposed()) return { ok: false, error: 'plugin disposed', code: 'plugin-disposed', tool: item.name }
+        try {
+          const out = await runWithExecutionContext(
+            { projectId: args[0]?.projectId || (typeof args[0]?.project === 'string' ? args[0].project : args[0]?.project?.id) || null, taskId: args[0]?.taskId || null, toolName: item.name, authorization: renderCheck.authorization || null },
+            () => rawExecute(...args))
+          const ok = !(out && typeof out === 'object' && out.ok === false)
+          const summary = out && typeof out === 'object'
+            ? String(out.error || out.outputPath || out.status || out.verdict || '').slice(0, 180)
+            : ''
+          recordToolLog({ tool: item.name, status: ok ? 'ok' : 'warn', durationMs: Date.now() - startedAt, summary }, root)
+          return out
+        } catch (execErr) {
+          recordToolLog({ tool: item.name, status: 'error', durationMs: Date.now() - startedAt, summary: execErr?.message || String(execErr) }, root)
+          throw execErr
+        }
+      },
+    }
+    gatedCache.set(item.name, gated)
+    return gated
+  }
+  const publicTools = tools.map(item => gatedTool(item))
   const registerSingleTool = (item, stageLabel = 'B:pluginLifecycle') => {
     const toolName = item?.name || '<unknown>'
     registrationTracker.recordAttempt(toolName, { stage: stageLabel })
@@ -553,41 +544,7 @@ export function apply(ctx, config={}) {
       ctx.logger?.warn?.(`[orchestrator] host ctx.tools.register unavailable while registering ${toolName}`)
     }
     try {
-      const rawExecute = item.execute
-      const wrappedItem = {
-        ...item,
-        execute: async (...args) => {
-          const startedAt = Date.now()
-          const gateCheck = dispatchGate.check(item.name)
-          if (!gateCheck.ok) return { ok: false, error: 'denied', code: gateCheck.code, tool: item.name }
-          const renderCheck = await renderPrecheck(item.name, args[0] || {}, { dir: join(root, 'thinking'), audit: dispatchGate.gate.audit })
-          if (!renderCheck.ok) return { ok: false, error: 'render denied', code: renderCheck.code, tool: item.name }
-          try {
-            const out = await runWithExecutionContext(
-              { projectId: args[0]?.projectId || null, taskId: args[0]?.taskId || null, toolName: item.name, authorization: renderCheck.authorization || null },
-              () => rawExecute(...args))
-            const ok = !(out && typeof out === 'object' && out.ok === false)
-            const summary = out && typeof out === 'object'
-              ? String(out.error || out.outputPath || out.status || out.verdict || '').slice(0, 180)
-              : ''
-            recordToolLog({
-              tool: item.name,
-              status: ok ? 'ok' : 'warn',
-              durationMs: Date.now() - startedAt,
-              summary,
-            }, root)
-            return out
-          } catch (execErr) {
-            recordToolLog({
-              tool: item.name,
-              status: 'error',
-              durationMs: Date.now() - startedAt,
-              summary: execErr?.message || String(execErr),
-            }, root)
-            throw execErr
-          }
-        },
-      }
+      const wrappedItem = gatedTool(item)
       const proxy = lifecycle.registerTool(wrappedItem)
       const hostInfo = proxy?._hostRegistration || { hostRegistered: false, disposerReturned: false }
       registrationTracker.recordSuccess(item.name, hostInfo)
@@ -606,7 +563,6 @@ export function apply(ctx, config={}) {
   }
   let toolsToRegister = tools
   if (toolSurface === 'guided') {
-    // 8 local tools; 9th in dsh-atomstudy
     const localCoreNames = GUIDED_CORE_TOOLS.filter(name => byName.has(name))
     const delegatedCoreNames = GUIDED_CORE_TOOLS.filter(name => !byName.has(name))
     if (delegatedCoreNames.length) ctx.logger?.info?.(`[orchestrator] guided core tools delegated to sibling plugins: ${delegatedCoreNames.join(', ')}`)
@@ -621,7 +577,30 @@ export function apply(ctx, config={}) {
       if (!commonNameSet.has(item.name)) registrationTracker.recordSkipped(item.name, 'compact-surface-on-demand')
     }
   }
-  for (const item of toolsToRegister) registerSingleTool(item, 'B:pluginLifecycle')
+  // does not prove loaded-code identity
+  const integrityRecheck = verifyPluginLoadIntegrity({
+    pluginRoot: dirname(fileURLToPath(import.meta.url)),
+    inventoryPath: integrityCfg.inventoryPath || null,
+    expectedDigest: integrityCfg.expectedDigest || null,
+  })
+  if (!integrityRecheck.ok || integrityRecheck.inventoryDigest !== integrity.inventoryDigest) {
+    ctx.logger?.error?.(`[creative-orchestrator] integrity recheck failed (${integrityRecheck.code})`)
+    lifecycle.dispose()
+    return { registered: false, integrity: integrityRecheck, tools: [], code: 'integrity-recheck-failed', getToolRegistrationReport, dispose: () => {} }
+  }
+  const seenToolNames = new Set()
+  let registrationFailure = null
+  for (const item of toolsToRegister) {
+    const normalizedName = item.name.trim().toLowerCase().replace(/-/g, '_')
+    if (seenToolNames.has(normalizedName)) { registrationFailure = `duplicate-tool-name:${item.name}`; break }
+    seenToolNames.add(normalizedName)
+    if (!registerSingleTool(item, 'B:pluginLifecycle')) { registrationFailure = `host-register-failed:${item.name}`; break }
+  }
+  if (registrationFailure) {
+    ctx.logger?.error?.(`[creative-orchestrator] registration rolled back (${registrationFailure})`)
+    lifecycle.dispose()
+    return { registered: false, integrity, tools: [], code: 'registration-rolled-back', reason: registrationFailure, getToolRegistrationReport, dispose: () => {} }
+  }
   if (toolSurface === 'compact') {
     for (const metaName of ['creative_catalog_search', 'creative_tool_describe', 'creative_tool_invoke']) {
       if (!lifecycle.hasTool(metaName)) {
@@ -675,7 +654,6 @@ export function apply(ctx, config={}) {
     })
     if (typeof disposeContext === 'function') lifecycle.addDisposer(disposeContext)
   }
-
   let webUiServer = null
   const webUiReady = (async () => {
     if (activeConfig.enableWebUI === false) return getWebUiStatus()
@@ -716,11 +694,10 @@ export function apply(ctx, config={}) {
     return getWebUiStatus()
   })()
   lifecycle.addDisposer(() => { try { webUiServer?.close?.() } catch {} })
-
   if (typeof ctx.inject === 'function') {
     ctx.inject(['connection'], (sctx) => {
       if (lifecycle.isDisposed() || typeof sctx?.connection?.fetch?.register !== 'function') return
-      const routes = [
+            const routes = [
         {
           path: '/api/dsh-creative-orchestrator/webui',
           methods: ['GET'],
@@ -752,7 +729,7 @@ export function apply(ctx, config={}) {
           fetch: async () => {
             const st = await webUiReady
             if (!st.ok || !st.url) return new Response('', { status: 404 })
-            const upstream = await fetch(`${st.url}assets/themes/nachoneko/characters/assistant-portrait.webp`)
+            const upstream = await hostProxyFetch(st, 'assets/themes/nachoneko/characters/assistant-portrait.webp')
             return new Response(upstream.body, { status: upstream.status, headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=3600' } })
           },
         },
@@ -768,7 +745,7 @@ export function apply(ctx, config={}) {
                 headers: { 'content-type': 'application/json; charset=utf-8' },
               })
             }
-            const upstream = await fetch(st.url)
+            const upstream = await hostProxyFetch(st, '')
             const rawBody = await upstream.text()
             const body = rawBody.replaceAll('/assets/themes/nachoneko/', '/api/dsh-creative-orchestrator/asset?file=')
             return new Response(body, { status: upstream.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
@@ -786,7 +763,7 @@ export function apply(ctx, config={}) {
             const headers = {}
             const range = request.headers?.get?.('range')
             if (range) headers.range = range
-            const upstream = await fetch(`${st.url}assets/themes/nachoneko/${file.split('/').map(encodeURIComponent).join('/')}`, { headers })
+            const upstream = await hostProxyFetch(st, `assets/themes/nachoneko/${file.split('/').map(encodeURIComponent).join('/')}`, { headers })
             const resHeaders = new Headers()
             for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'cache-control']) {
               const v = upstream.headers.get(k)
@@ -802,7 +779,7 @@ export function apply(ctx, config={}) {
           fetch: async () => {
             const st = await webUiReady
             if (!st.url) return new Response(JSON.stringify({ ok: false, error: 'Web UI disabled' }), { status: 503, headers: { 'content-type': 'application/json; charset=utf-8' } })
-            const upstream = await fetch(`${st.url}api/studio/diagnostics`)
+            const upstream = await hostProxyFetch(st, 'api/studio/diagnostics')
             const text = await upstream.text()
             return new Response(text, { status: upstream.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
           },
@@ -829,7 +806,7 @@ export function apply(ctx, config={}) {
             } catch {
               return new Response(JSON.stringify({ ok: false, error: 'forbidden endpoint' }), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8' } })
             }
-            const upstream = await fetch(targetUrl.toString())
+            const upstream = await hostProxyFetch(st, `${targetUrl.pathname}${targetUrl.search}`)
             const text = await upstream.text()
             return new Response(text, { status: upstream.status, headers: { 'content-type': upstream.headers.get('content-type') || 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
           },
@@ -839,9 +816,8 @@ export function apply(ctx, config={}) {
       lifecycle.addDisposer(() => { for (const d of disposers) d() })
     })
   }
-
   ctx.logger?.info?.(`[creative-orchestrator] ready (${toolsToRegister.length} tools; surface=${toolSurface}); dataRoot=${root}`)
-  const api = { store, tools, config: activeConfig, dynamicConfig, lifecycle, ready, webUiReady, getWebUiStatus, getToolRegistrationReport, buildToolIdentityTable: () => registrationTracker.buildToolIdentityTable(), setSessionVisibility: (obs) => registrationTracker.setSessionVisibility(obs), registerRenderer, registerRenderResource, renderScheduler, rendererRegistry, registerToolAdapter, dispatcher, externalProviders, registerExternalSecretProvider, createWorker, createDashboardBridge, updater, getWorkersStatus: () => [...workers.values()].map(worker => worker.status), dispose: () => lifecycle.dispose() }
+  const api = { registered: true, integrity, store, tools: publicTools, config: activeConfig, dynamicConfig, lifecycle, ready, webUiReady, getWebUiStatus, getToolRegistrationReport, buildToolIdentityTable: () => registrationTracker.buildToolIdentityTable(), setSessionVisibility: (obs) => registrationTracker.setSessionVisibility(obs), registerRenderer, registerRenderResource, renderScheduler, rendererRegistry, registerToolAdapter, dispatcher, externalProviders, registerExternalSecretProvider, createWorker, createDashboardBridge, panelExecution: panelExec, updater, getWorkersStatus: () => [...workers.values()].map(worker => worker.status), dispose: () => lifecycle.dispose() }
   if (ctx && typeof ctx === "object") {
     ACTIVE_ORCHESTRATORS.set(ctx, api)
     lifecycle.addDisposer(() => {

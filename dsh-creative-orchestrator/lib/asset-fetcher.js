@@ -214,13 +214,16 @@ export async function fetchPublicAssetToMediaRoot({
   returnDataUri = true,
   timeoutMs = 20000,
   maxRedirects = 5,
-  fetchImpl = globalThis.fetch,
-  lookupFn = lookup,
-  enforceDns = fetchImpl === globalThis.fetch,
   allowProxyFakeIp = false,
 } = {}) {
+  // R14-03: no production transport injection seam. Transport is always
+  // the DNS-pinned internal fetch; DNS enforcement is unconditional.
+  const lookupFn = lookup
+  const enforceDns = true
   const fakeIpEnabled = Boolean(allowProxyFakeIp)
-  let { parsed: currentUrl, pinned } = await validateAndPinPublicUrl(url, { lookupFn, enforceDns, allowProxyFakeIp: fakeIpEnabled })
+  // Hostname/scheme validation first (no DNS, no connection), then
+  // mediaRoots containment, then unconditional DNS pinning before mkdir.
+  await validateAndPinPublicUrl(url, { lookupFn, enforceDns: false, allowProxyFakeIp: fakeIpEnabled })
 
   const roots = Array.isArray(allowedRoots) ? allowedRoots.filter(Boolean) : []
   if (!roots.length) {
@@ -241,6 +244,7 @@ export async function fetchPublicAssetToMediaRoot({
   if (!canonRoots.some(r => r && inside(r, targetDir)) && !resolvedRoots.some(r => inside(r, targetDir))) {
     throw new Error(`outputDir escapes configured mediaRoots: ${targetDir}`)
   }
+  let { parsed: currentUrl, pinned } = await validateAndPinPublicUrl(url, { lookupFn, enforceDns, allowProxyFakeIp: fakeIpEnabled })
   await mkdir(targetDir, { recursive: true })
   const canonDir = await realpath(targetDir)
   if (!canonRoots.some(r => r && inside(r, canonDir))) {
@@ -250,16 +254,9 @@ export async function fetchPublicAssetToMediaRoot({
   const boundedTimeout = Math.max(2000, Math.min(60000, Number.isFinite(Number(timeoutMs)) ? Number(timeoutMs) : 20000))
   const redirectCap = Math.max(0, Math.min(10, Number.isFinite(Number(maxRedirects)) ? Math.trunc(Number(maxRedirects)) : 5))
   const boundedMaxBytes = Math.max(1, Math.min(200 * 1024 * 1024, Number.isFinite(Number(maxBytes)) ? Math.trunc(Number(maxBytes)) : 10 * 1024 * 1024))
-  const usePinnedTransport = fetchImpl === globalThis.fetch
   let res = null
   for (let hop = 0; hop <= redirectCap; hop++) {
-    res = usePinnedTransport
-      ? await pinnedHttpFetch(currentUrl, pinned, boundedTimeout)
-      : await fetchImpl(currentUrl.toString(), {
-          redirect: 'manual',
-          signal: AbortSignal.timeout(boundedTimeout),
-          headers: { 'user-agent': 'DSH-Ultimate-AssetFetcher/3.0' },
-        })
+    res = await pinnedHttpFetch(currentUrl, pinned, boundedTimeout)
     if (REDIRECT_STATUSES.has(res.status)) {
       res.nodeStream?.resume?.()
       const location = res.headers?.get?.('location')

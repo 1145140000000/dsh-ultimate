@@ -1,4 +1,7 @@
 import { buildAudioMotionPlan } from './audio-motion-director.js'
+import { evaluateDirectorAssetGate } from './director-anchor-consumption.js'
+import { computePacketDigest } from './packet-render-continuity.js'
+export { assertPacketCandidateSelectable, classifyDirectorAsset } from './director-anchor-consumption.js'
 
 const cap = (value, max = 5000) => String(value ?? '').slice(0, max)
 const finite = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback
@@ -724,44 +727,62 @@ function directorTokens(value) {
 }
 
 /** Match only against caller-supplied asset metadata; no unseen media is inferred. */
-export function matchDirectorShotsToAssets(plan, assets = []) {
+export function matchDirectorShotsToAssets(plan, assets = [], options = {}) {
   if (!Array.isArray(plan?.shots) || !Array.isArray(assets)) throw new TypeError('plan.shots and assets must be arrays')
-  const catalog = assets.filter(asset => asset && typeof asset.id === 'string' && asset.id.trim()).slice(0, 2000).map(asset => ({
+  const validAssets = assets.filter(asset => asset && typeof asset.id === 'string' && asset.id.trim()).slice(0, 2000)
+  const gate = evaluateDirectorAssetGate(validAssets, options?.anchorGate ?? null)
+  const catalog = validAssets.map(asset => ({
     id: asset.id, kind: ['video', 'image'].includes(asset.kind) ? asset.kind : 'unknown',
     title: cap(asset.title || asset.id, 180), tags: Array.isArray(asset.tags) ? asset.tags.filter(x => typeof x === 'string').slice(0, 40) : [],
     description: cap(asset.description || '', 500), durationSec: Number.isFinite(asset.durationSec) ? asset.durationSec : null,
     uri: cap(asset.uri || '', 2048), license: cap(asset.license || '', 500),
+    contentDigest: /^[0-9a-f]{64}$/i.test(String(asset.contentVerification?.verifiedDigest || '').replace(/^sha256:/i, ''))
+      ? String(asset.contentVerification.verifiedDigest).replace(/^sha256:/i, '').toLowerCase()
+      : (/^[0-9a-f]{64}$/i.test(String(asset.contentHash || '').replace(/^sha256:/i, ''))
+        ? String(asset.contentHash).replace(/^sha256:/i, '').toLowerCase() : null),
   }))
   const matches = plan.shots.map(shot => {
     const queryTokens = new Set(directorTokens([shot.title, shot.purpose, shot.visualMetaphor].join(' ')))
-    const ranked = catalog.map(asset => {
+    const scored = catalog.map(asset => {
       const metadata = new Set(directorTokens([asset.title, asset.description, ...asset.tags].join(' ')))
       const overlap = [...queryTokens].filter(token => metadata.has(token))
       const tagOverlap = asset.tags.filter(tag => queryTokens.has(tag.toLocaleLowerCase()))
       const score = queryTokens.size ? overlap.length / queryTokens.size : 0
-      return { assetId: asset.id, kind: asset.kind, title: asset.title, score: Number(score.toFixed(3)), matchedTerms: overlap.slice(0, 12), matchedTags: tagOverlap, license: asset.license || null, uri: asset.uri || null }
-    }).filter(item => item.score > 0).sort((a, b) => b.score - a.score || a.assetId.localeCompare(b.assetId)).slice(0, 5)
-    return { shotId: shot.id, title: shot.title, queryTerms: [...queryTokens].slice(0, 24), candidates: ranked, status: ranked.length ? 'candidates-require-human-selection' : 'no-evidence-match', autoBound: false }
+      const g = gate.perAsset[asset.id] || {}
+      return { assetId: asset.id, kind: asset.kind, title: asset.title, score: Number(score.toFixed(3)), matchedTerms: overlap.slice(0, 12), matchedTags: tagOverlap, license: asset.license || null, uri: asset.uri || null, contentDigest: asset.contentDigest || null, assetClass: g.assetClass || 'unclassified', gateOutcome: g.outcome || 'blocked', plateDigest: g.plateDigest || null, contentBinding: g.contentBinding || null, selectable: g.selectable === true, gateReasons: g.reasons || [] }
+    }).filter(item => item.score > 0).sort((a, b) => b.score - a.score || a.assetId.localeCompare(b.assetId))
+    // Blocked candidates never enter the selectable collection and are
+    // never a fallback; excludedCandidates is audit/explainability only.
+    const ranked = scored.filter(item => item.selectable).slice(0, 5)
+    const excludedCandidates = scored.filter(item => !item.selectable).slice(0, 5)
+      .map(item => ({ ...item, selectable: false, nonSelectableReason: 'anchor-gate-excluded' }))
+    return { shotId: shot.id, title: shot.title, queryTerms: [...queryTokens].slice(0, 24), candidates: ranked, excludedCandidates, status: ranked.length ? 'candidates-require-human-selection' : excludedCandidates.length ? 'all-matches-blocked-by-anchor-gate' : 'no-evidence-match', autoBound: false }
   })
-  return { schemaVersion: 1, source: 'caller-supplied-asset-metadata-only', assetCount: catalog.length, shotCount: matches.length, matches, automaticAssetSelection: false, note: '候选只基于素材元数据词项重合；不代表模型看过素材内容、授权已获批准或镜头语义已匹配。' }
+  return { schemaVersion: 1, source: 'caller-supplied-asset-metadata-only', assetCount: catalog.length, shotCount: matches.length, matches, automaticAssetSelection: false, gateMode: gate.gateMode, anchorCoverage: gate.anchorCoverage, assetYield: gate.assetYield, note: '候选只基于素材元数据词项重合；不代表模型看过素材内容、授权已获批准或镜头语义已匹配。blocked 候选只进 excludedCandidates（不可选、无回退）。' }
 }
 
 export function buildDirectorProductionPacket(plan, assets = [], options = {}) {
-  const matching = matchDirectorShotsToAssets(plan, assets)
+  const matching = matchDirectorShotsToAssets(plan, assets, options)
   const unresolved = matching.matches.filter(item => item.candidates.length === 0).map(item => item.shotId)
   const pendingSelection = matching.matches.filter(item => item.candidates.length > 0).map(item => item.shotId)
+  const anchorBlockedShots = matching.matches.filter(item => item.excludedCandidates.length > 0).map(item => item.shotId)
   const visualDiversity = auditDirectorVisualDiversity(plan.shots)
-  return {
+  const packet = {
     schemaVersion: 2, planTitle: plan.title, rendererContract: plan.rendererContract,
-    shotCards: plan.shots.map(shot => ({ ...shot, assetCandidates: matching.matches.find(row => row.shotId === shot.id)?.candidates || [], assetBinding: null, status: 'awaiting-asset-selection' })),
+    gateMode: matching.gateMode, anchorCoverage: matching.anchorCoverage, assetYield: matching.assetYield,
+    shotCards: plan.shots.map(shot => ({ ...shot, assetCandidates: matching.matches.find(row => row.shotId === shot.id)?.candidates || [], excludedCandidates: matching.matches.find(row => row.shotId === shot.id)?.excludedCandidates || [], assetBinding: null, status: 'awaiting-asset-selection' })),
     visualDiversity,
     renderDirectives: { consumePerShotVisualGrammar: true, enforceVisualChangePlan: true, rejectUnreviewedRepeatedBackground: true, note: '这些是制作约束；当前包不声称已对渲染像素执行视觉检查。' },
     audioPlan: plan.audioPlan, vocalPlan: options?.vocalPlan || { mode: 'none', hasVocals: false, label: '无人声器乐版', declarationComplete: true }, musicSections: plan.musicSections, workSegments: plan.workSegments,
     gates: plan.productionGates?.gates || [],
-    readiness: { totalShots: plan.shots.length, candidatesAvailable: pendingSelection.length, noMetadataMatch: unresolved.length, visualDiversityVerdict: visualDiversity.verdict, readyForTimelineAssembly: false, reason: visualDiversity.verdict === 'fail' ? 'visual-diversity-gate-failed' : 'all-shot-assets-require-explicit-selection-and-license-review' },
-    nextActions: [...(visualDiversity.issues.length ? ['先修复视觉多样性门禁：' + visualDiversity.issues.map(item => item.code).join(', ')] : []), ...(unresolved.length ? ['为无元数据匹配的镜头补充素材或人工指定素材'] : []), ...(pendingSelection.length ? ['人工选择每个镜头素材并核对授权、时长和入出点'] : []), '制作首镜样片并绑定渲染版本，等待用户明确批准后再量产'],
-    claims: { assetsViewed: false, licenseApproved: false, timelineAssembled: false, renderExecuted: false },
+    readiness: { totalShots: plan.shots.length, candidatesAvailable: pendingSelection.length, noMetadataMatch: unresolved.length, anchorBlockedShots: anchorBlockedShots.length, blockedAnchors: matching.anchorCoverage.blockedAnchors, authorizedAnchors: matching.anchorCoverage.authorizedAnchors, gateMode: matching.gateMode, visualDiversityVerdict: visualDiversity.verdict, readyForTimelineAssembly: false, reason: visualDiversity.verdict === 'fail' ? 'visual-diversity-gate-failed' : matching.gateMode !== 'gate' ? 'legacy-uncovered-no-anchor-gate-evidence' : 'all-shot-assets-require-explicit-selection-and-license-review' },
+    nextActions: [...(visualDiversity.issues.length ? ['先修复视觉多样性门禁：' + visualDiversity.issues.map(item => item.code).join(', ')] : []), ...(anchorBlockedShots.length ? ['anchor 门禁已排除 ' + matching.anchorCoverage.blockedAnchors + ' 个候选（excludedCandidates 不可选、无回退）；补静帧审查/同意证据后重建生产卡'] : []), ...(unresolved.length ? ['为无元数据匹配的镜头补充素材或人工指定素材'] : []), ...(pendingSelection.length ? ['人工选择每个镜头素材并核对授权、时长和入出点'] : []), '制作首镜样片并绑定渲染版本，等待用户明确批准后再量产'],
+    claims: { assetsViewed: false, licenseApproved: false, timelineAssembled: false, renderExecuted: false, anchorGateEnforced: matching.gateMode === 'gate', packetEligibilityIsPerpetualAuthorization: false },
   }
+  // Round 23: packet identity binds authorized candidate references
+  // incl. verified content identity; any mutation changes the digest.
+  packet.packetDigest = computePacketDigest(packet)
+  return packet
 }
 
 

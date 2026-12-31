@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { validateExternalServiceEndpoint } from './external-runtime.js'
+import { guardedFetchAdapter } from './egress-guard.js'
 
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 const SAFE_LOCAL_HOST = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\]|::1)$/i
@@ -24,8 +25,10 @@ function boundedJson(response, text) {
   return data
 }
 
-export function createExternalProviderClient({ fetchImpl = globalThis.fetch, timeoutMs = 30_000, secretProvider = null } = {}) {
-  if (typeof fetchImpl !== 'function') throw new TypeError('fetch implementation is required')
+export function createExternalProviderClient({ fetchImpl = null, timeoutMs = 30_000, secretProvider = null } = {}) {
+  // Default transport (Round 13): guarded egress; injected fetchImpl is a test seam only.
+  // allowPrivateNetwork: endpointFor() already refuses non-loopback unless allowRemote.
+  if (!fetchImpl) fetchImpl = guardedFetchAdapter({ purpose: 'external-provider', allowPrivateNetwork: true, privateOnlyLoopback: true, allowHttp: true, timeoutMs: 600_000, maxBodyBytes: MAX_RESPONSE_BYTES })
   const timeout = Math.max(500, Math.min(10 * 60_000, Number(timeoutMs) || 30_000))
 
   async function request(url, { method = 'GET', body, headers = {}, signal, timeoutMs: requestTimeout } = {}) {
