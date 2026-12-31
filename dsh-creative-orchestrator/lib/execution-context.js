@@ -19,6 +19,19 @@ const completed = new Set()
 export const sideEffectAudit = []
 const recordSideEffect = ev => { sideEffectAudit.push(ev); if (sideEffectAudit.length > 500) sideEffectAudit.splice(0, sideEffectAudit.length - 500) }
 export function issueAuthorizationId() { return `auth-${BOOT_ID.slice(5)}-${randomBytes(12).toString('hex')}` }
+// R14-04 opaque capability: only objects minted by issueAuthorization()
+// (renderPrecheck / resume revalidation / WebUI route policy) are branded
+// in this private WeakSet. A plain/spread/serialized object carrying a
+// real authorizationId is a forgery and is denied at the boundary.
+const brandedAuthorizations = new WeakSet()
+export function issueAuthorization(fields = {}) {
+  const auth = Object.freeze({ authorizationId: issueAuthorizationId(), bootId: BOOT_ID, issuedAt: Date.now(), ...fields })
+  brandedAuthorizations.add(auth)
+  return auth
+}
+export function isBrandedAuthorization(auth) {
+  return Boolean(auth && typeof auth === 'object' && brandedAuthorizations.has(auth))
+}
 export function revokeAuthorization(authorizationId) {
   if (authorizationId) revoked.add(String(authorizationId))
   return { ok: true, revoked: revoked.size }
@@ -81,6 +94,21 @@ export function assertRenderSideEffect(toolName, { audit = null, now = Date.now 
     log('render_denied', 'deny', 'legacy-not-allowlisted')
     return { ok: false, code: 'legacy-not-allowlisted', policy: 'legacy', context: ctx }
   }
+  if (!isBrandedAuthorization(auth)) {
+    log('render_denied', 'deny', 'authorization-unbranded')
+    return { ok: false, code: 'authorization-unbranded', policy: auth.policy || null, context: ctx }
+  }
+  // R14-05 ALS binding: context dimensions must match the authorization.
+  // R15-05: a bound dimension must be present AND equal; omitting it
+  // in the consuming context is substitution, not a match.
+  if (auth.taskId && String(ctx?.taskId ?? '') !== String(auth.taskId)) {
+    log('render_denied', 'deny', 'authorization-task-mismatch')
+    return { ok: false, code: 'authorization-task-mismatch', policy: auth.policy, context: ctx }
+  }
+  if (auth.purpose && String(ctx?.purpose ?? '') !== String(auth.purpose)) {
+    log('render_denied', 'deny', 'authorization-purpose-mismatch')
+    return { ok: false, code: 'authorization-purpose-mismatch', policy: auth.policy, context: ctx }
+  }
   if (auth.policy === 'legacy_unplanned' || auth.policy === 'legacy_allowlisted') {
     // Legacy authorization is only valid if it was issued against a
     // matching, unexpired allowlist entry.
@@ -120,7 +148,7 @@ export function assertRenderSideEffect(toolName, { audit = null, now = Date.now 
       log('render_denied', 'deny', `authorization-state-${auth.state || 'unknown'}`)
       return { ok: false, code: `authorization-state-${auth.state || 'unknown'}`, policy: 'required', context: ctx }
     }
-    if (ctx?.projectId && auth.projectId && String(ctx.projectId) !== String(auth.projectId)) {
+    if (auth.projectId && String(ctx?.projectId ?? '') !== String(auth.projectId)) {
       log('render_denied', 'deny', 'authorization-project-mismatch')
       return { ok: false, code: 'authorization-project-mismatch', policy: 'required', context: ctx }
     }

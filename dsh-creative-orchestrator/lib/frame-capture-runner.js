@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { createConnection } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
+import { guardedFetchAdapter } from './egress-guard.js'
 
 const MAX_TOTAL_FRAMES = 18000
 const UNSAFE_FFMPEG_ARG_RE = /[\0\r\n;]/
@@ -499,7 +500,7 @@ export async function captureFramesViaCdp(spec, { probeOnly = false } = {}) {
 
   try {
     const { port } = await waitForDevToolsPort(proc)
-    const listRes = await fetch(`http://127.0.0.1:${port}/json/list`)
+    const listRes = await guardedFetchAdapter({ purpose: 'cdp:frame-capture-discovery', allowPrivateNetwork: true, privateOnlyLoopback: true, allowHttp: true, timeoutMs: 5000, maxBodyBytes: 1024 * 1024 })(`http://127.0.0.1:${port}/json/list`, { redirect: 'error' })
     if (!listRes.ok) throw new Error(`CDP /json/list HTTP ${listRes.status}`)
     const targets = await listRes.json()
     const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl) || targets[0]
