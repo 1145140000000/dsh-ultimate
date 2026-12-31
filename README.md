@@ -12,7 +12,7 @@
 
 | 包 | 作用 | 规模 |
 | --- | --- | --- |
-| `dsh-creative-orchestrator` | 任务/时间线/渲染/音频/质检总控层与 Web 工作台、`dsh-studio` CLI | 269 个已注册工具（`studio` 模式），`guided` 模式暴露精简入口 |
+| `dsh-creative-orchestrator` | 任务/时间线/渲染/音频/质检总控层与 Web 工作台、`dsh-studio` CLI | 270 个已注册工具（`studio` 模式），`guided` 模式暴露精简入口 |
 | `dsh-svg-motion` | 设计与动效技能注入、分镜/风格/转场/评审工具、风格预设库 | 26 种视觉风格 · 13 转场 · 4 节奏；6 类聊天 UI 主题 |
 | `dsh-atomstudy` | 参考视频风格蒸馏、14 维评审、抽帧与隧道状态 | 关联视频节奏/色板实测 |
 | `engine/dsh-audio-engine` | 音频节拍与特征分析引擎（WAV 等） | 独立 Node 包 |
@@ -101,7 +101,7 @@ node examples/quickstart-check.mjs
 3. 使用 `creative_studio_audio_mix` 分析与混合音频；
 4. 使用 `creative_studio_render_hub` 预检并渲染，最终用 `auditVideoFileFrames` 全时长验收。
 
-所有 269 个工具在 `studio` 模式下可见；在 `guided` 模式下仅保留 9 个核心入口以减少上下文开销。
+所有 270 个工具在 `studio` 模式下可见；在 `guided` 模式下仅保留 9 个核心入口以减少上下文开销。
 
 ## 离线与 Three.js 策略
 
