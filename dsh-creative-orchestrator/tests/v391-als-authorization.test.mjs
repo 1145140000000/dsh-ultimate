@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runWithExecutionContext, assertRenderSideEffect, getExecutionContext } from '../lib/execution-context.js'
+import { runWithExecutionContext, assertRenderSideEffect, getExecutionContext, issueAuthorization } from '../lib/execution-context.js'
 import { renderPrecheck, createCompactMetaTools } from '../lib/compact-gateway.js'
 import { createToolGateway } from '../lib/tool-taxonomy.js'
 import { saveThinkingManifest } from '../lib/thinking-flow.js'
@@ -19,7 +19,7 @@ test('v391 ALS: side effect needs valid authorization or explicit legacy allowli
   assert.ok(audit.some(e => e.action === 'legacy_allowlisted_render' && e.reasonCode === 'no-execution-context'))
   assert.equal(assertRenderSideEffect('unknown-boundary', { audit }).code, 'legacy-not-allowlisted')
 
-  const approved = { policy: 'required', projectId: 'p1', state: 'approved', issuedAt: Date.now() }
+  const approved = issueAuthorization({ policy: 'required', projectId: 'p1', state: 'approved', issuedAt: Date.now() })
   await runWithExecutionContext({ projectId: 'p1', taskId: 't1', authorization: approved }, async () => {
     assert.equal(getExecutionContext().taskId, 't1')
     const ok = assertRenderSideEffect('render-executor', { audit })
@@ -30,10 +30,10 @@ test('v391 ALS: side effect needs valid authorization or explicit legacy allowli
   assert.equal(getExecutionContext(), null)
 
   // Stale state and expired authorization deny, never downgrade to legacy.
-  await runWithExecutionContext({ projectId: 'p1', authorization: { ...approved, state: 'stale' } }, async () => {
+  await runWithExecutionContext({ projectId: 'p1', authorization: issueAuthorization({ policy: 'required', projectId: 'p1', state: 'stale' }) }, async () => {
     assert.equal(assertRenderSideEffect('render-executor', { audit }).ok, false)
   })
-  await runWithExecutionContext({ projectId: 'p1', authorization: { ...approved, expiresAt: Date.now() - 1 } }, async () => {
+  await runWithExecutionContext({ projectId: 'p1', authorization: issueAuthorization({ policy: 'required', projectId: 'p1', state: 'approved', expiresAt: Date.now() - 1 }) }, async () => {
     assert.equal(assertRenderSideEffect('render-executor', { audit }).code, 'authorization-expired')
   })
   // Authorization issued for another project denies.
@@ -103,7 +103,7 @@ test('v391 task-level activation does not leak across tasks', () => {
 
 test('v391 revocation and task-close: revoked authorization and closed task deny', async () => {
   const { revokeAuthorization } = await import('../lib/execution-context.js')
-  const auth = { authorizationId: 'auth-test-revoke', policy: 'required', projectId: 'p1', state: 'approved' }
+  const auth = issueAuthorization({ authorizationId: 'auth-test-revoke', policy: 'required', projectId: 'p1', state: 'approved' })
   await runWithExecutionContext({ projectId: 'p1', authorization: auth }, async () => {
     assert.equal(assertRenderSideEffect('render-executor', { audit: [] }).ok, true)
     revokeAuthorization('auth-test-revoke')

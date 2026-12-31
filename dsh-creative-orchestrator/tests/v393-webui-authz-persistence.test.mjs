@@ -86,7 +86,7 @@ test('v393 resume: boot mismatch revalidates and reissues; revoked/completed/mis
   // Old-boot authorization cannot be used directly at the boundary.
   const oldBoot = { ...check.authorization, bootId: 'boot-previous' }
   await runWithExecutionContext({ projectId: 'p1', authorization: oldBoot }, async () => {
-    assert.equal(assertRenderSideEffect('render-executor', { audit: [] }).code, 'authorization-boot-mismatch')
+    assert.equal(assertRenderSideEffect('render-executor', { audit: [] }).code, 'authorization-unbranded') // R14: spread copy is a forgery; resume re-brands after revalidation
   })
   // Resume revalidates manifest+hash and reissues under current boot.
   const resumed = await resumeAuthorization(oldBoot, { dir, inputsHash: 'hash-1', audit: [] })
