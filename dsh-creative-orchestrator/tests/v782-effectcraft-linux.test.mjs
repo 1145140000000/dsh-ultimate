@@ -1,0 +1,8 @@
+import assert from 'node:assert/strict'
+import { EFFECTCRAFT_CATEGORIES, EFFECTCRAFT_GOLDEN_EVIDENCE, routeEffectCraft, detectLinuxAdapter, translateRecipeToJsx } from '../lib/effectcraft-backend.js'
+let n=0; const t=(name,fn)=>{fn();n++;console.log('[PASS] '+name)}
+t('four categories golden verified enabled',()=>{ for(const c of ['glow','particles','text-animation','transition-mask']){ assert.equal(EFFECTCRAFT_CATEGORIES[c].verified,true); assert.equal(routeEffectCraft({category:c}).backend,'effectcraft'); assert.ok(EFFECTCRAFT_GOLDEN_EVIDENCE[c].frames===30) } })
+t('cjk and determinism evidence',()=>{ assert.equal(EFFECTCRAFT_GOLDEN_EVIDENCE['text-animation'].cjkTextRendered,true); assert.equal(EFFECTCRAFT_GOLDEN_EVIDENCE.particles.deterministicByteIdentical,true) })
+t('linux adapter registry',()=>{ assert.equal(detectLinuxAdapter({platform:'win32'}).status,'unsupported-platform'); const m=detectLinuxAdapter({platform:'linux'}); assert.equal(m.status,'missing'); assert.match(m.guidance,/no auto-download/); assert.equal(detectLinuxAdapter({platform:'linux',binaryPath:'/opt/ec',version:'0.28.0'}).status,'version-drift'); assert.equal(detectLinuxAdapter({platform:'linux',binaryPath:'/opt/ec',version:'0.27.0'}).status,'ready') })
+t('recipe translator jsx',()=>{ const r=translateRecipeToJsx({category:'text-animation',text:'中文"注入',width:640,height:360}); assert.equal(r.ok,true); assert.match(r.jsx,/addComp/); assert.ok(!r.jsx.includes('中文"')); assert.equal(translateRecipeToJsx({category:'particles'}).ok,true); assert.equal(translateRecipeToJsx({category:'nope'}).ok,false) })
+console.log(n+' passed')
