@@ -52,17 +52,7 @@ export const GENRE_ASL_REFERENCES = Object.freeze({
   }),
 })
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function round2(n) {
-  return Math.round(n * 100) / 100
-}
-
-function round3(n) {
-  return Math.round(n * 1000) / 1000
-}
+import { isPlainObject, round2, round3 } from './core/spec-engine.js'
 
 export function sanitizeMontageParam(raw, maxLen = 120) {
   return String(raw ?? '')

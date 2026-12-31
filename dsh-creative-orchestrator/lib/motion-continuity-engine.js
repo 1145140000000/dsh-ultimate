@@ -8,20 +8,7 @@
  *   - `Video_1797056975006_828.mp4`: static_pct=1.4%, max_static_hold=0.33s, micro_drift_p20=0.67, zoom_radial_p90=1.72
  */
 
-function finiteNum(val, fallback = 0) {
-  const n = Number(val)
-  return Number.isFinite(n) ? n : fallback
-}
-
-function clamp(val, min, max) {
-  const n = Number(val)
-  if (n === Infinity) return max
-  if (n === -Infinity) return min
-  if (!Number.isFinite(n)) return min
-  if (n < min) return min
-  if (n > max) return max
-  return n
-}
+import { clampInf as clamp, finiteNum } from './core/spec-engine.js'
 
 export const MOTION_CONTINUITY_PROFILES = Object.freeze({
   'kinetic-whip-cut': Object.freeze({

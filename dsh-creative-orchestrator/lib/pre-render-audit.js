@@ -3,6 +3,7 @@ import { createHash as _praCreateHash } from 'node:crypto'
 import { renderOverlapContactSheet } from './sequence-composer.js'
 import { TRUST_LEVELS, isTrustedEvidence, wrapEvidence } from './evidence-trust.js'
 import { _sealRuntimeEvidence } from './internal/evidence-seal.js'
+import { sanitizeNumber } from './core/spec-engine.js'
 import {
   auditAestheticAntiPatterns,
   evaluateSoftMotionDiagnostics,
@@ -19,7 +20,7 @@ import {
  * - Deterministic fixSuggestions with coordinate deltas
  */
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(Number(v)) ? Number(v) : lo))
+const clamp = (v, lo, hi) => sanitizeNumber(v, { fallback: lo, min: lo, max: hi })
 
 export function parseHexRgb(hex) {
   const raw = String(hex || '').trim()

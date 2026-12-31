@@ -40,12 +40,8 @@ const ENVELOPE_FIELDS = Object.freeze([
   'lineageRoots', 'nonClaims', 'maxPurpose', 'statusGeneration',
   'envelopeDigest'])
 
-export function canonicalJson(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canonicalJson).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canonicalJson(v[k])).join(',') + '}'
-}
+import { canonicalJson } from './core/spec-engine.js'
+export { canonicalJson }
 export const digestOf = v =>
   createHash('sha256').update(canonicalJson(v)).digest('hex')
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)

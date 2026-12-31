@@ -1,3 +1,4 @@
+import { clampValue } from './core/spec-engine.js'
 import { spawn } from 'node:child_process'
 import { randomUUID, createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -345,7 +346,7 @@ export function createMediaToolkit({ runProcess = runMediaProcess } = {}) {
         const y = (item.yavg - 16) * 255 / 219
         const u = (item.uavg - 128) * 255 / 224
         const v = (item.vavg - 128) * 255 / 224
-        const clampByte = n => Math.min(255, Math.max(0, n))
+        const clampByte = n => clampValue(n, 0, 255)
         return { r: clampByte(y + 1.5748 * v), g: clampByte(y - 0.1873 * u - 0.4681 * v), b: clampByte(y + 1.8556 * u) }
       })
     const ranges = samples.filter(item => Number.isFinite(item.ymin) && Number.isFinite(item.ymax)).map(item => item.ymax - item.ymin)

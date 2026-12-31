@@ -10,26 +10,7 @@
  * - Date: 2026-12-30
  */
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function round4(n) {
-  return Math.round(n * 10000) / 10000
-}
-
-function toFiniteNumber(v) {
-  if (typeof v === 'number' && Number.isFinite(v)) return v
-  if (typeof v === 'string' && v.trim() !== '') {
-    const n = Number(v)
-    if (Number.isFinite(n)) return n
-  }
-  return null
-}
-
-function clamp(v, min, max) {
-  return Math.max(min, Math.min(max, v))
-}
+import { clampValue as clamp, isPlainObject, round4, toFiniteNumber } from './core/spec-engine.js'
 
 export function sanitizeOpencv3dAcceptanceParam(raw, maxLen = 120) {
   return String(raw ?? '')

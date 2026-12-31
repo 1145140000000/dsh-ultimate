@@ -12,7 +12,7 @@
 // a transaction state, not an evidence grade (GPT 1).
 import { createHash, randomUUID } from 'node:crypto'
 import {
-  closeSync, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync,
+  closeSync, copyFileSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync,
   openSync, readFileSync, readSync, readdirSync, renameSync, rmSync,
   statSync, writeFileSync, chmodSync, constants,
 } from 'node:fs'
@@ -20,22 +20,23 @@ import { basename, dirname, extname, join, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { verifyBindingRecord } from './packet-render-continuity.js'
 import { auditArtifactTopology, compileShotTable } from './artifact-topology-gate.js'
+import { sanitizeString } from './core/spec-engine.js'
 
 const SHA256_RE = /^[0-9a-f]{64}$/
-const normHash = v => typeof v === 'string' && SHA256_RE.test(v.trim().toLowerCase()) ? v.trim().toLowerCase() : ''
+const normHash = v => { const s = sanitizeString(v, { fallback: '', maxLength: 128 }).toLowerCase(); return SHA256_RE.test(s) ? s : '' }
 const domainHash = (domain, value) => createHash('sha256').update(`${domain}\n${JSON.stringify(value)}`).digest('hex')
 const fail = (code, extra = {}) => ({ ok: false, code, ...extra })
 
 export function hashFileByFd(path) {
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
   try {
-    const before = statSync(path)
+    const before = fstatSync(fd)
     if (!before.isFile()) throw new Error('not_regular_file')
     const hash = createHash('sha256')
     const buf = Buffer.alloc(1024 * 1024)
     let n
     while ((n = readSync(fd, buf, 0, buf.length, null)) > 0) hash.update(buf.subarray(0, n))
-    const after = statSync(path)
+    const after = fstatSync(fd)
     if (before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size
       || before.mtimeMs !== after.mtimeMs) throw new Error('file_mutated_during_hash')
     return { sha256: hash.digest('hex'), dev: after.dev, ino: after.ino, sizeBytes: after.size }

@@ -11,17 +11,7 @@
 
 const LOCK_DIMS = Object.freeze(['shape', 'composition', 'motion', 'audio'])
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function round2(n) {
-  return Math.round(n * 100) / 100
-}
-
-function round4(n) {
-  return Math.round(n * 10000) / 10000
-}
+import { isPlainObject, round2, round4 } from './core/spec-engine.js'
 
 export function sanitizeMatchCutParam(raw, maxLen = 120) {
   return String(raw ?? '')
