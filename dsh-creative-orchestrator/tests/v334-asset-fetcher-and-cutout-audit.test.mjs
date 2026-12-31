@@ -58,25 +58,21 @@ test('v3.0.34: asset-fetcher blocks trailing-dot localhost, respects maxRedirect
       /null bytes/i
     )
 
+    // R14-03: production transport injection seam removed; a hostile
+    // fetchImpl/enforceDns argument must not alter transport. Blocked
+    // host still rejects before any connection.
     let calls = 0
     await assert.rejects(
       () => fetchPublicAssetToMediaRoot({
-        url: 'https://example.com/redir.png',
+        url: 'http://127.0.0.1:9/redir.png',
         allowedRoots: [allowed],
         maxRedirects: 0,
         enforceDns: false,
-        fetchImpl: async () => {
-          calls++
-          return {
-            status: 302,
-            ok: false,
-            headers: { get: (k) => (k.toLowerCase() === 'location' ? 'https://example.com/final.png' : null) },
-          }
-        },
+        fetchImpl: async () => { calls++; return { status: 200, ok: true, headers: { get: () => 'image/png' } } },
       }),
-      /too many redirects \(>0\)/i
+      /blocked private or loopback host/i
     )
-    assert.equal(calls, 1)
+    assert.equal(calls, 0)
   } finally {
     rmSync(base, { recursive: true, force: true })
   }
