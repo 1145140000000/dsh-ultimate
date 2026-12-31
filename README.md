@@ -14,14 +14,6 @@
 
 ## 实机
 
-复古 glitch 短片，插件后端真渲染、140 BPM 卡点：
-
-![复古 glitch demo](assets/readme/retro-glitch.gif)
-
-《光》，EffectCraft 后端渲染的 12 秒片子：
-
-![光 demo](assets/readme/light-demo.gif)
-
 国风场景复刻尝试。机制对了，质感还差得远——建筑还是扁平图标、饱和度过冲，这是目前最典型的短板，贴出来不藏：
 
 ![国风复刻抽帧](assets/readme/guofeng-frames.png)
