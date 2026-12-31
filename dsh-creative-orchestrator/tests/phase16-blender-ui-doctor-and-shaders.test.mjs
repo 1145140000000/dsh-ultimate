@@ -1,8 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { createTempDir, cleanupDir } from './helpers/test-fixtures.mjs'
 import { runStudioDoctor } from '../lib/studio-doctor.js'
 import { startCreativeWebUiServer } from '../lib/webui-server.js'
 import { REFERENCE_DESIGN_SOURCES } from '../lib/aesthetic-search-guide.js'
@@ -18,7 +16,7 @@ test('studio-doctor reports GLSL ES 3.00 shaderEnv and blenderQa metadata', asyn
 })
 
 test('Web UI serves /api/studio/blender-qa and renders card in /tools', async () => {
-  const dataRoot = mkdtempSync(join(tmpdir(), 'dsh-p16-'))
+  const dataRoot = createTempDir('dsh-p16-')
   const srv = await startCreativeWebUiServer({ dataRoot, port: 0, createDashboardBridge: () => ({}) })
   try {
     const qaRes = await fetch(`${srv.url}api/studio/blender-qa?arcStartDeg=-15&arcEndDeg=75&views=5&ungrounded=1`)
@@ -34,7 +32,7 @@ test('Web UI serves /api/studio/blender-qa and renders card in /tools', async ()
     assert.ok(toolsHtml.includes('/api/studio/blender-qa'))
   } finally {
     await srv.close()
-    rmSync(dataRoot, { recursive: true, force: true })
+    cleanupDir(dataRoot)
   }
 })
 

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync, existsSync, statSync } from 'node:fs'
+import { writeFileSync, existsSync, statSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createTempDir, cleanupDir } from './helpers/test-fixtures.mjs'
 
 import { analyzeAudio } from '../lib/audio-analyzer.js'
 import { buildBeatGrid } from '../lib/audio-analysis.js'
@@ -18,7 +18,7 @@ import { createChromiumWebGLRendererAdapter } from '../lib/chromium-webgl-render
 const chromiumBin = process.env.DSH_CHROMIUM_TEST === '0' ? null : resolveChromiumExecutable()
 
 test('E2E phase34 closed loop: synthetic WAV (labeled) + all 3 copy lines -> director -> sequence -> Chromium segment -> finalizeVideo auto .manifest.json -> swap & measured DOM overflow neg', { skip: chromiumBin ? false : 'chromium binary not found' }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dsh-e2e-p34-'))
+  const dir = createTempDir('dsh-e2e-p34-')
   try {
     // 1. Synthetic 8s 120 BPM click WAV (explicitly labeled synthetic)
     const audioSource = 'synthetic-click-track-wav'
@@ -172,6 +172,6 @@ test('E2E phase34 closed loop: synthetic WAV (labeled) + all 3 copy lines -> dir
     assert.equal(overflowAudit.passed, false)
     assert.ok(overflowAudit.safeAreaOverflowCount > 0)
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    cleanupDir(dir)
   }
 })

@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
-import { mkdtempSync, writeFileSync, mkdirSync, symlinkSync, chmodSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync, mkdirSync, symlinkSync, chmodSync } from 'node:fs'
 import { join } from 'node:path'
+import { createTempDir } from './helpers/test-fixtures.mjs'
 import { canonicalJson, verifySignedUpdateManifest, buildIntegrityInventory, verifyIntegrityInventory, sealProjectManifest, verifyProjectManifestSeal, validateArchiveEntries, verifyRollback, transitionInstall, recoverInstallTransaction, manifestIntegrityLevel } from '../lib/supply-chain-integrity.js'
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519')
@@ -22,7 +22,7 @@ test('signed manifest verifies; tamper/downgrade/revoked/no-key refuse', () => {
 })
 
 test('inventory detects changed/extra/missing/symlink/exec-flip; rollback proof', () => {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-inv-'))
+  const root = createTempDir('dsh-inv-')
   mkdirSync(join(root, 'lib')); writeFileSync(join(root, 'lib/a.js'), 'x'); writeFileSync(join(root, 'run.sh'), 'y')
   const inv = buildIntegrityInventory(root)
   assert.equal(verifyIntegrityInventory(root, inv).ok, true)
@@ -30,7 +30,7 @@ test('inventory detects changed/extra/missing/symlink/exec-flip; rollback proof'
   assert.deepEqual(verifyIntegrityInventory(root, inv).changed, ['lib/a.js'])
   writeFileSync(join(root, 'lib/a.js'), 'x'); writeFileSync(join(root, 'extra.js'), 'z')
   assert.deepEqual(verifyIntegrityInventory(root, inv).extra, ['extra.js'])
-  const root2 = mkdtempSync(join(tmpdir(), 'dsh-inv2-')); writeFileSync(join(root2, 'a'), '1'); symlinkSync('/etc/passwd', join(root2, 'link'))
+  const root2 = createTempDir('dsh-inv2-'); writeFileSync(join(root2, 'a'), '1'); symlinkSync('/etc/passwd', join(root2, 'link'))
   assert.equal(buildIntegrityInventory(root2).violations[0].code, 'symlink')
   assert.equal(verifyRollback(root, inv).code, 'rollback-mismatch')
 })

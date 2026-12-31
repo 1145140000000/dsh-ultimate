@@ -4,9 +4,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createTempDir } from './helpers/test-fixtures.mjs'
 import {
   compileRepairProposal, authorizeRepairProposal, consumeAuthorization,
   validateAppliedEvidence, compareRepairOutcome, appendLedgerEvent,
@@ -208,7 +207,7 @@ test('F: ledger + effectiveness — chain tamper, duplicate terminal, denominato
 })
 
 test('G: real ffmpeg — dissolve-as-cut baseline repaired to dissolve verifies effective; unrepaired ineffective', () => {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-r28-'))
+  const root = createTempDir('dsh-r28-')
   const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args])
   const cut = join(root, 'cut.mp4'), dissolve = join(root, 'dissolve.mp4')
   ff(['-f', 'lavfi', '-i', 'color=c=red:s=64x64:d=1:r=24[s0];color=c=blue:s=64x64:d=1:r=24[s1];[s0][s1]concat=n=2:v=1:a=0',

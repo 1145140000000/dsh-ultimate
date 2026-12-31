@@ -1,8 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { createTempDir, cleanupDir } from './helpers/test-fixtures.mjs'
 import { synthesizeBeatAudioWav } from '../lib/beat-audio-synth.js'
 import { buildCaptureExecutionSpec } from '../lib/frame-capture-runner.js'
 import { buildRenderCapturePlan } from '../lib/render-capture-plan.js'
@@ -80,7 +78,7 @@ test('v359 synthesizeBeatAudioWav clamps NaN/±Infinity and caps duration <= 120
 })
 
 test('v359 buildCaptureExecutionSpec appends safe AAC mux flags and blocks bad audioPath', () => {
-  const tmpDir = mkdtempSync(join(tmpdir(), 'dsh-v359-'))
+  const tmpDir = createTempDir('dsh-v359-')
   try {
     const plan = buildRenderCapturePlan({ durationSec: 2, fps: 12, width: 1280, height: 720 })
     const spec = buildCaptureExecutionSpec(plan, {
@@ -109,6 +107,6 @@ test('v359 buildCaptureExecutionSpec appends safe AAC mux flags and blocks bad a
       /must not start with/
     )
   } finally {
-    rmSync(tmpDir, { recursive: true, force: true })
+    cleanupDir(tmpDir)
   }
 })

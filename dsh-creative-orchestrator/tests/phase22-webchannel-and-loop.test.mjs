@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createTempDir, cleanupDir } from './helpers/test-fixtures.mjs'
 import {
   WEBCHANNEL_EXIT_CODES,
   resolveWebChannelConfig,
@@ -71,7 +71,7 @@ test('multi-ai-loop enforces quota exit+regex, read-only reviewer, path whitelis
   assert.ok(rev.args.includes('read-only'))
   assert.ok(!rev.args.includes('workspace-write'))
 
-  const root = mkdtempSync(join(tmpdir(), 'dsh-p17-'))
+  const root = createTempDir('dsh-p17-')
   try {
     assert.equal(validateLoopPaths({ cwd: '/etc', roundDir: root, allowedRoots: [root] }).ok, false)
     assert.equal(validateLoopPaths({ cwd: root, roundDir: join(root, 'rounds'), allowedRoots: [root] }).ok, true)
@@ -89,13 +89,13 @@ test('multi-ai-loop enforces quota exit+regex, read-only reviewer, path whitelis
     assert.equal(plan.rounds.length, 2)
     assert.equal(plan.rounds[0].review.command.readOnly, true)
   } finally {
-    rmSync(root, { recursive: true, force: true })
+    cleanupDir(root)
   }
 })
 
 test('CROSS_END_AI_POLICY marks webchannel integrated and Web UI serves /api/studio/webchannel', async () => {
   assert.equal(CROSS_END_AI_POLICY.status, 'integrated-webchannel-and-loop')
-  const dataRoot = mkdtempSync(join(tmpdir(), 'dsh-p17-ui-'))
+  const dataRoot = createTempDir('dsh-p17-ui-')
   const srv = await startCreativeWebUiServer({ dataRoot, port: 0, createDashboardBridge: () => ({}) })
   try {
     const res = await fetch(`${srv.url}api/studio/webchannel`)
@@ -107,6 +107,6 @@ test('CROSS_END_AI_POLICY marks webchannel integrated and Web UI serves /api/stu
     assert.ok(data.loopPreview.rounds.length >= 1)
   } finally {
     await srv.close()
-    rmSync(dataRoot, { recursive: true, force: true })
+    cleanupDir(dataRoot)
   }
 })

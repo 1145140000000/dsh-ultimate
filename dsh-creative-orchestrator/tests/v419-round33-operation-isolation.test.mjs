@@ -3,9 +3,8 @@
 // anti-laundering re-authorization (GPT Q33-01..21, T01-T50 subset).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createTempDir } from './helpers/test-fixtures.mjs'
 import { createEvidenceEnvelope } from '../lib/evidence-envelope.js'
 import {
   createRevocationRecord, createIssuanceRegistration,
@@ -287,7 +286,7 @@ test('v419 crash-resumable propagation + persisted ledger restart (T37/T38, Prop
   assert.equal(done.complete, true)
   // Persist registry to a real ledger file and re-verify after
   // "restart" (fresh read from disk).
-  const dir = mkdtempSync(join(tmpdir(), 'dsh-r33-'))
+  const dir = createTempDir('dsh-r33-')
   const path = join(dir, 'pending.jsonl')
   appendLedgerRecord(path, p1)
   appendLedgerRecord(path, p2)

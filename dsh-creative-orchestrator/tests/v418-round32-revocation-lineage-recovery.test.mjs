@@ -3,11 +3,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import {
-  appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createTempDir } from './helpers/test-fixtures.mjs'
 import { createEvidenceEnvelope } from '../lib/evidence-envelope.js'
 import {
   createRevocationRecord, verifyRevocationChain, revocationHits,
@@ -206,7 +204,7 @@ test('v418 production trust assessment: manifest immutable, retro vs prospective
 })
 
 test('v418 ledger recovery: torn tail quarantine, fork, replay, gap, idempotent', () => {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-r32-'))
+  const root = createTempDir('dsh-r32-')
   const path = join(root, 'revocations.jsonl')
   const r1 = revoke(); const r2 = revoke({ effectiveAt: 600 }, r1)
   appendLedgerRecord(path, r1); appendLedgerRecord(path, r2)
@@ -260,7 +258,7 @@ test('v418 consumption indeterminate + clock rollback + writer lock', () => {
     { authorizationDigest: digest, event: 'consumption_completed' }], digest).state,
     'consumed')
   assert.equal(consumptionState([], digest, { tornTail: true }).usable, false)
-  const root = mkdtempSync(join(tmpdir(), 'dsh-r32-clock-'))
+  const root = createTempDir('dsh-r32-clock-')
   const hwm = join(root, 'hwm.json')
   assert.equal(checkTrustedTime(hwm, 1000).ok, true)
   assert.equal(checkTrustedTime(hwm, 999).code, 'trusted_time_unavailable')
@@ -275,7 +273,7 @@ test('v418 consumption indeterminate + clock rollback + writer lock', () => {
 })
 
 test('v418 commit boundary: revocation serializing first rejects, trust evidence in manifest', () => {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-r32-commit-'))
+  const root = createTempDir('dsh-r32-commit-')
   const src = join(root, 'src.bin'); writeFileSync(src, 'frame-bytes')
   const sha = createHash('sha256').update(readFileSync(src)).digest('hex')
   const packet = { schemaVersion: 2, planTitle: 'r32', rendererContract: { fps: 24 },

@@ -5,9 +5,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createTempDir } from './helpers/test-fixtures.mjs'
 import {
   buildCalibrationCorpus, registerThresholdProfile, runCalibrationEvaluation,
   verifyCalibrationRecord, calibrationEligibility, createCalibrationRegistry,
@@ -188,7 +187,7 @@ test('sync calibration: evaluator runs synchronizer itself, signed error + P95 d
 })
 
 test('real ffmpeg transition calibration: honest cut/dissolve cases, labels joined after execution', () => {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-r29-'))
+  const root = createTempDir('dsh-r29-')
   const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args])
   const dissolve = join(root, 'd.mp4'), hardCut = join(root, 'c.mp4')
   ff(['-f', 'lavfi', '-i', 'color=c=red:s=64x64:d=1.25:r=24',

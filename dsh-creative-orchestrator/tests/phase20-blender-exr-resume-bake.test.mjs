@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createTempDir, cleanupDir } from './helpers/test-fixtures.mjs'
 import {
   resolveBlenderOutputFormat,
   findMissingFrameRanges,
@@ -28,7 +28,7 @@ test('resolveBlenderOutputFormat and findMissingFrameRanges handle EXR/PNG and g
 })
 
 test('renderSegment uses matching OPEN_EXR pattern, applies EXR TRC, and skips existing frames', async () => {
-  const workDir = mkdtempSync(join(tmpdir(), 'dsh-p20-'))
+  const workDir = createTempDir('dsh-p20-')
   const framesDir = join(workDir, 'frames')
   const outMp4 = join(workDir, 'out.mp4')
   const calls = []
@@ -81,7 +81,7 @@ test('renderSegment uses matching OPEN_EXR pattern, applies EXR TRC, and skips e
     assert.ok(ffmpegCall.args.includes('tv'))
     assert.ok(ffmpegCall.args.some(a => a.endsWith('frame_%04d.exr')))
   } finally {
-    rmSync(workDir, { recursive: true, force: true })
+    cleanupDir(workDir)
   }
 })
 

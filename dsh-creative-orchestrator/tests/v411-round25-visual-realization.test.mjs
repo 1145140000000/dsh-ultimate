@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createTempDir } from './helpers/test-fixtures.mjs'
 import {
   compileVisualContract, assertContractNotWeakened, visualSamplePlan,
   verifyVisualRealization, writeVisualAttestation, verifyVisualAttestation,
@@ -12,7 +12,7 @@ import {
 import { hashFileByFd } from '../lib/production-commit.js'
 
 const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args])
-const root = mkdtempSync(join(tmpdir(), 'dsh-r25-'))
+const root = createTempDir('dsh-r25-')
 const plan = {
   shots: [
     { id: 'shot-1', startFrame: 0, endFrameExclusive: 24, transition: 'cut', visualChangePlan: 'move' },

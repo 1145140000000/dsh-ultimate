@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, chmodSync, symlinkSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, symlinkSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { createTempDir } from './helpers/test-fixtures.mjs'
 import { computePacketDigest, bindPacketSelections } from '../lib/packet-render-continuity.js'
 import {
   stageBoundInputs, resolveStagedHandle, verifyStagedInputs,
@@ -17,7 +17,7 @@ const sha = p => createHash('sha256').update(readFileSync(p)).digest('hex')
 const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args])
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-r24-'))
+  const root = createTempDir('dsh-r24-')
   const red = join(root, 'red.png'); const blue = join(root, 'blue.png')
   ff(['-f', 'lavfi', '-i', 'color=c=red:s=64x64', '-frames:v', '1', red])
   ff(['-f', 'lavfi', '-i', 'color=c=blue:s=64x64', '-frames:v', '1', blue])

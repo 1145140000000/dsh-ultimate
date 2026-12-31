@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createTempDir, cleanupDir } from './helpers/test-fixtures.mjs'
 
 import { runReelPipeline } from '../lib/reel-pipeline.js'
 import {
@@ -26,7 +26,7 @@ const GOOD_PROBE = { available: true, width: 1280, height: 720, fps: 30, duratio
 const GOOD_EXPECTED = { width: 1280, height: 720, fps: 30, durationSec: 4.0, requireAudio: true }
 
 test('v3.0.76 [1] dryRun and --strict gate block NEVER spawn the render subprocess (spy=0 + sentinel absent)', async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'dsh-v376-spawn-'))
+  const tmp = createTempDir('dsh-v376-spawn-')
   try {
     const sentinelPath = join(tmp, 'SENTINEL_EXECUTED.txt')
     const fakeCaptureScript = join(tmp, 'fake-capture.mjs')
@@ -80,12 +80,12 @@ test('v3.0.76 [1] dryRun and --strict gate block NEVER spawn the render subproce
     assert.equal(calls, 0, 'spy execRunner must not be called when strict gate fails')
     assert.equal(existsSync(sentinelPath), false, 'sentinel script must not execute when strict gate fails')
   } finally {
-    rmSync(tmp, { recursive: true, force: true })
+    cleanupDir(tmp)
   }
 })
 
 test('v3.0.76 [2] missing or 0-byte keyframes block COMMITTED verdict via verifyCapturedKeyframes + verifyProductionManifest', () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'dsh-v376-kf-'))
+  const tmp = createTempDir('dsh-v376-kf-')
   try {
     const f1 = join(tmp, 'frame_00001.png')
     const f2 = join(tmp, 'frame_00002.png')
@@ -140,12 +140,12 @@ test('v3.0.76 [2] missing or 0-byte keyframes block COMMITTED verdict via verify
     assert.equal(vBadKf.checks.keyframeCheckValid, false)
     assert.ok(vBadKf.reasons.some((r) => /keyframe/i.test(r)))
   } finally {
-    rmSync(tmp, { recursive: true, force: true })
+    cleanupDir(tmp)
   }
 })
 
 test('v3.0.76 [3] truncated MP4 is rejected both by short probe duration and by disk byte truncation', () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'dsh-v376-mp4-'))
+  const tmp = createTempDir('dsh-v376-mp4-')
   try {
     const mp4Path = join(tmp, 'render.mp4')
     const fullBytes = Buffer.from('0123456789'.repeat(20))
@@ -190,7 +190,7 @@ test('v3.0.76 [3] truncated MP4 is rejected both by short probe duration and by 
     assert.equal(vTruncDisk.committed, false)
     assert.equal(vTruncDisk.checks.artifactMatch, false)
   } finally {
-    rmSync(tmp, { recursive: true, force: true })
+    cleanupDir(tmp)
   }
 })
 

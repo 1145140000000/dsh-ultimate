@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { createTempDir } from './helpers/test-fixtures.mjs'
 import {
   atomicSwitchDirectory, commitExecutionPermit, createExecutionPermit,
   hashFileByFd, resolveExecutablePath, revokeExecutionPermit,
@@ -11,7 +11,7 @@ import {
 } from '../lib/execution-integrity.js'
 import { runProcess } from '../lib/process-supervisor.js'
 
-const tmp = () => mkdtempSync(join(tmpdir(), 'dsh-r11-'))
+const tmp = () => createTempDir('dsh-r11-')
 
 test('permit is single-use: replay, revocation and expiry refuse', () => {
   const a = createExecutionPermit({ authorizationId: 'auth-1', purpose: 'spawn:ffmpeg' }).permit

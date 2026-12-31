@@ -187,6 +187,7 @@ const EGRESS_CLASSIFICATION = {
   'lib/egress-guard.js': { count: 1, class: 'policy', reason: 'guarded transport definition (comment mention)' },
   'lib/external-providers.js': { count: 1, class: 'guarded', reason: 'default guardedFetchAdapter purpose=external-provider; fetchImpl test seam only (Round 13)' },
   'lib/frame-capture-runner.js': { count: 1, class: 'loopback', reason: 'CDP http://127.0.0.1 only' },
+  'lib/asset-generation-pipeline.js': { count: 1, class: 'guarded', reason: 'default guardedFetchAdapter purpose=asset-generation-pipeline; fetchImpl test seam only (Batch 15)' },
   'lib/full-3d-workflow.js': { count: 1, class: 'injected', reason: 'delegates to asset-fetcher' },
   'lib/github-updater.js': { count: 4, class: 'guarded', reason: 'default guardedFetchAdapter purpose=github-updater, per-hop manual re-entry; fetchImpl test seam only (Round 13)' },
   'lib/im-notifier.js': { count: 1, class: 'guarded', reason: 'default guardedEgress; fetchFn is test adapter' },
@@ -195,7 +196,7 @@ const EGRESS_CLASSIFICATION = {
   'lib/tools-panel.js': { count: 2, class: 'browser-string', reason: 'dashboard browser JS, same-origin API only' },
   'lib/tsov-bridge.js': { count: 1, class: 'loopback', reason: 'loopback health probe via guarded adapter (Round 13)' },
   'lib/webui-server.js': { count: 1, class: 'browser-string', reason: 'dashboard client JS fetch to own API' },
-  'index.js': { count: 5, class: 'loopback', reason: 'proxy to own local WebUI server only' },
+  'index.js': { count: 2, class: 'guarded', reason: 'creative_asset_acquire Gemini & stock download via guardedFetchAdapter purpose=creative-asset-acquire (Batch 16)' },
 }
 test('11.5 egress completeness: no unclassified transport call sites', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -218,4 +219,12 @@ test('11.5 egress completeness: no unclassified transport call sites', () => {
     assert.equal(count, EGRESS_CLASSIFICATION[file].count,
       `${file} egress site count changed ${EGRESS_CLASSIFICATION[file].count} -> ${count}; classify the new site`)
   }
+})
+
+test('Batch 15 regression: asset-generation-pipeline routes default stock fetch through guardedFetchAdapter', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'asset-generation-pipeline.js'), 'utf8')
+  assert.match(src, /import\s+\{\s*guardedFetchAdapter\s*\}\s+from\s+['"]\.\/egress-guard\.js['"]/)
+  assert.match(src, /guardedFetchAdapter\(\s*\{[\s\S]*?purpose:\s*['"]asset-generation-pipeline['"]/)
+  assert.equal(/fetchImpl\s*=\s*fetch\b/.test(src), false)
+  assert.equal(/deps\.fetchImpl\s*\|\|\s*fetch\b/.test(src), false)
 })

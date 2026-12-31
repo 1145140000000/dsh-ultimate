@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createTempDir } from './helpers/test-fixtures.mjs'
 import {
   compileTimelineContract, verifyTimelineRealization,
   beatGridDigestOf, runProductionVerification,
@@ -13,7 +13,7 @@ import {
 import { hashFileByFd } from '../lib/production-commit.js'
 
 const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args])
-const root = mkdtempSync(join(tmpdir(), 'dsh-r26-'))
+const root = createTempDir('dsh-r26-')
 const plan = { shots: [
   { id: 'shot-1', startFrame: 0, endFrameExclusive: 24, transition: 'cut' },
   { id: 'shot-2', startFrame: 24, endFrameExclusive: 48, transition: 'cut' },

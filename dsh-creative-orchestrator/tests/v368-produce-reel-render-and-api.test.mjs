@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createTempDir, cleanupDir } from './helpers/test-fixtures.mjs'
 import { runReelPipeline } from '../lib/reel-pipeline.js'
 import { listShowcaseRecipes } from '../lib/stage-scaffold.js'
 import { startCreativeWebUiServer } from '../lib/webui-server.js'
 
 test('v3.0.68 runReelPipeline refuses --render when strict gate fails and rejects unsafe mp4/engine', async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'dsh-v368-gate-'))
+  const tmp = createTempDir('dsh-v368-gate-')
   try {
     const recipe = listShowcaseRecipes()[0]
     const blocked = await runReelPipeline({
@@ -38,12 +38,12 @@ test('v3.0.68 runReelPipeline refuses --render when strict gate fails and reject
     await assert.rejects(() => runReelPipeline({ preset: recipe.id, outDir: 'a', allowedRoot: tmp, mp4: 'not-video.txt' }), /mp4/i)
     await assert.rejects(() => runReelPipeline({ preset: recipe.id, outDir: 'a', allowedRoot: tmp, engine: 'bogus' }), /engine/i)
   } finally {
-    rmSync(tmp, { recursive: true, force: true })
+    cleanupDir(tmp)
   }
 })
 
 test('v3.0.68 runReelPipeline runs shell-free captureScript when gates pass and records mp4Bytes', async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'dsh-v368-cap-'))
+  const tmp = createTempDir('dsh-v368-cap-')
   try {
     const stubScript = join(tmp, 'stub-capture.mjs')
     writeFileSync(
@@ -77,12 +77,12 @@ writeFileSync(out, Buffer.alloc(128, 1))
     assert.equal(res.runReceipt.mp4Bytes, 128)
     assert.ok(String(res.renderedMp4).endsWith('out.mp4'))
   } finally {
-    rmSync(tmp, { recursive: true, force: true })
+    cleanupDir(tmp)
   }
 })
 
 test('v3.0.68 POST /api/studio/produce-reel enforces CSRF, rejects bad JSON (400), and runs dryRun safely', async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'dsh-v368-api-'))
+  const tmp = createTempDir('dsh-v368-api-')
   const srv = await startCreativeWebUiServer({ port: 0, host: '127.0.0.1', dataRoot: tmp, createDashboardBridge: () => ({ handle: async () => null }) })
   try {
     const base = srv.url.replace(/\/+$/, '')
@@ -145,6 +145,6 @@ test('v3.0.68 POST /api/studio/produce-reel enforces CSRF, rejects bad JSON (400
     assert.match(String(data.scorecard || ''), /DSH 一键成片门禁流水线/)
   } finally {
     await srv.close()
-    rmSync(tmp, { recursive: true, force: true })
+    cleanupDir(tmp)
   }
 })
