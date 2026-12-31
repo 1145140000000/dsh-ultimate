@@ -1,0 +1,77 @@
+/**
+ * Third-party Reference Notice (2026-12-30)
+ * Independently implemented clean-room advisory heuristics based on public
+ * rendering concepts. No external code, assets, or character names copied.
+ * Zero network access. All heuristics are advisory priors (sourceTier: 'prior').
+ */
+
+export const RIGID_SLEEP_DEFAULTS = Object.freeze({
+  version: '3.0.475',
+  advisoryOnly: true,
+  hardBlock: false,
+  sourceTier: 'prior',
+})
+
+function isFiniteNumber(v) {
+  return typeof v === 'number' && Number.isFinite(v)
+}
+
+function clamp(v, lo, hi) {
+  return Math.min(hi, Math.max(lo, v))
+}
+
+function sanitizeText(v) {
+  return String(v ?? '').replace(/[<>]/g, '').trim().slice(0, 120)
+}
+
+export function computeRigidSleepValue(a, b) {
+  if (![a, b].every(isFiniteNumber)) return null
+  return 1-a
+}
+export function computeRigidSleepFinite(a, b) {
+  const v = computeRigidSleepValue(a, b)
+  return v === null ? null : Number.isFinite(v)
+}
+
+
+const FIELD_BANDS = [["sleepSpeed", 0, 5, 0.01, 0.2, "休眠速度阈值", ""], ["falseSleepRatio", 0, 1, 0, 0.01, "误休眠率", ""], ["wakeImpulse", 0, 1000, 0.1, 10, "唤醒冲击", ""], ["sleepingRatio", 0, 1, 0, 0.9, "休眠占比", ""], ["jitterEnergy", 0, 10, 0, 0.1, "抖动能量", ""]]
+
+export function sanitizeRigidSleepParam(input = {}) {
+  const src = input && typeof input === 'object' ? input : {}
+  const out = {}
+  for (const [name, lo, hi] of FIELD_BANDS) {
+    if (isFiniteNumber(src[name])) out[name] = clamp(src[name], lo, hi)
+  }
+  if (typeof src.declaredIntent === 'string') out.declaredIntent = sanitizeText(src.declaredIntent)
+  return out
+}
+
+export function validateRigidSleep(input = {}) {
+  const params = sanitizeRigidSleepParam(input)
+  const warnings = []
+  const exemptions = []
+  const present = FIELD_BANDS.filter(([name]) => isFiniteNumber(params[name]))
+  if (present.length === 0) {
+    return { status: 'not_evaluated', advisoryOnly: true, hardBlock: false, sourceTier: 'prior', warnings, exemptions, params }
+  }
+  for (const [name, lo, hi, warnLo, warnHi, label] of FIELD_BANDS) {
+    if (!isFiniteNumber(params[name])) continue
+    if (params[name] < warnLo || params[name] > warnHi) {
+      warnings.push({ code: 'OUT_OF_BAND', field: name, message: label + ' out of advisory band [' + warnLo + ', ' + warnHi + ']: ' + params[name] })
+    }
+  }
+  if (warnings.length && params.declaredIntent) {
+    exemptions.push({ code: 'DECLARED_INTENT', message: params.declaredIntent })
+    return { status: 'pass', advisoryOnly: true, hardBlock: false, sourceTier: 'prior', warnings, exemptions, params }
+  }
+  return { status: warnings.length ? 'warn' : 'pass', advisoryOnly: true, hardBlock: false, sourceTier: 'prior', warnings, exemptions, params }
+}
+
+export function buildRigidSleepSnapshot(input = {}) {
+  const v = validateRigidSleep(input)
+  const cards = FIELD_BANDS.slice(0, 3).map(([name, lo, hi, warnLo, warnHi, label, unit]) => ({
+    label,
+    value: isFiniteNumber(v.params[name]) ? String(v.params[name]) + unit : 'not_evaluated',
+  }))
+  return { ...v, cards }
+}

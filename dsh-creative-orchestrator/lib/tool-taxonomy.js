@@ -123,8 +123,14 @@ export function compileToolAccessPolicy(tools = []) {
       exposurePolicy: !c.matched ? 'disabled' : c.lazy ? 'on_demand' : 'always',
       enabled: c.matched, matched: c.matched,
     }
+    // R17: normalized alias collisions are policy ambiguity, never a
+    // silent overwrite (creative-foo vs creative_foo / case variants).
+    const alias = normalizeToolName(c.name)
+    if (records.has(c.name) || (aliases.has(alias) && aliases.get(alias) !== c.name)) {
+      throw new Error(`tool-name-collision:${alias}:${aliases.get(alias) || c.name}:${c.name}`)
+    }
     records.set(c.name, record)
-    aliases.set(normalizeToolName(c.name), c.name)
+    aliases.set(alias, c.name)
   }
   return { records, aliases, generation: 1 }
 }

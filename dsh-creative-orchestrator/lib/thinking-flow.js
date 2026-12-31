@@ -56,6 +56,42 @@ export function validateThinkingPlan(plan = {}, flow = defaultThinkingFlow()) {
 // start; disabling the flow never implicitly approves, and only an
 // explicit, expiring user waiver can bypass an incomplete plan.
 import { createHash } from 'node:crypto'
+import { compileShotTable, shotTableFromDirectorPlan } from './artifact-topology-gate.js'
+
+// Round 102: shot-table digest binding for thinking manifests.
+// The digest binds the exact shot rows (t0/t1/camera/palette/
+// subtitle/cue) so an approved plan cannot drift from the table
+// the renderer consumes; a changed table is a loud mismatch,
+// never a silent re-approval.
+export function bindShotTableToManifest(manifest = {}, shotInput = {}) {
+  // Round 103: a pre-compiled failure keeps its named errors.
+  if (shotInput?.ok === false && Array.isArray(shotInput.errors)) {
+    return { ok: false, code: 'shot-table-invalid', errors: shotInput.errors }
+  }
+  const compiled = Array.isArray(shotInput?.rows) && shotInput.rows.length
+    ? compileShotTable({ shots: shotInput.rows, fps: shotInput.fps ?? 30 })
+    : compileShotTable(shotInput)
+  if (!compiled.ok) return { ok: false, code: 'shot-table-invalid', errors: compiled.errors }
+  if (shotInput?.digest && shotInput.digest !== compiled.digest) {
+    return { ok: false, code: 'shot-table-digest-mismatch',
+      claimed: shotInput.digest, computed: compiled.digest }
+  }
+  return { ok: true, manifest: { ...manifest, shotTable: {
+    digest: compiled.digest, shotCount: compiled.shotCount,
+    durationSec: compiled.durationSec, totalFrames: compiled.totalFrames,
+    fps: compiled.fps } } }
+}
+export function verifyShotTableBinding(manifest = {}, shotInput = {}) {
+  const bound = manifest?.shotTable?.digest
+  if (!bound) return { ok: false, code: 'shot-table-not-bound' }
+  const rebound = bindShotTableToManifest({}, shotInput)
+  if (!rebound.ok) return rebound
+  if (rebound.manifest.shotTable.digest !== bound) {
+    return { ok: false, code: 'shot-table-digest-mismatch',
+      bound, computed: rebound.manifest.shotTable.digest }
+  }
+  return { ok: true, shotTable: rebound.manifest.shotTable }
+}
 
 const canonical = (v) => {
   if (Array.isArray(v)) return v.map(canonical)
@@ -87,6 +123,7 @@ export function createThinkingGate({ projectId = 'default', flow = defaultThinki
   let inputsHash = null
   let waiver = null
   let approvedAt = null
+  let shotTableDigest = null
   const history = []
   const move = (to, reason = '') => {
     if (!TRANSITIONS[state].includes(to)) {
@@ -107,13 +144,32 @@ export function createThinkingGate({ projectId = 'default', flow = defaultThinki
         if (state === 'draft') move('planning', 'submit-plan')
       }
       plan = nextPlan
-      planHash = hashThinkingInputs({ plan: nextPlan, flow })
+      // Round 102: compile the plan shot table (if any) at submit;
+      // an invalid table makes the plan incomplete, digest is bound
+      // into snapshot/authorizeRender for downstream manifests.
+      shotTableDigest = null
+      let shotTableErrors = null
+      // Round 103: director-shaped shots (startFrame/endFrameExclusive)
+      // derive the table by default instead of failing span checks.
+      const shotInput = nextPlan.shotTable ?? (nextPlan.shots ? shotTableFromDirectorPlan(nextPlan) : null)
+      if (shotInput) {
+        const bound = bindShotTableToManifest({}, shotInput)
+        if (bound.ok) shotTableDigest = bound.manifest.shotTable.digest
+        else shotTableErrors = bound.errors ?? [{ code: bound.code }]
+      }
+      planHash = hashThinkingInputs({ plan: nextPlan, flow, shotTableDigest })
       inputsHash = hashThinkingInputs(inputs)
       revision += 1
       waiver = null
       approvedAt = null
       if (state === 'planning') move('review_required', 'plan-submitted')
-      return { ok: true, state, revision, planHash, validation: validateThinkingPlan(plan, flow) }
+      const validation = validateThinkingPlan(plan, flow)
+      if (shotTableErrors) {
+        validation.missing.push(`shotTable invalid: ${shotTableErrors.map(e => e.code).join(', ')}`)
+        validation.ok = false
+        if (validation.status === 'ready') validation.status = 'incomplete'
+      }
+      return { ok: true, state, revision, planHash, shotTableDigest, validation }
     },
     approve({ actor = 'user', waiver: w = null } = {}) {
       if (state !== 'review_required') return { ok: false, code: 'not-review-required', state }
@@ -147,14 +203,14 @@ export function createThinkingGate({ projectId = 'default', flow = defaultThinki
       }
       if (waiver && waiver.expiresAt <= now()) return { ok: false, code: 'waiver-expired', state }
       move('rendering', `job:${jobId}`)
-      return { ok: true, jobId, projectId, revision, planHash, inputsHash, approvedAt, waiver }
+      return { ok: true, jobId, projectId, revision, planHash, inputsHash, approvedAt, waiver, shotTableDigest }
     },
     finishRender(ok) {
       if (state !== 'rendering') return { ok: false, code: 'not-rendering', state }
       return move(ok ? 'completed' : 'failed', 'render-finished')
     },
     snapshot() {
-      return { projectId, state, revision, planHash, inputsHash, waiver, approvedAt, flow }
+      return { projectId, state, revision, planHash, inputsHash, waiver, approvedAt, flow, shotTableDigest }
     },
   }
 }
