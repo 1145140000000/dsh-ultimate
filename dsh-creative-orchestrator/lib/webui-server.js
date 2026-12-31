@@ -85,20 +85,24 @@ function isProbeName(val) {
   return base === 'probe' || /^probe[-_.]/.test(base) || /[-_.]probe(?:[-_.0-9a-z]*)$/.test(base)
 }
 
-export function resolveCliRunDisplayStatus(run, { pidAliveFn = isPidAlive } = {}) {
+export function resolveCliRunDisplayStatus(run, { pidAliveFn = isPidAlive, now = Date.now() } = {}) {
   if (!run || typeof run !== 'object') return run
   const status = String(run.status || '')
   if (status !== 'running' && status !== 'queued') return run
   const pid = Number(run.pid)
-  if (!Number.isInteger(pid) || pid <= 0) return run
-  const alive = pidAliveFn(pid)
-  if (alive === false) {
+  const hasPid = Number.isInteger(pid) && pid > 0
+  const updatedMs = Date.parse(run.updatedAt || run.startedAt || '')
+  const ageMs = Number.isFinite(updatedMs) ? now - updatedMs : null
+  // Legacy entries without a pid, or entries untouched for >24h (pid may have
+  // been reused by an unrelated process), are zombies, not live progress.
+  const staleByAge = ageMs !== null && (ageMs > 24 * 60 * 60 * 1000 || (!hasPid && ageMs > 30 * 60 * 1000))
+  if (staleByAge || (hasPid && pidAliveFn(pid) === false)) {
     return {
       ...run,
       status: 'interrupted',
       stale: true,
       originalStatus: status,
-      stage: run.stage ? `${run.stage} · 进程已退出` : '进程已退出',
+      stage: run.stage ? `${run.stage} · ${staleByAge ? '长时间无更新' : '进程已退出'}` : (staleByAge ? '长时间无更新' : '进程已退出'),
     }
   }
   return run

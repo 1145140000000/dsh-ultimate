@@ -152,6 +152,8 @@ export function summarizeAudioProject(p) {
     clipCount,
     durationSec: Number.isFinite(declared) && declared > 0 ? declared : (clipEnd > 0 ? Number(clipEnd.toFixed(3)) : 0),
     revision: p?.revision ?? null,
+    status: p?.status || null,
+    percent: Number.isFinite(p?.percent) ? p.percent : (Number.isFinite(p?.progress?.percent) ? p.progress.percent : null),
     updatedAt: p?.updatedAt || null,
     createdAt: p?.createdAt || null,
   }

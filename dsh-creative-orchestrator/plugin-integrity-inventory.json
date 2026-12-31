@@ -15575,8 +15575,8 @@
     },
     {
       "path": "lib/project-cleanup.js",
-      "sha256": "981544eccb66a81d18121b7c96032b66eb95fd916a69210cfec6eacc69da7a27",
-      "bytes": 7815,
+      "sha256": "ffb95a7ed7f9506302010e221daa06f00437ac46125b9ce80b057b3e188e26f2",
+      "bytes": 7970,
       "executable": false
     },
     {
@@ -21953,8 +21953,8 @@
     },
     {
       "path": "lib/webui-server.js",
-      "sha256": "ff0f3b09959908ce018a789f462057469c5c0eebb95c6017c35d849c873b12d6",
-      "bytes": 101693,
+      "sha256": "1f3c56ec1e5010addc2ab232f2faecfcaa9aaa36d01bf9e4d524eb83a0c7d948",
+      "bytes": 102190,
       "executable": false
     },
     {
@@ -22330,5 +22330,5 @@
       "executable": false
     }
   ],
-  "digest": "a1b6c2705f13aba8d367bb24144c528c7d2ba1f2f29564d12a9c23cecd1f1cf1"
+  "digest": "1b39c139dca52911c53cfaff90923658e01e3e269732dcc57768b2d5379b1f22"
 }
