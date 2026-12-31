@@ -3,6 +3,7 @@
 // + 符号链接目标校验，防路径穿越；删除须带与目标一致的 confirm，全部清除须 scope+confirm 双确认。
 import { lstat, readdir, realpath, rm, stat } from 'node:fs/promises'
 import { basename, join, resolve, sep } from 'node:path'
+import { assertFsDelete } from './side-effect-boundary.js'
 
 const TEST_NAME_RE = /^(?:probe|test|demo|sample|tmp|temp|fixture)(?:[-_.].*)?$/i
 const TEST_SUFFIX_RE = /[-_.](?:probe|test|demo|sample|tmp)(?:[-_.0-9a-z]*)$/i
@@ -99,9 +100,11 @@ export async function listVideoFolderMapping({ dataRoot, mediaRoots = [] } = {})
 
 /** Manual cleanup of one video project. confirm must equal the project name. */
 export async function deleteVideoProject({ dataRoot, name, confirm } = {}) {
-  const { name: safe, folderPath } = await resolveProjectDir(dataRoot, name)
+  const { name: safe, folderPath, rendersRoot } = await resolveProjectDir(dataRoot, name)
   if (confirm !== safe) throw new Error('confirm must exactly equal the project name')
-  await rm(folderPath, { recursive: true, force: false })
+  const boundary = assertFsDelete({ root: rendersRoot, target: folderPath })
+  if (!boundary.ok) throw Object.assign(new Error(`delete refused: ${boundary.code}`), { code: boundary.code })
+  await rm(boundary.target, { recursive: true, force: false })
   return { ok: true, deleted: [safe], folderPath }
 }
 
@@ -119,8 +122,10 @@ export async function clearVideoProjects({ dataRoot, scope = 'test', confirm } =
   const deleted = [], skipped = []
   for (const p of targets) {
     try {
-      const { folderPath } = await resolveProjectDir(dataRoot, p.name)
-      await rm(folderPath, { recursive: true, force: false })
+      const { folderPath, rendersRoot } = await resolveProjectDir(dataRoot, p.name)
+      const boundary = assertFsDelete({ root: rendersRoot, target: folderPath })
+      if (!boundary.ok) throw Object.assign(new Error(`delete refused: ${boundary.code}`), { code: boundary.code })
+      await rm(boundary.target, { recursive: true, force: false })
       deleted.push(p.name)
     } catch (err) { skipped.push({ name: p.name, error: String(err?.message || err).slice(0, 200) }) }
   }
