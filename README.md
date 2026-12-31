@@ -4,19 +4,7 @@
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](https://nodejs.org/)
 [![CI](https://github.com/1145140000000/dsh-ultimate/actions/workflows/ci.yml/badge.svg)](https://github.com/1145140000000/dsh-ultimate/actions/workflows/ci.yml)
 
-给 [DeepSeek Harness](https://github.com/deepseek-ai/dsh) 用的视频插件。说白了就是想让 DeepSeek 自己写代码做动画、剪视频，而不是只会调生图生视频接口。分镜、动效、配乐、渲染、验收都走代码，能改、能复现、出错能定位。
-
-现在能跑通的东西不少，但离「做得好看」还有距离，下面有实机图和已知短板，不吹。
-
-![工作台](assets/readme/dashboard.png)
-
-*工作台首页（`ui/production-dashboard.html`，单文件，无外部 CDN）。*
-
-## 实机
-
-国风场景复刻尝试。机制对了，质感还差得远——建筑还是扁平图标、饱和度过冲，这是目前最典型的短板，贴出来不藏：
-
-![国风复刻抽帧](assets/readme/guofeng-frames.png)
+我自己用的一个 [DeepSeek Harness](https://github.com/deepseek-ai/dsh) 插件，让 DeepSeek 写代码做动画剪视频。还在改，凑合看。
 
 ## 仓库里有什么
 
@@ -55,14 +43,6 @@ dsh plugin --profile web add "file:/abs/path/dsh-ultimate/dsh-atomstudy"
 然后重启宿主。宿主没自动合并 bundle 配置的话，把各包 `cordis.patch.yml` 的 insert 条目手动合进 profile 的 `cordis.patch.yml`，细节和回滚见 [docs/INSTALL.md](./docs/INSTALL.md)。
 
 插件带 GitHub 热更新：工作台里点「检查更新」，下载 Release 包、校验 SHA-256、备份旧版再覆盖，更新完自动重载，不行就提示重启。也能一键回滚。更新源默认就是这个仓库，token 只在单次请求里用，不落盘。
-
-## 已知短板
-
-- **画面质感**。函数画出来的东西就是难看，国风那组图是证据。正在补 Blender 建模、手绘线稿、骨骼编排，让模型自己做素材而不是找平替，但还没到能看的程度。
-- **Blender 动画逐帧慢**。无 GPU 时 Cycles 一帧几分钟，长动画得外包到 Colab 之类的地方渲染。
-- **Three.js 不内置**。发行包不带 UMD 大文件，本地 `assets/libs/` 没有就联网拉，离线环境要自己放。
-- **测试有 6 项长期失败**（面板顺序、index 体积之类），是记账状态不是新回归，CI 红的原因之一，别被吓到。
-- 工具太多，`studio` 模式上下文开销大；一般用 `guided`。
 
 ## 文档
 
