@@ -1,4 +1,5 @@
 import { buildWebglPostOverlayScript } from './webgl-post-shader.js'
+import { clampValue, finiteNum, round2, round3 } from './core/spec-engine.js'
 /**
  * AE Post-Processing & Local Typography Engine (Optimization #3).
  *
@@ -8,11 +9,7 @@ import { buildWebglPostOverlayScript } from './webgl-post-shader.js'
  * - Curated CJK + Latin display font pairings with offline-safe fallbacks
  */
 
-const finiteNum = (v, fallback = 0) => {
-  const n = Number(v)
-  return Number.isFinite(n) ? n : fallback
-}
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, finiteNum(v, lo)))
+const clamp = (v, lo, hi) => clampValue(finiteNum(v, lo), lo, hi)
 
 export const FONT_PAIRINGS = Object.freeze({
   'apple-editorial': {
@@ -55,16 +52,16 @@ export function computeFrameVelocity(prevCam = {}, currCam = {}, { shutterAngleD
   const aberrationY = aberrationPx * (planarMag > 1e-6 ? Math.sin(angleRad) : 0)
 
   return {
-    speedPx: Number(speedPx.toFixed(2)),
-    angleDeg: Number((angleRad * 180 / Math.PI).toFixed(2)),
-    blurPx: Number(blurPx.toFixed(2)),
-    blurX: Number(blurX.toFixed(2)),
-    blurY: Number(blurY.toFixed(2)),
-    aberrationPx: Number(aberrationPx.toFixed(2)),
-    aberrationX: Number(aberrationX.toFixed(2)),
-    aberrationY: Number(aberrationY.toFixed(2)),
-    shutterScale: Number(shutterScale.toFixed(3)),
-    halationOpacity: Number(clamp(0.18 + speedPx * 0.008, 0.18, 0.45).toFixed(3)),
+    speedPx: round2(speedPx),
+    angleDeg: round2(angleRad * 180 / Math.PI),
+    blurPx: round2(blurPx),
+    blurX: round2(blurX),
+    blurY: round2(blurY),
+    aberrationPx: round2(aberrationPx),
+    aberrationX: round2(aberrationX),
+    aberrationY: round2(aberrationY),
+    shutterScale: round3(shutterScale),
+    halationOpacity: round3(clamp(0.18 + speedPx * 0.008, 0.18, 0.45)),
   }
 }
 
@@ -83,7 +80,7 @@ export function evaluateAePostChain({
   const blurY = enableMotionBlur ? velocity.blurY : 0
   const caDx = enableChromaticAberration ? velocity.aberrationX : 0
   const caDy = enableChromaticAberration ? velocity.aberrationY : 0
-  const bloomRadius = enableHalation ? Number(clamp(halationRadius, 0.5, 24).toFixed(2)) : 0
+  const bloomRadius = enableHalation ? round2(clamp(halationRadius, 0.5, 24)) : 0
   const halationAlpha = enableHalation ? velocity.halationOpacity : 0
   return {
     velocity,

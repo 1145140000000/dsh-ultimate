@@ -1,30 +1,50 @@
 import { randomUUID } from 'node:crypto'
 import { normalizeAudioEffect, normalizeAudioAutomation, interpolateAutomationDb } from './audio-workstation.js'
+import { clampValue, sanitizeString } from './core/spec-engine.js'
 
 export const AUDIO_PROJECT_SCHEMA_VERSION = 1
 const finite = value => Number.isFinite(Number(value))
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+const clamp = (value, min, max) => clampValue(Number(value), min, max)
 const clone = value => structuredClone(value)
+const GAIN_DB_MIN = -96
+const GAIN_DB_MAX = 24
+const PAN_MIN = -1
+const PAN_MAX = 1
+const isValidGainDb = value => finite(value) && Number(value) >= GAIN_DB_MIN && Number(value) <= GAIN_DB_MAX
+const isValidPan = value => finite(value) && Number(value) >= PAN_MIN && Number(value) <= PAN_MAX
+function assertGainAndPan(gainDb, pan, prefix = '') {
+  const p = prefix ? `${prefix} ` : ''
+  if (!isValidGainDb(gainDb)) throw new RangeError(`${p}gainDb must be within [${GAIN_DB_MIN}, ${GAIN_DB_MAX}]`)
+  if (!isValidPan(pan)) throw new RangeError(`${p}pan must be within [${PAN_MIN}, ${PAN_MAX}]`)
+}
+function normalizeEffectRackList(effects, label, duplicateLabel = 'effect') {
+  if (!Array.isArray(effects) || effects.length > 16) throw new RangeError(`${label} must contain at most 16 items`)
+  const normalized = effects.map(normalizeAudioEffect)
+  const ids = new Set()
+  for (const effect of normalized) {
+    if (ids.has(effect.id)) throw new Error(`duplicate ${duplicateLabel} id: ${effect.id}`)
+    ids.add(effect.id)
+  }
+  return normalized
+}
 
 export function createAudioProject({ id = randomUUID(), name = 'Untitled audio project', sampleRate = 48000, channels = 2, durationSec = 0 } = {}) {
   if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 192000) throw new RangeError('sampleRate must be an integer in [8000, 192000]')
   if (![1, 2].includes(channels)) throw new RangeError('channels must be 1 or 2 in schema v1')
   if (!finite(durationSec) || Number(durationSec) < 0 || Number(durationSec) > 86400) throw new RangeError('durationSec must be within [0, 86400]')
-  return { schemaVersion: AUDIO_PROJECT_SCHEMA_VERSION, id, name: String(name).slice(0, 160), sampleRate, channels, durationSec: Number(durationSec), revision: 0, masterEffects: [], buses: [], tracks: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+  return { schemaVersion: AUDIO_PROJECT_SCHEMA_VERSION, id, name: sanitizeString(name, { fallback: '', maxLength: 160, trim: false }), sampleRate, channels, durationSec: Number(durationSec), revision: 0, masterEffects: [], buses: [], tracks: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
 }
 
 const TRACK_TYPES = new Set(['music', 'vocal', 'dialogue', 'ambience', 'foley', 'sfx'])
 export function createAudioTrack({ id = randomUUID(), name = 'Track', trackType = undefined, gainDb = 0, pan = 0, mute = false, solo = false } = {}) {
   if (trackType !== undefined && !TRACK_TYPES.has(trackType)) throw new RangeError('trackType must be one of music|vocal|dialogue|ambience|foley|sfx')
-  if (!finite(gainDb) || Number(gainDb) < -96 || Number(gainDb) > 24) throw new RangeError('gainDb must be within [-96, 24]')
-  if (!finite(pan) || Number(pan) < -1 || Number(pan) > 1) throw new RangeError('pan must be within [-1, 1]')
-  return { id, name: String(name).slice(0, 120), ...(trackType ? { trackType } : {}), gainDb: Number(gainDb), pan: Number(pan), mute: Boolean(mute), solo: Boolean(solo), outputBusId: null, sends: [], effects: [], automation: [], clips: [] }
+  assertGainAndPan(gainDb, pan)
+  return { id, name: sanitizeString(name, { fallback: '', maxLength: 120, trim: false }), ...(trackType ? { trackType } : {}), gainDb: Number(gainDb), pan: Number(pan), mute: Boolean(mute), solo: Boolean(solo), outputBusId: null, sends: [], effects: [], automation: [], clips: [] }
 }
 
 export function createAudioBus({ id = randomUUID(), name = 'Bus', gainDb = 0, pan = 0, mute = false, effects = [] } = {}) {
-  if (!finite(gainDb) || Number(gainDb) < -96 || Number(gainDb) > 24) throw new RangeError('bus gainDb must be within [-96, 24]')
-  if (!finite(pan) || Number(pan) < -1 || Number(pan) > 1) throw new RangeError('bus pan must be within [-1, 1]')
-  const bus = { id, name: String(name).slice(0, 120), gainDb: Number(gainDb), pan: Number(pan), mute: Boolean(mute), effects: clone(effects) }
+  assertGainAndPan(gainDb, pan, 'bus')
+  const bus = { id, name: sanitizeString(name, { fallback: '', maxLength: 120, trim: false }), gainDb: Number(gainDb), pan: Number(pan), mute: Boolean(mute), effects: clone(effects) }
   validateEffectRack(bus.effects, `bus ${id} effects`)
   return bus
 }
@@ -38,7 +58,7 @@ export function createAudioClip({ id = randomUUID(), source, sourceIn = 0, sourc
   const duration = Number(sourceOut) - Number(sourceIn)
   if (Number(fadeIn) < 0 || Number(fadeOut) < 0 || Number(fadeIn) + Number(fadeOut) > duration) throw new RangeError('fade lengths cannot exceed the trimmed clip duration')
   if (!['tri', 'qsin', 'hsin', 'esin', 'log', 'exp'].includes(fadeCurve)) throw new RangeError('unsupported fadeCurve')
-  return { id, source: source.trim(), sourceIn: Number(sourceIn), sourceOut: Number(sourceOut), at: Number(at), gainDb: Number(gainDb), fadeIn: Number(fadeIn), fadeOut: Number(fadeOut), fadeCurve, label: String(label).slice(0, 160), automation: normalizeAudioAutomation(automation) }
+  return { id, source: source.trim(), sourceIn: Number(sourceIn), sourceOut: Number(sourceOut), at: Number(at), gainDb: Number(gainDb), fadeIn: Number(fadeIn), fadeOut: Number(fadeOut), fadeCurve, label: sanitizeString(label, { fallback: '', maxLength: 160, trim: false }), automation: normalizeAudioAutomation(automation) }
 }
 
 
@@ -86,8 +106,8 @@ export function validateAudioProject(project) {
   for (const bus of buses) {
     if (!bus?.id || busIds.has(bus.id)) errors.push(`duplicate or missing bus id: ${bus?.id || '(missing)'}`)
     busIds.add(bus?.id)
-    if (!finite(bus?.gainDb) || Number(bus.gainDb) < -96 || Number(bus.gainDb) > 24) errors.push(`invalid bus gainDb: ${bus?.id}`)
-    if (!finite(bus?.pan) || Number(bus.pan) < -1 || Number(bus.pan) > 1) errors.push(`invalid bus pan: ${bus?.id}`)
+    if (!isValidGainDb(bus?.gainDb)) errors.push(`invalid bus gainDb: ${bus?.id}`)
+    if (!isValidPan(bus?.pan)) errors.push(`invalid bus pan: ${bus?.id}`)
     try { validateEffectRack(bus.effects || [], `bus ${bus?.id} effects`) } catch (error) { errors.push(`invalid bus processing ${bus?.id}: ${error.message}`) }
   }
   const trackIds = new Set(), clipIds = new Set()
@@ -108,8 +128,8 @@ export function validateAudioProject(project) {
       sendIds.add(send?.busId)
       if (!finite(send?.gainDb) || Number(send.gainDb) < -96 || Number(send.gainDb) > 12) errors.push(`invalid send gainDb for track ${track?.id}`)
     }
-    if (!finite(track?.gainDb) || Number(track.gainDb) < -96 || Number(track.gainDb) > 24) errors.push(`invalid track gainDb: ${track?.id}`)
-    if (!finite(track?.pan) || Number(track.pan) < -1 || Number(track.pan) > 1) errors.push(`invalid track pan: ${track?.id}`)
+    if (!isValidGainDb(track?.gainDb)) errors.push(`invalid track gainDb: ${track?.id}`)
+    if (!isValidPan(track?.pan)) errors.push(`invalid track pan: ${track?.id}`)
     if (!Array.isArray(track?.clips)) { errors.push(`track ${track?.id} clips must be an array`); continue }
     try { validateEffectRack(track.effects || [], `track ${track?.id} effects`); normalizeAudioAutomation(track.automation || []) } catch (error) { errors.push(`invalid track processing ${track?.id}: ${error.message}`) }
     for (const clip of track.clips) {
@@ -117,7 +137,7 @@ export function validateAudioProject(project) {
       clipIds.add(clip?.id)
       const duration = Number(clip?.sourceOut) - Number(clip?.sourceIn)
       if (typeof clip?.source !== 'string' || !clip.source || !finite(clip.sourceIn) || !finite(clip.sourceOut) || !finite(clip.at) || duration <= 0 || Number(clip.at) < 0) errors.push(`invalid clip range: ${clip?.id}`)
-      if (!finite(clip?.gainDb) || Number(clip.gainDb) < -96 || Number(clip.gainDb) > 24) errors.push(`invalid clip gainDb: ${clip?.id}`)
+      if (!isValidGainDb(clip?.gainDb)) errors.push(`invalid clip gainDb: ${clip?.id}`)
       if (!finite(clip?.fadeIn) || !finite(clip?.fadeOut) || Number(clip.fadeIn) < 0 || Number(clip.fadeOut) < 0 || Number(clip.fadeIn) + Number(clip.fadeOut) > duration + 1e-9) errors.push(`invalid fade lengths: ${clip?.id}`)
       if (!['tri', 'qsin', 'hsin', 'esin', 'log', 'exp'].includes(clip?.fadeCurve)) errors.push(`invalid fadeCurve: ${clip?.id}`)
       try { normalizeAudioAutomation(clip?.automation || []) } catch (error) { errors.push(`invalid clip automation ${clip?.id}: ${error.message}`) }
@@ -215,7 +235,7 @@ export function setAudioTrackState(project, trackId, patch = {}) {
     if (track.id !== trackId) return track
     found = true
     const next = { ...track, ...patch, id: track.id, clips: track.clips }
-    if (!finite(next.gainDb) || next.gainDb < -96 || next.gainDb > 24 || !finite(next.pan) || next.pan < -1 || next.pan > 1) throw new RangeError('invalid track gainDb or pan')
+    if (!isValidGainDb(next.gainDb) || !isValidPan(next.pan)) throw new RangeError('invalid track gainDb or pan')
     return next
   })
   if (!found) throw new Error(`track not found: ${trackId}`)
@@ -268,10 +288,7 @@ export function trimAudioClip(project, clipId, { edge, to } = {}) {
 
 /** Replace a track's ordered, validated non-destructive effect rack. */
 export function setAudioTrackEffects(project, trackId, effects = []) {
-  if (!Array.isArray(effects) || effects.length > 16) throw new RangeError('effects must contain at most 16 items')
-  const normalized = effects.map(normalizeAudioEffect)
-  const ids = new Set()
-  for (const effect of normalized) { if (ids.has(effect.id)) throw new Error(`duplicate effect id: ${effect.id}`); ids.add(effect.id) }
+  const normalized = normalizeEffectRackList(effects, 'effects', 'effect')
   let found = false
   const tracks = project.tracks.map(track => { if (track.id !== trackId) return track; found = true; return { ...track, effects: normalized } })
   if (!found) throw new Error(`track not found: ${trackId}`)
@@ -289,10 +306,7 @@ export function setAudioTrackAutomation(project, trackId, points = []) {
 
 /** Replace the ordered, validated master-bus effect rack. */
 export function setAudioMasterEffects(project, effects = []) {
-  if (!Array.isArray(effects) || effects.length > 16) throw new RangeError('masterEffects must contain at most 16 items')
-  const normalized = effects.map(normalizeAudioEffect)
-  const ids = new Set()
-  for (const effect of normalized) { if (ids.has(effect.id)) throw new Error(`duplicate master effect id: ${effect.id}`); ids.add(effect.id) }
+  const normalized = normalizeEffectRackList(effects, 'masterEffects', 'master effect')
   const next = { ...clone(project), masterEffects: normalized, revision: project.revision + 1, updatedAt: new Date().toISOString() }
   const result = validateAudioProject(next)
   if (!result.ok) throw new Error(`audio project invariant failed: ${result.errors.join('; ')}`)

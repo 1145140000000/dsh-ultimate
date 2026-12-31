@@ -9,11 +9,9 @@
  * - Date: 2026-12-29
  */
 
-const VALID_CUT_TYPES = new Set(['j-cut', 'l-cut', 'hard-cut'])
+import { clampValue, isPlainObject, round2 } from './core/spec-engine.js'
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
+const VALID_CUT_TYPES = new Set(['j-cut', 'l-cut', 'hard-cut'])
 
 export function sanitizeAudioBridgeParam(raw, maxLen = 120) {
   return String(raw ?? '')
@@ -71,9 +69,9 @@ export function evaluateAudioBridgeCut(spec = {}) {
   }
 
   const effectiveLeadFrames = cutType === 'hard-cut' ? 0 : leadFrames
-  const bridgeMs = Math.round((effectiveLeadFrames / fps) * 1000 * 100) / 100
+  const bridgeMs = round2((effectiveLeadFrames / fps) * 1000)
   const absBridgeMs = Math.abs(bridgeMs)
-  const ambienceDeltaDb = Math.round(Math.abs(ambienceBedDbB - ambienceBedDbA) * 100) / 100
+  const ambienceDeltaDb = round2(Math.abs(ambienceBedDbB - ambienceBedDbA))
   const violations = []
 
   if (cutType === 'j-cut' || cutType === 'l-cut') {
@@ -102,7 +100,7 @@ export function evaluateAudioBridgeCut(spec = {}) {
   }
 
   const crossfadeRecommended = ambienceDeltaDb > maxAmbienceDeltaDb
-  const crossfadeMs = crossfadeRecommended ? Math.min(800, Math.max(150, Math.round(ambienceDeltaDb * 40))) : 0
+  const crossfadeMs = crossfadeRecommended ? clampValue(Math.round(ambienceDeltaDb * 40), 150, 800) : 0
   if (crossfadeRecommended) {
     violations.push({
       code: 'ambience_bed_jump',
@@ -196,8 +194,8 @@ export function evaluateCrossShotColorMatch(shotA = {}, shotB = {}, opts = {}) {
   }
 
   const deltaTempK = Math.round(tempB - tempA)
-  const deltaExposureEv = Math.round((expB - expA) * 100) / 100
-  const deltaWbTint = Math.round((tintB - tintA) * 100) / 100
+  const deltaExposureEv = round2(expB - expA)
+  const deltaWbTint = round2(tintB - tintA)
 
   const violations = []
   const suggestions = []
@@ -228,8 +226,8 @@ export function evaluateCrossShotColorMatch(shotA = {}, shotB = {}, opts = {}) {
     suggestions.push({
       field: 'exposureEv',
       targetShot: 'shotB',
-      recommendedDelta: Math.round(-deltaExposureEv * 100) / 100,
-      message: `建议将 shotB 曝光调整 ${Math.round(-deltaExposureEv * 100) / 100}EV（仅建议，不自动修改）。`,
+      recommendedDelta: round2(-deltaExposureEv),
+      message: `建议将 shotB 曝光调整 ${round2(-deltaExposureEv)}EV（仅建议，不自动修改）。`,
     })
   }
 
@@ -242,8 +240,8 @@ export function evaluateCrossShotColorMatch(shotA = {}, shotB = {}, opts = {}) {
     suggestions.push({
       field: 'wbTint',
       targetShot: 'shotB',
-      recommendedDelta: Math.round(-deltaWbTint * 100) / 100,
-      message: `建议将 shotB 白平衡 tint 回调 ${Math.round(-deltaWbTint * 100) / 100}（仅建议，不自动修改）。`,
+      recommendedDelta: round2(-deltaWbTint),
+      message: `建议将 shotB 白平衡 tint 回调 ${round2(-deltaWbTint)}（仅建议，不自动修改）。`,
     })
   }
 

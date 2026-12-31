@@ -1,3 +1,4 @@
+import { clampValue, sanitizeNumber } from './core/spec-engine.js'
 /**
  * Blender Headless 3D Renderer Adapter (`blender-cycles`) & `bpy` Scene Composer.
  *
@@ -16,9 +17,7 @@ import { join } from 'node:path'
 import { runProcess } from './process-supervisor.js'
 
 function finiteClamp(val, fallback, min, max) {
-  const n = Number(val)
-  const safe = Number.isFinite(n) ? n : fallback
-  return Math.max(min, Math.min(max, safe))
+  return sanitizeNumber(val, { fallback: clampValue(fallback, min, max), min, max })
 }
 
 function pyLit(val) {

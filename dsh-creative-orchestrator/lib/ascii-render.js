@@ -6,6 +6,7 @@
  * Self-authored clean-room implementation; zero network, zero assets.
  */
 import { drawGlyph, fillFrame, glyphInkRatio } from './retro-glyph-font.js'
+import { clampValue as clamp, isFiniteNumber, sanitizePlainText as sanitizeText } from './core/spec-engine.js'
 
 export const ASCII_RENDER_DEFAULTS = Object.freeze({
   version: '1.0.0',
@@ -16,10 +17,6 @@ export const ASCII_RENDER_DEFAULTS = Object.freeze({
 })
 
 const FIELD_BANDS = [["columns", 20, 240, 40, 160, "字符列数", ""], ["contrast", 0.2, 3, 0.6, 2, "对比度", ""], ["glyphScale", 1, 6, 1, 4, "字形倍率", "x"], ["invert", 0, 1, 0, 1, "反相", ""], ["scanline", 0, 1, 0, 0.6, "扫描线", ""]]
-
-function isFiniteNumber(v) { return typeof v === 'number' && Number.isFinite(v) }
-function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)) }
-function sanitizeText(v) { return String(v ?? '').replace(/[<>]/g, '').trim().slice(0, 120) }
 
 export function sanitizeAsciiRenderParam(input = {}) {
   const src = input && typeof input === 'object' ? input : {}

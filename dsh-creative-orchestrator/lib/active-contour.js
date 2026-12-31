@@ -12,17 +12,7 @@ export const ACTIVE_CONTOUR_DEFAULTS = Object.freeze({
   sourceTier: 'prior',
 })
 
-function isFiniteNumber(v) {
-  return typeof v === 'number' && Number.isFinite(v)
-}
-
-function clamp(v, lo, hi) {
-  return Math.min(hi, Math.max(lo, v))
-}
-
-function sanitizeText(v) {
-  return String(v ?? '').replace(/[<>]/g, '').trim().slice(0, 120)
-}
+import { clampValue as clamp, isFiniteNumber, sanitizePlainText as sanitizeText } from './core/spec-engine.js'
 
 export function computeInternalEnergy(alpha, beta, firstDerivSq, secondDerivSq) {
   if (![alpha, beta, firstDerivSq, secondDerivSq].every(isFiniteNumber) || alpha < 0 || beta < 0) return null

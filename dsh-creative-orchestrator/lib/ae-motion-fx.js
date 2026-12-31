@@ -5,8 +5,9 @@
  */
 
 import { DEFAULT_HUMANOID_RIG, evaluateRigPose, renderRiggedCharacterSvg } from './character-rig.js'
+import { clampValue, finiteNum, isPlainObject } from './core/spec-engine.js'
 
-const clamp01 = v => Math.max(0, Math.min(1, Number.isFinite(Number(v)) ? Number(v) : 0))
+const clamp01 = v => clampValue(finiteNum(v, 0), 0, 1)
 const escapeHtml = value => String(value ?? '')
   .replace(/&/g, '&amp;')
   .replace(/</g, '&lt;')
@@ -15,15 +16,12 @@ const escapeHtml = value => String(value ?? '')
   .replace(/'/g, '&#39;')
 
 function clampParamsToBounds(def, params = {}) {
-  const cfg = { ...def.defaults, ...(params && typeof params === 'object' ? params : {}) }
+  const cfg = { ...def.defaults, ...(isPlainObject(params) ? params : {}) }
   if (def.bounds) {
     for (const [key, range] of Object.entries(def.bounds)) {
       if (!Array.isArray(range) || range.length !== 2) continue
       const [min, max] = range
-      const raw = Number(cfg[key])
-      const fallback = Number(def.defaults[key])
-      const base = Number.isFinite(raw) ? raw : (Number.isFinite(fallback) ? fallback : min)
-      cfg[key] = Math.max(min, Math.min(max, base))
+      cfg[key] = clampValue(finiteNum(cfg[key], finiteNum(def.defaults[key], min)), min, max)
     }
   }
   return cfg
@@ -53,8 +51,8 @@ export function evaluateCubicBezier(t, x1 = 0.42, y1 = 0, x2 = 0.58, y2 = 1) {
   if (targetX === 0 || targetX === 1) return targetX
   const cx1 = clamp01(x1)
   const cx2 = clamp01(x2)
-  const cy1 = Number.isFinite(Number(y1)) ? Number(y1) : 0
-  const cy2 = Number.isFinite(Number(y2)) ? Number(y2) : 1
+  const cy1 = finiteNum(y1, 0)
+  const cy2 = finiteNum(y2, 1)
 
   const sampleX = u => ((3 * cx1 - 3 * cx2 + 1) * u + (3 * cx2 - 6 * cx1)) * u * u + 3 * cx1 * u
   const sampleDX = u => (3 * (3 * cx1 - 3 * cx2 + 1) * u + 2 * (3 * cx2 - 6 * cx1)) * u + 3 * cx1
@@ -86,7 +84,7 @@ export function evaluateKeyframeTrack(keyframes = [], timeSec = 0) {
     .sort((a, b) => a.time - b.time)
   if (sorted.length === 0) return 0
 
-  const t = Number.isFinite(Number(timeSec)) ? Number(timeSec) : 0
+  const t = finiteNum(timeSec, 0)
   if (t <= sorted[0].time) return sorted[0].value
   if (t >= sorted[sorted.length - 1].time) return sorted[sorted.length - 1].value
 
@@ -111,15 +109,15 @@ export function evaluateKeyframeTrack(keyframes = [], timeSec = 0) {
 }
 
 export function evaluateAeParticles(timeSec = 0, params = {}, seed = 1) {
-  const t = Math.max(0, Number.isFinite(Number(timeSec)) ? Number(timeSec) : 0)
-  const count = Math.max(1, Math.min(200, Math.round(Number(params.count) || 24)))
-  const lifetimeSec = Math.max(0.1, Math.min(10, Number(params.lifetimeSec) || 1.2))
-  const spreadDeg = Math.max(0, Math.min(360, Number.isFinite(Number(params.spreadDeg)) ? Number(params.spreadDeg) : 360))
-  const speedPx = Math.max(1, Math.min(2000, Number(params.speedPx) || 140))
-  const gravityPx = Math.max(-1000, Math.min(1000, Number.isFinite(Number(params.gravityPx)) ? Number(params.gravityPx) : 40))
-  const originX = Number.isFinite(Number(params.originX)) ? Number(params.originX) : 0
-  const originY = Number.isFinite(Number(params.originY)) ? Number(params.originY) : 0
-  const sizePx = Math.max(1, Math.min(64, Number(params.sizePx) || 4))
+  const t = Math.max(0, finiteNum(timeSec, 0))
+  const count = clampValue(Math.round(Number(params.count) || 24), 1, 200)
+  const lifetimeSec = clampValue(Number(params.lifetimeSec) || 1.2, 0.1, 10)
+  const spreadDeg = clampValue(finiteNum(params.spreadDeg, 360), 0, 360)
+  const speedPx = clampValue(Number(params.speedPx) || 140, 1, 2000)
+  const gravityPx = clampValue(finiteNum(params.gravityPx, 40), -1000, 1000)
+  const originX = finiteNum(params.originX, 0)
+  const originY = finiteNum(params.originY, 0)
+  const sizePx = clampValue(Number(params.sizePx) || 4, 1, 64)
   const color = typeof params.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(params.color) ? params.color : '#38bdf8'
   const baseAngleRad = ((Number(params.angleDeg) || -90) * Math.PI) / 180
   const spreadRad = (spreadDeg * Math.PI) / 180
@@ -233,7 +231,7 @@ export function evaluateMotionRecipe(recipeId, timeSec, params = {}, seed = 1) {
   const def = (typeof recipeId === 'string' && Object.prototype.hasOwnProperty.call(MOTION_RECIPE_CATALOG, recipeId)) ? MOTION_RECIPE_CATALOG[recipeId] : null
   if (!def) throw new Error(`unknown motion recipe: ${recipeId}`)
   const cfg = clampParamsToBounds(def, params)
-  const t = Math.max(0, Number.isFinite(Number(timeSec)) ? Number(timeSec) : 0)
+  const t = Math.max(0, finiteNum(timeSec, 0))
   const seedShift = ((Math.abs(Number(seed) || 1) % 97) / 97) * 0.25
 
   if (recipeId === 'walkCycle') {
@@ -445,10 +443,10 @@ export function buildRigStreetWalkHtml({
   subtitle = 'AE Kinetic Slice & Rigged Kinematics',
   seed = 7,
 } = {}) {
-  const safeWidth = Math.max(16, Math.min(4096, Math.round(Number(width) || 640)))
-  const safeHeight = Math.max(16, Math.min(4096, Math.round(Number(height) || 360)))
-  const safeFps = Math.max(1, Math.min(120, Number(fps) || 24))
-  const safeDuration = Math.max(0.1, Math.min(600, Number(durationSec) || 2))
+  const safeWidth = clampValue(Math.round(Number(width) || 640), 16, 4096)
+  const safeHeight = clampValue(Math.round(Number(height) || 360), 16, 4096)
+  const safeFps = clampValue(Number(fps) || 24, 1, 120)
+  const safeDuration = clampValue(Number(durationSec) || 2, 0.1, 600)
   const safeTitle = escapeHtml(title)
   const safeSubtitle = escapeHtml(subtitle)
 

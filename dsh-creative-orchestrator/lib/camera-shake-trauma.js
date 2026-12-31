@@ -9,23 +9,7 @@
  * - Date: 2026-12-30
  */
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function toFiniteNumber(v) {
-  if (typeof v === 'number' && Number.isFinite(v)) return v
-  if (typeof v === 'string' && v.trim() !== '') {
-    const n = Number(v)
-    if (Number.isFinite(n)) return n
-  }
-  return null
-}
-
-function cleanText(v, maxLen = 160) {
-  if (typeof v !== 'string') return ''
-  return v.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen)
-}
+import { cleanText, hasExemption, isPlainObject, toFiniteNumber } from './core/spec-engine.js'
 
 export const CAMERA_SHAKE_DEFAULTS = Object.freeze({
   perlinFreqHzBand: Object.freeze([10, 30]),
@@ -76,11 +60,6 @@ export function sanitizeCameraShakeParam(raw = {}) {
       rotationTranslationRatio !== null ? Math.max(0, rotationTranslationRatio) : null,
     maxAngleOffsetDeg: maxAngleOffsetDeg !== null ? Math.max(0, maxAngleOffsetDeg) : null,
   }
-}
-
-function hasExemption(declaredIntent, code) {
-  const normalized = declaredIntent.map((x) => x.toLowerCase())
-  return normalized.includes(code.toLowerCase()) || normalized.includes('all_advisory')
 }
 
 export function validateCameraShakeTrauma(spec = {}, opts = {}) {

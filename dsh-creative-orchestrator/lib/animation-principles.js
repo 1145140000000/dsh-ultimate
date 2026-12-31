@@ -6,9 +6,9 @@
  * `ae-motion-fx.js` with a unified catalog and callable helpers for all 12 principles.
  */
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+import { clampValue as clamp, finiteNum as num, round3, round4 } from './core/spec-engine.js'
+
 const lerp = (a, b, t) => a + (b - a) * t
-const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d)
 
 export const ANIMATION_PRINCIPLES = Object.freeze([
   Object.freeze({
@@ -201,8 +201,8 @@ export function staging({
     ok: issues.length === 0,
     inSafeArea,
     contrastOk,
-    centerNormalized: { x: Number(cx.toFixed(4)), y: Number(cy.toFixed(4)) },
-    thirdsDistance: Number(Math.hypot(thirdsX, thirdsY).toFixed(4)),
+    centerNormalized: { x: round4(cx), y: round4(cy) },
+    thirdsDistance: round4(Math.hypot(thirdsX, thirdsY)),
     issues,
   }
 }
@@ -244,7 +244,7 @@ export function followThroughAndOverlapping(tSec = 0, {
     const layerTime = Math.max(0, t - i * lag)
     const raw = num(primaryFn(layerTime), 0)
     const weight = Math.pow(damp, i)
-    out.push({ layer: i, tSec: Number(layerTime.toFixed(4)), weight: Number(weight.toFixed(4)), value: Number((raw * weight).toFixed(5)) })
+    out.push({ layer: i, tSec: round4(layerTime), weight: round4(weight), value: Number((raw * weight).toFixed(5)) })
   }
   return out
 }
@@ -276,10 +276,10 @@ export function arcPath(u = 0, { from = { x: 0, y: 0 }, to = { x: 200, y: 0 }, l
   const dy = 2 * mt * (cy - y0) + 2 * t * (y2 - cy)
   const angleDeg = Math.atan2(dy, dx) * (180 / Math.PI)
   return {
-    x: Number(x.toFixed(4)),
-    y: Number(y.toFixed(4)),
-    tangentDeg: Number(angleDeg.toFixed(3)),
-    controlPoint: { x: Number(cx.toFixed(4)), y: Number(cy.toFixed(4)) },
+    x: round4(x),
+    y: round4(y),
+    tangentDeg: round3(angleDeg),
+    controlPoint: { x: round4(cx), y: round4(cy) },
   }
 }
 
@@ -342,7 +342,7 @@ export function solidDrawing({
   if (aspectDrift > num(maxAspectDrift, 2.2)) issues.push('extreme-aspect-distortion')
   return {
     ok: issues.length === 0,
-    aspectDrift: Number.isFinite(aspectDrift) ? Number(aspectDrift.toFixed(4)) : null,
+    aspectDrift: Number.isFinite(aspectDrift) ? round4(aspectDrift) : null,
     rotateDeg: num(rotateDeg, 0),
     depthZ: num(depthZ, 0),
     issues,

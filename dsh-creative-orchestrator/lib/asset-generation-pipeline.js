@@ -19,6 +19,13 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { promisify } from 'node:util'
+import { guardedFetchAdapter } from './egress-guard.js'
+
+const DEFAULT_STOCK_FETCH = guardedFetchAdapter({
+  purpose: 'asset-generation-pipeline',
+  timeoutMs: 30000,
+  maxBodyBytes: 8 * 1024 * 1024,
+})
 
 const execFileAsync = promisify(execFile)
 
@@ -112,7 +119,7 @@ export function normalizeWikimediaResults(json) {
   }))).filter(r => r.url)
 }
 
-export async function searchFreeStock({ query, fetchImpl = fetch, limit = 8 } = {}) {
+export async function searchFreeStock({ query, fetchImpl = DEFAULT_STOCK_FETCH, limit = 8 } = {}) {
   const q = encodeURIComponent(clean(query, 200))
   const attempts = []
   const urls = [
@@ -192,7 +199,7 @@ export async function acquireAsset({ subject, style = 'ink-watercolor', outDir, 
   }
 
   // Route 2: free stock search + download
-  const search = await searchFreeStock({ query: plan.subject, fetchImpl: deps.fetchImpl || fetch })
+  const search = await searchFreeStock({ query: plan.subject, fetchImpl: deps.fetchImpl || DEFAULT_STOCK_FETCH })
   attempts.push({ route: 'free-stock', ok: search.ok, count: search.results.length, sources: search.attempts })
   if (search.ok && typeof deps.download === 'function') {
     const pick = search.results[0]

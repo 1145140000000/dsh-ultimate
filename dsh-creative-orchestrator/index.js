@@ -39,6 +39,7 @@ import { registerTaskAndWorkerTools } from './lib/registrars/task-and-worker-too
 import { registerVideoTimelineTools } from './lib/registrars/video-timeline-tools.js'
 import { registerAudioProjectTools } from './lib/registrars/audio-project-tools.js'
 import { registerMediaAndProjectTools } from './lib/registrars/media-and-project-tools.js'
+import { assertValidToolDefinitions } from './lib/core/spec-engine.js'
 import { buildMicroShotPlan, COLOR_LOCKS } from './lib/micro-shot-director.js'
 import { composeHybrid3dPopoutHtml } from './lib/hybrid-3d-compositor.js'
 import { compileSequenceTimeline, buildSequenceTimelineHtml, renderOverlapContactSheet } from './lib/sequence-composer.js'
@@ -95,6 +96,8 @@ import { separateStemsWithDemucs, extractLyricsWithWhisperX } from './lib/vocal-
 import { fetchPublicAssetToMediaRoot } from './lib/asset-fetcher.js'
 import { registerCreationToolchainTools } from './lib/creation-toolchain-tool.js'
 import { planAssetAcquisition, acquireAsset, deriveAssetLayers, searchFreeStock, buildGeminiImageRequest, parseGeminiImageResponse } from './lib/asset-generation-pipeline.js'
+import { guardedFetchAdapter } from './lib/egress-guard.js'
+const DEFAULT_ASSET_FETCH = guardedFetchAdapter({ purpose: 'creative-asset-acquire', timeoutMs: 30000, maxBodyBytes: 25 * 1024 * 1024 })
 import { createMediaSourceRegistry, validateAudioSourcePlugin, extractAudioWithYtDlp } from './lib/media-sources.js'
 import { buildColabEntryManifest } from './lib/colab-entry.js'
 import { resolveImageGenerationCapability, auditHookVariants, unpackReferenceBeats, buildPublishSpecPack } from './lib/content-growth-tools.js'
@@ -240,7 +243,7 @@ export function createTools(store, config={}, ctx={}, ready=Promise.resolve(), r
     return res
   })
   const __domainDeps = { MOTION_STYLE_PROFILES, VIDEO_TOOLBOX_CATALOG, activeConfig, addAudioBus, addAudioClip, addAudioTrack, addVideoClip, addVideoMarker, addVideoTrack, analyzeAudio, analyzeProjectDependencies, appendAudioSequence, arr, auditProjectAssets, auditVideoPromptContinuity, branchProjectAssetVersion, buildAudioMotionPlan, buildBeatGrid, buildDirectorProductionPacket, buildImageToVideoPrompt, buildKeyframePrompt, buildMediaQualityReport, buildSidechainDuckingPlan, buildSubtitleBurnInPlan, buildThreeBandMotionCurves, buildVerifyReport, buildVideoProductionSpec, buildVideoRenderGraph, commandAudioTransport, compileColorGradeFilter, compileFfmpegDuckingFilter, compileVideoTimeline, createAudioProject, createAudioTransport, createAudioWaveformService, createCreativeProject, createVideoTimeline, dataRoot, editStoredVideoTimeline, exportAudioProjectDocument, exportSubtitles, extractLyricsWithWhisperX, finalizeVideo, getAudioEditHistoryState, getAudioProjectDuration, getAudioTransportPosition, getProjectActivity, getVideoTimelineHistory, importAudioProjectDocument, inspectAudioSafety, inspectMedia, linkTaskToProject, listCraftGuides, listProjectAssets, listVideoPresets, makeTool, measureAudioQuality, mediaOptions, mediaToolkit, moveAudioClip, moveVideoClip, normalizeColorGrade, obj, parseSubtitles, planIncrementalVideoRevision, recordAudioProjectEdit, redoAudioProjectEdit, redoVideoTimeline, registerProjectAsset, removeAudioBus, removeAudioClip, removeAudioTrack, renderAudioPreviewRange, renderAudioProject, renderAudioTrack, renderVideoTimeline, renderVideoTimelinePreview, replayTaskEvents, resolveVideoStylePreset, restoreCreativeProjectVersion, rippleDeleteVideoClip, rippleInsertVideoGap, sampleAudioMotionPlan, separateStemsWithDemucs, setAudioMasterEffects, setAudioTrackAutomation, setAudioTrackEffects, setAudioTrackRouting, setAudioTrackState, setProjectDependencies, setVideoClipColorGrade, setVideoClipDisabled, setVideoClipKeyframes, setVideoClipSpeedCurve, setVideoTrackState, splitAudioClip, splitVideoClip, store, str, strArr, suggestColorMatch, summarizeProductionBoard, summarizeProductionTask, trimAudioClip, trimVideoClip, undoAudioProjectEdit, undoVideoTimeline, updateAudioBus, updateAudioClip, updateCreativeProject, validateAudioProject, validateSubtitles, validateVideoTimeline, workers }
-  return [
+  return assertValidToolDefinitions('index:createTools', [
     ...registerSetupTools({ makeTool, str, obj, ctx, store, activeConfig, dispatcher, applyConfigUpdate, setupStatus, diagnoseEnvironment, SETUP_PROFILES, normalizeSetup, getToolRegistrationReport, getWebUiStatus }),
     makeTool('creative_update_status','查看当前插件版本、GitHub 更新源、上次检查/更新/热重载记录与本地备份列表。',{},[],()=>updater?updater.status():{ok:false,error:'updater unavailable'}),
     makeTool('creative_update_check','检查 GitHub Releases/Tags 是否有新版本，并返回最新版本的更新说明（release notes）与下载来源。',{allowPrerelease:{type:'boolean'},timeoutMs:{type:'integer',minimum:1000,maximum:120000}},[] ,a=>updater?updater.check({allowPrerelease:a.allowPrerelease===true,includeNotes:true,timeoutMs:a.timeoutMs}):{ok:false,error:'updater unavailable'}),
@@ -343,12 +346,19 @@ makeTool('creative_deepseek_web_status','检查 DeepSeek 联网状态；若插�
     makeTool('creative_blender_scene_compose','【Blender 3D 光追场景生成器】生成可直接交给 blender-cycles 渲染器后台运行（blender -b -P）的 bpy 3D 脚本，支持 5 大 3D 预设（含 cutout-stage-3d 抠图主体 3D 置入与 kinetic-3d-title）、OPTIX/CUDA GPU 自动加速、Blender 合成器 Fog Glow 光晕与透明 RGBA 通道导出。',{preset:str,title:str,subtitle:str,cutoutImagePath:str,engine:str,gpuDevice:str,enableCompositor:{type:'boolean'},transparentBg:{type:'boolean'},samples:{type:'integer'},fastCpu:{type:'boolean'},width:{type:'number'},height:{type:'number'},fps:{type:'number'},durationSec:{type:'number'},accentColor:str,vdbVolumes:arr,bakePhysicsCache:{type:'boolean'},explosionFx:{type:'boolean'},volumetricFog:{type:'boolean'},pbrMaterials:arr,renderTier:str,fStop:{type:'number'},strictPhysics:{type:'boolean'}},[],a=>({rendererId:'blender-cycles',availablePresets:BLENDER_HERO_PRESETS,...buildBlenderPythonScript(a)})),
     makeTool('creative_image_cutout_extract','【像素级透明抠图与主体分离】对 mediaRoots 内的实拍照片执行天空去除（sky-silhouette）或主体裁剪抠图（subject-crop），输出带真实 Alpha 透明通道的 PNG 与 imageDataUri，可直接喂给 creative_image_code_reconstruct({mode:"klein-collage"}) 做前景 3D 旋转变形与背景透视网格穿插。',{imagePath:str,outputPath:str,mode:str,lumaThreshold:{type:'number'},preserveWarmLights:{type:'boolean'},crop:obj,maxWidth:{type:'integer'},edgeFadePx:{type:'integer'},returnDataUri:{type:'boolean'}},['imagePath'],a=>extractTransparentCutout({imagePath:a.imagePath,outputPath:a.outputPath||null,mode:a.mode||'sky-silhouette',lumaThreshold:a.lumaThreshold??95,preserveWarmLights:a.preserveWarmLights!==false,crop:a.crop||null,maxWidth:a.maxWidth||1280,edgeFadePx:a.edgeFadePx??8,allowedRoots:activeConfig.mediaRoots||[],pythonPath:activeConfig.externalRuntimePaths?.python||'python3',returnDataUri:a.returnDataUri===true})),
     makeTool('creative_image_code_reconstruct','【参考图代码重构引擎】将搜集到的地图/实拍图按用途分流：支持 semantic-vector（拆解建筑/地标为独立可动矢量元素）、map-route-trace（城市地图矢量网格+发光路线追踪）、halftone-matrix（图像转动态点阵）与 crop-isolate（局部裁切放大高亮）；可单独改变或隐藏部分元素（focusIds）。',{mode:str,title:str,subtitle:str,width:{type:'number'},height:{type:'number'},fps:{type:'number'},durationSec:{type:'number'},palette:obj,crop:obj,elements:arr,routes:arr,focusIds:arr,sourceImageDataUri:str,underlayOpacity:{type:'number'}},[],a=>({availableModes:RECONSTRUCT_MODES,...buildCodeReconstructedSceneHtml(a)})),
-    makeTool('creative_asset_acquire','【真实素材管线，DeepSeek 不要再函数作图】按生图(Gemini/OpenAI兼容,env key)→免费素材库(Openverse/Wikimedia,记license)→本地素材库顺序获取真实素材并派生 color/lineart/watercolor/cutout 四层；函数绘制仅最后兜底且必须大声报告降级，禁止静默替代。operation=plan 只规划，search 只检索，acquire 获取+分层，layers 对已有图片分层。',{operation:{type:'string',enum:['plan','search','acquire','layers']},subject:str,style:{type:'string',enum:['ink-watercolor','lineart','photo','flat-illustration']},outDir:str,inputPath:str},['operation'],async a=>{const outDir=a.outDir||join(root,'acquired-assets');if(a.operation==='plan')return planAssetAcquisition({subject:a.subject,style:a.style,mediaRoots:activeConfig.mediaRoots||[]});if(a.operation==='search')return searchFreeStock({query:a.subject});if(a.operation==='layers')return deriveAssetLayers({inputPath:a.inputPath,outDir,ffmpegPath:activeConfig.ffmpegPath||'ffmpeg'});const key=process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY;const generateImage=key?async({prompt})=>{const req=buildGeminiImageRequest({prompt});const res=await fetch(req.url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(req.body)});if(!res.ok)return{error:'gemini-image-http-'+res.status};const parsed=parseGeminiImageResponse(await res.json());return parsed.ok?{bytes:parsed.bytes,provider:'gemini'}:parsed}:null;const download=async url=>{const res=await fetch(url,{headers:{'User-Agent':'DSH-asset-pipeline/1.0'}});if(!res.ok)throw new Error('download-http-'+res.status);const buf=Buffer.from(await res.arrayBuffer());if(buf.length>25*1024*1024)throw new Error('asset-too-large');return{bytes:buf}};return acquireAsset({subject:a.subject,style:a.style,outDir,mediaRoots:activeConfig.mediaRoots||[],deps:{generateImage,download,ffmpegPath:activeConfig.ffmpegPath||'ffmpeg'}})}),
+    makeTool('creative_asset_acquire','【真实素材管线，DeepSeek 不要再函数作图】按生图(Gemini/OpenAI兼容,env key)→免费素材库(Openverse/Wikimedia,记license)→本地素材库顺序获取真实素材并派生 color/lineart/watercolor/cutout 四层；函数绘制仅最后兜底且必须大声报告降级，禁止静默替代。operation=plan 只规划，search 只检索，acquire 获取+分层，layers 对已有图片分层。',{operation:{type:'string',enum:['plan','search','acquire','layers']},subject:str,style:{type:'string',enum:['ink-watercolor','lineart','photo','flat-illustration']},outDir:str,inputPath:str},['operation'],async a=>{const outDir=a.outDir||join(root,'acquired-assets');if(a.operation==='plan')return planAssetAcquisition({subject:a.subject,style:a.style,mediaRoots:activeConfig.mediaRoots||[]});if(a.operation==='search')return searchFreeStock({query:a.subject});if(a.operation==='layers')return deriveAssetLayers({inputPath:a.inputPath,outDir,ffmpegPath:activeConfig.ffmpegPath||'ffmpeg'});const key=process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY;const fetchImpl=DEFAULT_ASSET_FETCH;const generateImage=key?async({prompt})=>{const req=buildGeminiImageRequest({prompt});const res=await fetchImpl(req.url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(req.body)});if(!res.ok)return{error:'gemini-image-http-'+res.status};const parsed=parseGeminiImageResponse(await res.json());return parsed.ok?{bytes:parsed.bytes,provider:'gemini'}:parsed}:null;const download=async url=>{const res=await fetchImpl(url,{headers:{'User-Agent':'DSH-asset-pipeline/1.0'}});if(!res.ok)throw new Error('download-http-'+res.status);const buf=Buffer.from(await res.arrayBuffer());if(buf.length>25*1024*1024)throw new Error('asset-too-large');return{bytes:buf}};return acquireAsset({subject:a.subject,style:a.style,outDir,mediaRoots:activeConfig.mediaRoots||[],deps:{generateImage,download,ffmpegPath:activeConfig.ffmpegPath||'ffmpeg'}})}),
     makeTool('creative_asset_fetch_to_media','【联网素材安全落盘工具】配合 creative_deepseek_asset_research / creative_deepseek_web_search 使用：将搜到的公开地图、实拍照片、纹理或音视频 URL 安全下载到 mediaRoots/fetched-assets（带 SSRF 防护与 SHA-256 校验），并自动返回可直接喂给 creative_sequence_compose / creative_kinetic_primitive_compose 的 imageDataUri。',{url:str,filename:str,outputDir:str,returnDataUri:{type:'boolean'},maxBytes:{type:'integer'},allowProxyFakeIp:{type:'boolean'}},['url'],a=>fetchPublicAssetToMediaRoot({url:a.url,filename:a.filename||null,outputDir:a.outputDir||null,allowedRoots:activeConfig.mediaRoots||[],returnDataUri:a.returnDataUri===true,maxBytes:a.maxBytes||10*1024*1024,allowProxyFakeIp:a.allowProxyFakeIp===true})),
     ...registerCreationToolchainTools({ makeTool, str, obj, arr, activeConfig, root: join(homedir(), '.dsh', 'creative-orchestrator') }),
     ...registerPostAndPipelineTools({ makeTool, str, obj, arr, activeConfig, createMediaSourceRegistry, validateAudioSourcePlugin, extractAudioWithYtDlp, buildColabEntryManifest, resolveImageGenerationCapability, auditHookVariants, unpackReferenceBeats, buildPublishSpecPack, bundleHtmlProjectSync, buildBeatCutEditPlan, executePostEdit, wrapWithAePostPipeline, AE_EDIT_TRANSITIONS, buildAeEditTimelineScript, buildAeExtendScript, buildAeRenderCommand, createRemoteJobPacket, signRemotePacket, runRifeFrameInterpolation, runRealEsrganUpscale, runNatronHeadless, buildNatronPyScript, buildOtioTimelineJson, runOtioConvert, applyJianyingDraftEditCommands, buildJianyingDraftExport, runScultaPipe, buildScultaPipeScript, PRORES_PROFILES, encodeProResMaster, runRvmVideoMatting, runColmapCameraTrack, measureMvThreeWayLoudness }),
-  ]
+  ])
 }
+function jsonResponse(payload, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...extraHeaders },
+  })
+}
+
 export const name = 'dsh-creative-orchestrator'
 export const inject = ['tools', 'systemPrompt']
 const ACTIVE_ORCHESTRATORS = new WeakMap()
@@ -704,10 +714,7 @@ export function apply(ctx, config={}) {
           requestBody: 'buffered',
           fetch: async () => {
             await webUiReady
-            return new Response(JSON.stringify(getWebUiStatus()), {
-              status: 200,
-              headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-            })
+            return jsonResponse(getWebUiStatus(), 200, { 'cache-control': 'no-store' })
           },
         },
         {
@@ -716,10 +723,7 @@ export function apply(ctx, config={}) {
           requestBody: 'buffered',
           fetch: async () => {
             await webUiReady.catch(() => {})
-            return new Response(JSON.stringify({ ...listRegisteredPlugins(), webUi: getWebUiStatus() }), {
-              status: 200,
-              headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-            })
+            return jsonResponse({ ...listRegisteredPlugins(), webUi: getWebUiStatus() }, 200, { 'cache-control': 'no-store' })
           },
         },
         {
@@ -740,10 +744,7 @@ export function apply(ctx, config={}) {
           fetch: async () => {
             const st = await webUiReady
             if (!st.ok || !st.url) {
-              return new Response(JSON.stringify({ ok: false, error: st.error || 'Web UI disabled' }), {
-                status: 503,
-                headers: { 'content-type': 'application/json; charset=utf-8' },
-              })
+              return jsonResponse({ ok: false, error: st.error || 'Web UI disabled' }, 503)
             }
             const upstream = await hostProxyFetch(st, '')
             const rawBody = await upstream.text()
@@ -778,7 +779,7 @@ export function apply(ctx, config={}) {
           requestBody: 'buffered',
           fetch: async () => {
             const st = await webUiReady
-            if (!st.url) return new Response(JSON.stringify({ ok: false, error: 'Web UI disabled' }), { status: 503, headers: { 'content-type': 'application/json; charset=utf-8' } })
+            if (!st.url) return jsonResponse({ ok: false, error: 'Web UI disabled' }, 503)
             const upstream = await hostProxyFetch(st, 'api/studio/diagnostics')
             const text = await upstream.text()
             return new Response(text, { status: upstream.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
@@ -791,20 +792,20 @@ export function apply(ctx, config={}) {
           requestBody: 'buffered',
           fetch: async (request) => {
             const st = await webUiReady
-            if (!st.ok || !st.url) return new Response(JSON.stringify({ ok: false, error: 'Web UI disabled' }), { status: 503, headers: { 'content-type': 'application/json; charset=utf-8' } })
+            if (!st.ok || !st.url) return jsonResponse({ ok: false, error: 'Web UI disabled' }, 503)
             const ep = new URL(request.url).searchParams.get('endpoint') || ''
             if (!ep.startsWith('/api/studio/') || ep.includes('\0') || ep.includes('\\') || /[\r\n]/.test(ep)) {
-              return new Response(JSON.stringify({ ok: false, error: 'forbidden endpoint' }), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8' } })
+              return jsonResponse({ ok: false, error: 'forbidden endpoint' }, 403)
             }
             let targetUrl
             try {
               const baseUrl = new URL(st.url)
               targetUrl = new URL(ep, baseUrl)
               if (targetUrl.origin !== baseUrl.origin || !targetUrl.pathname.startsWith('/api/studio/')) {
-                return new Response(JSON.stringify({ ok: false, error: 'forbidden endpoint' }), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8' } })
+                return jsonResponse({ ok: false, error: 'forbidden endpoint' }, 403)
               }
             } catch {
-              return new Response(JSON.stringify({ ok: false, error: 'forbidden endpoint' }), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8' } })
+              return jsonResponse({ ok: false, error: 'forbidden endpoint' }, 403)
             }
             const upstream = await hostProxyFetch(st, `${targetUrl.pathname}${targetUrl.search}`)
             const text = await upstream.text()

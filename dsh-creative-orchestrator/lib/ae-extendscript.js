@@ -8,6 +8,8 @@
  * 3. Fall back to deterministic AE-equivalent optical post-FX via FFmpeg on Linux/Colab.
  */
 
+import { clampValue, sanitizeNumber } from './core/spec-engine.js'
+
 export const AE_POST_FX_PRESETS = Object.freeze({
   halation: {
     label: 'Optical Halation & Soft Bloom',
@@ -63,9 +65,7 @@ function escapeJsxString(str) {
 }
 
 function finiteClamp(val, fallback, min, max) {
-  const n = Number(val)
-  const safe = Number.isFinite(n) ? n : fallback
-  return Math.max(min, Math.min(max, safe))
+  return sanitizeNumber(val, { fallback: clampValue(fallback, min, max), min, max })
 }
 
 function buildOutputModuleTemplateJsx(outputPath, outputModuleTemplate = '') {

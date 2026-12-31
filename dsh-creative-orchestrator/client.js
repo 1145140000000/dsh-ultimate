@@ -1,5 +1,8 @@
 (() => {
   try {
+    if (typeof window === "undefined" || !window.__ModuleLoader__ || typeof window.__ModuleLoader__.load !== "function") {
+      return;
+    }
     window.__ModuleLoader__.load({
       id: "dsh-ultimate-creative-orchestrator",
       factory: (require) => {
@@ -18,6 +21,7 @@
         var THEME_STORAGE_KEY = "dsh.nachoneko.theme.v1";
         var SECTION_ID = "creative-studio";
         var SECTION_ORDER = 38;
+        var DEFAULT_FETCH_TIMEOUT_MS = 10000;
 
         var THEMES = [
           ["dreamy-night", "Dreamy Night · 梦境夜空", "#101722", "#82C8F4"],
@@ -41,7 +45,6 @@
           warn: "#E0B46C",
         };
 
-        
         var SCOPED_CSS = [
           "[data-dsh-creative-root], [data-dsh-creative-root] * { box-sizing: border-box; }",
           "[data-dsh-creative-card] { background: #0F172A !important; background-color: #0F172A !important; color: #F8FAFC !important; border: 1px solid rgba(130,200,244,0.34) !important; }",
@@ -92,11 +95,10 @@
         function readSavedTheme() {
           try {
             var raw = localStorage.getItem(THEME_STORAGE_KEY);
-            if (raw) {
-              var parsed = JSON.parse(raw);
-              if (parsed && parsed.themeId) return parsed.themeId;
-            }
-          } catch (e) {}
+            if (!raw) return "dreamy-night";
+            var parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.themeId === "string" && parsed.themeId) return parsed.themeId;
+          } catch (_e) {}
           return "dreamy-night";
         }
 
@@ -104,10 +106,71 @@
           try {
             var cur = {};
             var raw = localStorage.getItem(THEME_STORAGE_KEY);
-            if (raw) cur = JSON.parse(raw) || {};
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) cur = parsed;
+            }
             cur.themeId = themeId;
             localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(cur));
-          } catch (e) {}
+          } catch (_e) {}
+        }
+
+        function createLinkedAbort(parentSignal, timeoutMs) {
+          if (typeof AbortController !== "function") {
+            return { signal: parentSignal, cleanup: function () {} };
+          }
+          var controller = new AbortController();
+          var timer = null;
+          var onParentAbort = function () { controller.abort(); };
+          if (parentSignal) {
+            if (parentSignal.aborted) controller.abort();
+            else if (typeof parentSignal.addEventListener === "function") {
+              parentSignal.addEventListener("abort", onParentAbort, { once: true });
+            }
+          }
+          if (timeoutMs > 0) {
+            timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+          }
+          return {
+            signal: controller.signal,
+            cleanup: function () {
+              if (timer !== null) clearTimeout(timer);
+              if (parentSignal && typeof parentSignal.removeEventListener === "function") {
+                parentSignal.removeEventListener("abort", onParentAbort);
+              }
+            },
+          };
+        }
+
+        function fetchJson(url, options, timeoutMs) {
+          var linked = createLinkedAbort(options && options.signal, timeoutMs || DEFAULT_FETCH_TIMEOUT_MS);
+          var reqOpts = Object.assign({ cache: "no-store" }, options || {}, { signal: linked.signal });
+          return fetch(url, reqOpts).then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          }).finally(linked.cleanup);
+        }
+
+        function formatUpdateMessage(action, result) {
+          if (!result || result.ok === false) {
+            return "失败：" + ((result && (result.error || result.stage)) || "unknown");
+          }
+          if (action === "check") {
+            return result.updateAvailable
+              ? ("发现新版本 v" + result.latestVersion)
+              : ("已是最新 v" + result.currentVersion);
+          }
+          if (action === "apply") {
+            return result.applied
+              ? ("已更新到 v" + result.toVersion + "，正在热重载…")
+              : "已是最新，无需更新";
+          }
+          return "已回滚到 v" + (result.toVersion || "?");
+        }
+
+        function extractErrorMessage(err) {
+          if (err && err.name === "AbortError") return "请求超时或已取消";
+          return err && err.message ? err.message : String(err);
         }
 
         function Section() {
@@ -118,49 +181,95 @@
           });
           var st = _s[0], setSt = _s[1];
 
+          var mountedRef = React.useRef(true);
+          var loadSeqRef = React.useRef(0);
+          var activeLoadRef = React.useRef(null);
+          var activeTimersRef = React.useRef([]);
+
+          var safeSetSt = React.useCallback(function (updater) {
+            if (mountedRef.current) setSt(updater);
+          }, []);
+
+          var schedule = React.useCallback(function (fn, ms) {
+            var id = setTimeout(function () {
+              activeTimersRef.current = activeTimersRef.current.filter(function (t) { return t !== id; });
+              if (mountedRef.current) fn();
+            }, ms);
+            activeTimersRef.current.push(id);
+            return id;
+          }, []);
+
           var load = React.useCallback(function () {
-            setSt(function (p) { return Object.assign({}, p, { loading: true, error: null }); });
+            if (activeLoadRef.current) {
+              try { activeLoadRef.current.abort(); } catch (_e) {}
+            }
+            var controller = typeof AbortController === "function" ? new AbortController() : null;
+            activeLoadRef.current = controller;
+            var signal = controller ? controller.signal : undefined;
+            var seq = ++loadSeqRef.current;
+
+            safeSetSt(function (p) { return Object.assign({}, p, { loading: true, error: null }); });
             Promise.all([
-              fetch(STATUS_URL, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }),
-              fetch(PLUGINS_URL, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : { plugins: [] }; }).catch(function () { return { plugins: [] }; }),
-              fetch(UPDATE_URL, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+              fetchJson(STATUS_URL, { signal: signal }, DEFAULT_FETCH_TIMEOUT_MS),
+              fetchJson(PLUGINS_URL, { signal: signal }, DEFAULT_FETCH_TIMEOUT_MS).catch(function () { return { plugins: [] }; }),
+              fetchJson(UPDATE_URL, { signal: signal }, DEFAULT_FETCH_TIMEOUT_MS).catch(function () { return null; }),
             ])
               .then(function (res) {
-                setSt(function (p) {
-                  return Object.assign({}, p, { loading: false, data: res[0], plugins: (res[1] && res[1].plugins) || [], update: res[2], error: null });
+                if (seq !== loadSeqRef.current) return;
+                safeSetSt(function (p) {
+                  return Object.assign({}, p, {
+                    loading: false,
+                    data: res[0],
+                    plugins: (res[1] && Array.isArray(res[1].plugins)) ? res[1].plugins : [],
+                    update: res[2],
+                    error: null,
+                  });
                 });
               })
               .catch(function (err) {
-                setSt(function (p) {
-                  return Object.assign({}, p, { loading: false, error: err && err.message ? err.message : String(err) });
+                if (seq !== loadSeqRef.current) return;
+                if (err && err.name === "AbortError" && signal && signal.aborted && activeLoadRef.current !== controller) return;
+                safeSetSt(function (p) {
+                  return Object.assign({}, p, { loading: false, error: extractErrorMessage(err) });
                 });
               });
-          }, []);
+          }, [safeSetSt]);
 
-          React.useEffect(function () { load(); }, [load]);
+          React.useEffect(function () {
+            mountedRef.current = true;
+            load();
+            return function () {
+              mountedRef.current = false;
+              if (activeLoadRef.current) {
+                try { activeLoadRef.current.abort(); } catch (_e) {}
+                activeLoadRef.current = null;
+              }
+              activeTimersRef.current.forEach(function (id) { clearTimeout(id); });
+              activeTimersRef.current = [];
+            };
+          }, [load]);
 
           var runUpdate = React.useCallback(function (action, extra) {
-            setSt(function (p) { return Object.assign({}, p, { updateBusy: true, updateMsg: "正在执行 " + action + "…" }); });
-            fetch(UPDATE_URL, {
+            safeSetSt(function (p) { return Object.assign({}, p, { updateBusy: true, updateMsg: "正在执行 " + action + "…" }); });
+            fetchJson(UPDATE_URL, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify(Object.assign({ action: action }, extra || {})),
-            }).then(function (r) { return r.json(); }).then(function (result) {
-              var msg = result && result.ok === false ? ("失败：" + (result.error || result.stage || "unknown")) :
-                action === "check" ? (result.updateAvailable ? ("发现新版本 v" + result.latestVersion) : ("已是最新 v" + result.currentVersion)) :
-                action === "apply" ? (result.applied ? ("已更新到 v" + result.toVersion + "，正在热重载…") : "已是最新，无需更新") :
-                ("已回滚到 v" + (result.toVersion || "?")); 
-              setSt(function (p) {
+            }, 30000).then(function (result) {
+              var msg = formatUpdateMessage(action, result);
+              safeSetSt(function (p) {
                 var next = p.update || {};
                 if (result && result.currentVersion && action === "check") next = Object.assign({}, next, result);
                 return Object.assign({}, p, { updateBusy: false, updateMsg: msg, update: action === "check" ? next : p.update });
               });
-              if (action === "apply" && result && result.applied && result.reload && result.reload.scheduled) setTimeout(function () { location.reload(); }, 2500);
-              setTimeout(load, 800);
+              if (action === "apply" && result && result.applied && result.reload && result.reload.scheduled) {
+                schedule(function () { location.reload(); }, 2500);
+              }
+              schedule(load, 800);
             }).catch(function (err) {
-              setSt(function (p) { return Object.assign({}, p, { updateBusy: false, updateMsg: "失败：" + (err && err.message ? err.message : String(err)) }); });
+              safeSetSt(function (p) { return Object.assign({}, p, { updateBusy: false, updateMsg: "失败：" + extractErrorMessage(err) }); });
             });
-          }, [load]);
+          }, [load, safeSetSt, schedule]);
 
           var d = st.data || {};
           var targetUrl = d.url || STUDIO_PROXY_URL;
@@ -174,7 +283,7 @@
                   st.portraitOk ? h("img", {
                     src: PORTRAIT_URL,
                     alt: "Nachoneko",
-                    onError: function () { setSt(function (p) { return Object.assign({}, p, { portraitOk: false }); }); },
+                    onError: function () { safeSetSt(function (p) { return Object.assign({}, p, { portraitOk: false }); }); },
                     style: { width: "56px", height: "56px", borderRadius: "14px", objectFit: "cover", border: "1px solid " + C.lineStrong, flexShrink: 0 },
                   }) : null,
                   h("div", { style: { minWidth: 0 } },
@@ -205,16 +314,18 @@
                   h("button", {
                     type: "button",
                     "data-dsh-creative-btn-ghost": "1", style: ghostBtnStyle,
-                    onClick: function () { setSt(function (p) { return Object.assign({}, p, { embed: !p.embed }); }); },
+                    onClick: function () { safeSetSt(function (p) { return Object.assign({}, p, { embed: !p.embed }); }); },
                   }, st.embed ? "收起内嵌预览" : "在设置页内嵌打开"),
                   h("button", {
                     type: "button",
                     "data-dsh-creative-btn-ghost": "1", style: ghostBtnStyle,
                     disabled: !d.url,
                     onClick: function () {
-                      if (navigator.clipboard && d.url) navigator.clipboard.writeText(d.url);
-                      setSt(function (p) { return Object.assign({}, p, { copied: true }); });
-                      setTimeout(function () { setSt(function (p) { return Object.assign({}, p, { copied: false }); }); }, 1800);
+                      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function" && d.url) {
+                        Promise.resolve(navigator.clipboard.writeText(d.url)).catch(function () {});
+                      }
+                      safeSetSt(function (p) { return Object.assign({}, p, { copied: true }); });
+                      schedule(function () { safeSetSt(function (p) { return Object.assign({}, p, { copied: false }); }); }, 1800);
                     },
                   }, st.copied ? "已复制地址" : "复制地址"),
                   h("button", { type: "button", "data-dsh-creative-btn-ghost": "1", style: ghostBtnStyle, onClick: load }, "刷新")
@@ -248,7 +359,7 @@
                   h("button", { type: "button", "data-dsh-creative-btn-ghost": "1", style: ghostBtnStyle, disabled: st.updateBusy || !(st.update && st.update.backups && st.update.backups.length), onClick: function () { if (confirm("确定回滚到上一个备份版本？")) runUpdate("rollback", {}); } }, "回滚")
                 )
               ),
-              (st.update && (st.update.release && st.update.release.body || st.update.lastCheck && st.update.lastCheck.latestVersion)) ? h("div", {
+              (st.update && ((st.update.release && st.update.release.body) || (st.update.lastCheck && st.update.lastCheck.latestVersion))) ? h("div", {
                 "data-dsh-creative-muted": "1",
                 style: { fontSize: "11.5px", color: C.ink2, marginTop: "8px", whiteSpace: "pre-wrap", maxHeight: "140px", overflow: "auto", background: "rgba(255,255,255,0.03)", borderRadius: "10px", padding: "8px 10px" },
               }, st.update.release && st.update.release.body ? st.update.release.body : ("上次检查最新版本：v" + st.update.lastCheck.latestVersion)) : null
@@ -272,7 +383,7 @@
                     type: "button",
                     onClick: function () {
                       saveThemeId(item[0]);
-                      setSt(function (p) { return Object.assign({}, p, { themeId: item[0] }); });
+                      safeSetSt(function (p) { return Object.assign({}, p, { themeId: item[0] }); });
                     },
                     style: {
                       display: "flex", alignItems: "center", gap: "8px", padding: "9px 11px", borderRadius: "11px",

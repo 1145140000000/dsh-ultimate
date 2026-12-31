@@ -49,6 +49,7 @@ import { buildAeEditTimelineScript, buildAeExtendScript, buildAeRenderCommand } 
 import { buildBlenderPythonScript } from '../lib/blender-renderer.js'
 import { runFull3dProductionWorkflow } from '../lib/full-3d-workflow.js'
 import { inspectBlenderPreviewFrame } from '../lib/blender-renderer.js'
+import { sanitizeObject } from '../lib/core/spec-engine.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -207,7 +208,7 @@ function parseArgs(argv) {
       opts[a.slice(2)] = true
     }
   }
-  return { cmd, opts }
+  return { cmd, opts: sanitizeObject(opts) }
 }
 
 function optStr(val, flagName, fallback = undefined, { required = false } = {}) {

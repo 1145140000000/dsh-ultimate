@@ -14,9 +14,7 @@ import { AE_EFFECT_CATALOG, MOTION_RECIPE_CATALOG, EASING } from './ae-motion-fx
 import { MOTION_RECIPES } from './motion-recipes.js'
 import { AE_SMOOTH_TRANSITIONS } from './ae-smooth-transitions.js'
 import { routeEffectCraft } from './effectcraft-backend.js'
-
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
-const r3 = v => Math.round(v * 1000) / 1000
+import { clampValue as clamp, round3 as r3 } from './core/spec-engine.js'
 
 // --- Effect mapping table -------------------------------------------------
 // kind: 'native' (real EC effect), 'equivalent' (synthesis from solids/text/

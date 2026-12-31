@@ -1,5 +1,6 @@
 import { TRUST_LEVELS, getAudioLedgerScope, verifyRuntimeAudioEvidence } from './evidence-trust.js'
 import { _sealRuntimeEvidence, _signAudioTokenInternal } from './internal/evidence-seal.js'
+import { clampValue, round3, round4 } from './core/spec-engine.js'
 export function issueAnalyzeEvidenceToken({ bpm, source = 'audio-analyzer', durationSec = 0, contentHash = '' } = {}) {
   // Public helper returns an UNREGISTERED token string for backward API compatibility only;
   // buildBeatGrid strictly checks the runtime ledger populated only by analyzeAudio().
@@ -33,7 +34,7 @@ export function buildBeatGrid(input={}){
   const bpmSource=String(isMeasured?(ledgerCheck.entry.source||evSource||'audio-analyzer'):'user-supplied');
   const trustLevel=isMeasured?TRUST_LEVELS.RUNTIME_MEASURED:(ev?TRUST_LEVELS.CALLER_SUPPLIED:TRUST_LEVELS.UNVERIFIED);
   const evidenceRejectedReason=(!isMeasured&&ev)?ledgerCheck.reason:null;
-  const base={ok:true,status:isMeasured?'measured':'user-supplied',bpmSource,measured:isMeasured,evidenceBound:isMeasured,ledgerScope:getAudioLedgerScope(),evidenceKind:isMeasured?'runtime-ledger-hmac':'none',...(evidenceRejectedReason?{evidenceRejectedReason}:{}),bpm,beatSec:Number(beatSec.toFixed(8)),offsetSec,durationSec,confidence:finite(confidence)?Math.max(0,Math.min(1,confidence)):null,source:input.source||bpmSource,beats};
+  const base={ok:true,status:isMeasured?'measured':'user-supplied',bpmSource,measured:isMeasured,evidenceBound:isMeasured,ledgerScope:getAudioLedgerScope(),evidenceKind:isMeasured?'runtime-ledger-hmac':'none',...(evidenceRejectedReason?{evidenceRejectedReason}:{}),bpm,beatSec:Number(beatSec.toFixed(8)),offsetSec,durationSec,confidence:finite(confidence)?clampValue(confidence,0,1):null,source:input.source||bpmSource,beats};
   return isMeasured?_sealRuntimeEvidence(base,{source:bpmSource}):{...base,trusted:false,verified:false,trustLevel};
 }
 export function annotateAudioSections(sections=[],durationSec){
@@ -41,7 +42,7 @@ export function annotateAudioSections(sections=[],durationSec){
   for(let i=0;i<(Array.isArray(sections)?sections:[]).length;i++){const s=sections[i]||{},start=Number(s.startSec),end=Number(s.endSec)
     if(!finite(start)||!finite(end)||start<0||end<=start||end>Number(durationSec)){errors.push(`invalid section range at index ${i}`);continue}
     if(start<previous-1e-6)errors.push(`overlapping or unordered section at index ${i}`);previous=end
-    out.push({id:String(s.id||`section-${i+1}`),label:String(s.label||'unknown'),startSec:start,endSec:end,source:s.source||'unverified',confidence:finite(s.confidence)?Math.max(0,Math.min(1,Number(s.confidence))):null})
+    out.push({id:String(s.id||`section-${i+1}`),label:String(s.label||'unknown'),startSec:start,endSec:end,source:s.source||'unverified',confidence:finite(s.confidence)?clampValue(Number(s.confidence),0,1):null})
   }
   return {ok:errors.length===0,sections:out,errors,note:out.length?'Sections retain their evidence source.':'No audio section evidence; keep section boundaries unknown.'}
 }
@@ -49,13 +50,13 @@ export function beatPhase(timeSec,beatGrid){if(!finite(timeSec)||!beatGrid?.ok||
 
 export function buildThreeBandMotionCurves({ durationSec = 10, fps = 30, bpm = 120, beats = null, onsets = null } = {}) {
   const rawDur = Number(durationSec)
-  const dur = Number.isFinite(rawDur) && rawDur > 0 ? Math.max(0.5, Math.min(3600, rawDur)) : 10
+  const dur = Number.isFinite(rawDur) && rawDur > 0 ? clampValue(rawDur, 0.5, 3600) : 10
   const rawRate = Number(fps)
-  const rate = Number.isFinite(rawRate) && rawRate > 0 ? Math.max(1, Math.min(120, rawRate)) : 30
+  const rate = Number.isFinite(rawRate) && rawRate > 0 ? clampValue(rawRate, 1, 120) : 30
   const rawBpm = Number(bpm)
-  const safeBpm = Number.isFinite(rawBpm) && rawBpm > 0 ? Math.max(30, Math.min(300, rawBpm)) : 120
+  const safeBpm = Number.isFinite(rawBpm) && rawBpm > 0 ? clampValue(rawBpm, 30, 300) : 120
   const beatSec = 60 / safeBpm
-  const totalFrames = Math.max(1, Math.min(432000, Math.ceil(dur * rate)))
+  const totalFrames = clampValue(Math.ceil(dur * rate), 1, 432000)
   const beatTimes = Array.isArray(beats) && beats.length
     ? beats.map(b => Number(b?.timeSec ?? b)).filter(Number.isFinite)
     : Array.from({ length: Math.ceil(dur / beatSec) }, (_, i) => i * beatSec)
@@ -74,7 +75,7 @@ export function buildThreeBandMotionCurves({ durationSec = 10, fps = 30, bpm = 1
     }
     // Mid/Vocal (250Hz-3kHz): smooth phrasing swell across 2-bar phrases
     const phrasePhase = (t / (beatSec * 4)) % 1
-    const midVocal = Number((0.35 + 0.65 * Math.sin(phrasePhase * Math.PI)).toFixed(4))
+    const midVocal = round4(0.35 + 0.65 * Math.sin(phrasePhase * Math.PI))
     // High/Transient (4-16kHz hi-hat): crisp off-beat spikes
     let highTransient = 0
     for (const ot of onsetTimes) {
@@ -83,10 +84,10 @@ export function buildThreeBandMotionCurves({ durationSec = 10, fps = 30, bpm = 1
     }
     frames.push({
       frame: f,
-      timeSec: Number(t.toFixed(4)),
-      bassEnvelope: Number(bass.toFixed(4)),
+      timeSec: round4(t),
+      bassEnvelope: round4(bass),
       midVocalEnvelope: midVocal,
-      highTransientEnvelope: Number(highTransient.toFixed(4)),
+      highTransientEnvelope: round4(highTransient),
     })
   }
   return {
@@ -128,7 +129,7 @@ export function detectOnsetCutCandidates({ audioFeatures = [], durationSec = 12,
     const t = Number(rows[i].timeSec)
     if (t <= 0 || t >= dur) continue
     if (scores[i] >= threshold && scores[i] >= scores[i - 1] && scores[i] >= scores[i + 1]) {
-      rawPeaks.push({ timeSec: Number(t.toFixed(4)), score: Number(scores[i].toFixed(4)) })
+      rawPeaks.push({ timeSec: round4(t), score: round4(scores[i]) })
     }
   }
   const merged = []
@@ -142,7 +143,7 @@ export function detectOnsetCutCandidates({ audioFeatures = [], durationSec = 12,
   }
   return {
     ok: true,
-    threshold: Number(threshold.toFixed(4)),
+    threshold: round4(threshold),
     authority: 'candidate-only-not-an-editorial-cut',
     candidates: merged.slice(0, Math.max(1, Number(maxCuts) || 120)),
   }
@@ -150,7 +151,7 @@ export function detectOnsetCutCandidates({ audioFeatures = [], durationSec = 12,
 
 export function buildPhrasePacedCutPlan({ durationSec = 12, onsetTimes = [], bpm = 128, barBeats = 4 } = {}) {
   const dur = Math.max(1, Number(durationSec) || 12)
-  const safeBpm = Math.max(40, Math.min(240, Number(bpm) || 128))
+  const safeBpm = clampValue(Number(bpm) || 128, 40, 240)
   const beatSec = 60 / safeBpm
   const phraseSec = beatSec * barBeats * 2 // 2-bar alternating phrase (buildup vs climax)
   const onsets = (Array.isArray(onsetTimes) ? onsetTimes : [])
@@ -177,16 +178,16 @@ export function buildPhrasePacedCutPlan({ durationSec = 12, onsetTimes = [], bpm
       }
       if (best !== null) nextT = best
     }
-    const segDur = Number(Math.max(0.22, nextT - t).toFixed(3))
+    const segDur = round3(Math.max(0.22, nextT - t))
     cuts.push({
       index: idx++,
-      startSec: Number(t.toFixed(3)),
-      endSec: Number((t + segDur).toFixed(3)),
+      startSec: round3(t),
+      endSec: round3(t + segDur),
       durationSec: segDur,
       phase: isClimax ? 'climax-burst' : 'buildup-hold',
       snappedToOnset: onsets.some(ot => Math.abs(ot - (t + segDur)) < 1e-3),
     })
     t += segDur
   }
-  return { ok: true, bpm: safeBpm, durationSec: dur, phraseSec: Number(phraseSec.toFixed(3)), cuts }
+  return { ok: true, bpm: safeBpm, durationSec: dur, phraseSec: round3(phraseSec), cuts }
 }

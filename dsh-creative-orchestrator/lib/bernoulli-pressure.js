@@ -12,17 +12,7 @@ export const BERNOULLI_DEFAULTS = Object.freeze({
   sourceTier: 'prior',
 })
 
-function isFiniteNumber(v) {
-  return typeof v === 'number' && Number.isFinite(v)
-}
-
-function clamp(v, lo, hi) {
-  return Math.min(hi, Math.max(lo, v))
-}
-
-function sanitizeText(v) {
-  return String(v ?? '').replace(/[<>]/g, '').trim().slice(0, 120)
-}
+import { clampValue as clamp, isFiniteNumber, sanitizePlainText as sanitizeText } from './core/spec-engine.js'
 
 export function computeDynamicPressurePa(densityKgM3, speedMs) {
   if (!isFiniteNumber(densityKgM3) || !isFiniteNumber(speedMs) || densityKgM3 <= 0 || speedMs < 0) return null

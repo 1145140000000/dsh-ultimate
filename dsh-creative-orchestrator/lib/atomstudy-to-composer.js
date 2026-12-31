@@ -6,6 +6,8 @@
  * and sequence-composer.
  */
 
+import { clampValue as clamp, round3 } from './core/spec-engine.js'
+
 export function mapEasingHintToCurve(easingHint = '') {
   const s = String(easingHint || '').toLowerCase()
   if (s.includes('2^(-10') || s.includes('expo')) return { preset: 'expoOut', bezier: [0.16, 1, 0.3, 1] }
@@ -14,8 +16,6 @@ export function mapEasingHintToCurve(easingHint = '') {
   if (s.includes('linear')) return { preset: 'linear', bezier: [0, 0, 1, 1] }
   return { preset: 'cubicOut', bezier: [0.33, 1, 0.68, 1] }
 }
-
-const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 
 export function compileAtomStudyRemediationPatch({
   referenceProfile = {},
@@ -38,12 +38,12 @@ export function compileAtomStudyRemediationPatch({
 
     if (r.tool === 'color-grade' && r.param === 'brightness') {
       const deltaNorm = (Number(r.target) - Number(r.current)) / 255
-      const val = Number(clamp(deltaNorm, lo, hi).toFixed(3))
+      const val = round3(clamp(deltaNorm, lo, hi))
       shotOverrides[idx].brightness = val
       colorGradePatch.brightness = val
     } else if (r.tool === 'color-grade' && r.param === 'saturation') {
       const ratio = Number(r.current) > 0 ? Number(r.target) / Number(r.current) : 1
-      const val = Number(clamp(ratio, lo, hi).toFixed(3))
+      const val = round3(clamp(ratio, lo, hi))
       shotOverrides[idx].saturation = val
       colorGradePatch.saturation = val
     } else if (r.tool === 'keyframe-curves' && r.param === 'easing') {
@@ -52,7 +52,7 @@ export function compileAtomStudyRemediationPatch({
         ? { preset: 'expoOut', bezier: [0.16, 1, 0.3, 1] }
         : { preset: 'cubicInOut', bezier: [0.65, 0, 0.35, 1] }
     } else if (r.tool === 'sequence-composer' && r.param === 'durationSec') {
-      shotOverrides[idx].durationSec = Number(clamp(Number(r.target) || 1, lo, hi).toFixed(3))
+      shotOverrides[idx].durationSec = round3(clamp(Number(r.target) || 1, lo, hi))
     }
   }
 

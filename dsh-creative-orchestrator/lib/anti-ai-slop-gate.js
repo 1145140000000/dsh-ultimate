@@ -23,15 +23,7 @@ function finiteNum(val, fallback = null) {
   return Number.isFinite(n) ? n : fallback
 }
 
-function clamp(val, min, max) {
-  const n = Number(val)
-  if (n === Infinity) return max
-  if (n === -Infinity) return min
-  if (!Number.isFinite(n)) return min
-  if (n < min) return min
-  if (n > max) return max
-  return n
-}
+import { clampInf as clamp } from './core/spec-engine.js'
 
 function normalizeHex(raw) {
   if (typeof raw !== 'string') return null

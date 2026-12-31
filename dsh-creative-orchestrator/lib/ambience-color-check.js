@@ -9,13 +9,7 @@
  * - Date: 2026-12-29
  */
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function round2(n) {
-  return Math.round(n * 100) / 100
-}
+import { isPlainObject, round2 } from './core/spec-engine.js'
 
 export function sanitizeAmbienceColorParam(raw, maxLen = 120) {
   return String(raw ?? '')

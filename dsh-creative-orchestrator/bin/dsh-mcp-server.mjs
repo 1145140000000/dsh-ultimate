@@ -10,7 +10,15 @@
  */
 
 import { createInterface } from 'node:readline'
-import { AE_EDIT_TRANSITIONS, buildAeEditTimelineScript, buildAeExtendScript, buildAeHybridPostFilter, buildAeRenderCommand } from '../lib/ae-extendscript.js'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  AE_EDIT_TRANSITIONS,
+  buildAeEditTimelineScript,
+  buildAeExtendScript,
+  buildAeHybridPostFilter,
+  buildAeRenderCommand,
+} from '../lib/ae-extendscript.js'
 import { BLENDER_HERO_PRESETS, buildBlenderPythonScript, inspectBlenderPreviewFrame } from '../lib/blender-renderer.js'
 import { buildColabSetupNotebook, buildMcpQuickConfig } from '../lib/remote-mcp-config.js'
 import { createRemoteJobPacket, signRemotePacket } from '../lib/remote-worker-protocol.js'
@@ -18,15 +26,18 @@ import { runFull3dProductionWorkflow } from '../lib/full-3d-workflow.js'
 import { buildScultaPipeScript } from '../lib/sculta-bridge.js'
 import { buildJianyingDraftExport } from '../lib/jianying-bridge.js'
 import { buildBlenderVdbVolumeSnippet, createAssetTokenRegistry } from '../lib/asset-token-gate.js'
+import { assertValidToolDefinitions, sanitizeObject } from '../lib/core/spec-engine.js'
 
 const sessionAssetTokens = createAssetTokenRegistry({ persistPath: process.env.DSH_ASSET_TOKEN_STORE || '' })
 
-const SERVER_INFO = {
+const SERVER_INFO = Object.freeze({
   name: 'dsh-ae-blender-mcp',
   version: '3.0.0',
-}
+})
 
-export const MCP_TOOLS = [
+const REMOTE_DISPATCH_TIMEOUT_MS = 30_000
+
+const RAW_MCP_TOOLS = [
   {
     name: 'run_3d_production_workflow',
     description: 'Run the complete 7-stage 3D video production workflow: Director/Beat plan -> Asset fetch & RGBA cutout -> 3D spatial stage -> Parent-Null camera rig -> Optical post-FX -> Audit & Blender/AE/HTML exports.',
@@ -260,7 +271,7 @@ export const MCP_TOOLS = [
       },
     },
   },
-    {
+  {
     name: 'blender_inspect_frame',
     description: 'Inspect a single rendered Blender frame using FFmpeg signalstats to detect flat clay/untextured models, underexposure, or blown-out highlights before full render.',
     inputSchema: {
@@ -273,90 +284,132 @@ export const MCP_TOOLS = [
   },
 ]
 
-export async function handleMcpRequestAsync(req) {
-  if (req?.method === 'tools/call' && req?.params?.name === 'asset_token_register') {
-    const payload = await sessionAssetTokens.issue({ ...(req.params.arguments || {}), requireSourceUrl: true })
-    return {
-      jsonrpc: '2.0',
-      id: req.id ?? null,
-      result: { isError: !payload.ok, content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }] },
-    }
+export const MCP_TOOLS = assertValidToolDefinitions('dsh-mcp-server', RAW_MCP_TOOLS, {
+  requireExecute: false,
+  requireDescription: true,
+})
+
+function jsonRpcResult(id, result) {
+  return { jsonrpc: '2.0', id: id ?? null, result }
+}
+
+function jsonRpcError(id, code, message) {
+  return { jsonrpc: '2.0', id: id ?? null, error: { code, message } }
+}
+
+function toolJsonResponse(id, payload, { isError = false } = {}) {
+  const result = {
+    isError: Boolean(isError),
+    content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
   }
-  if (req?.method === 'tools/call' && req?.params?.name === 'asset_token_verify') {
-    const payload = await sessionAssetTokens.verify(req.params.arguments?.token)
-    return {
-      jsonrpc: '2.0',
-      id: req.id ?? null,
-      result: { isError: !payload.ok, content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }] },
+  return jsonRpcResult(id, result)
+}
+
+function toolErrorResponse(id, err) {
+  return jsonRpcResult(id, {
+    isError: true,
+    content: [{ type: 'text', text: String(err?.message || err) }],
+  })
+}
+
+async function fetchJsonWithTimeout(url, init, timeoutMs = REMOTE_DISPATCH_TIMEOUT_MS) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  if (typeof timer.unref === 'function') timer.unref()
+  try {
+    const resp = await fetch(url, { ...init, signal: controller.signal })
+    const rawText = await resp.text()
+    let data = {}
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText)
+      } catch {
+        data = { ok: false, error: 'invalid_json_response', rawBody: rawText.slice(0, 500) }
+      }
     }
+    return { resp, data }
+  } finally {
+    clearTimeout(timer)
   }
-  if (req?.method === 'tools/call' && req?.params?.name === 'blender_vdb_volume_snippet') {
-    const payload = buildBlenderVdbVolumeSnippet(req.params.arguments || {})
-    return {
-      jsonrpc: '2.0',
-      id: req.id ?? null,
-      result: { content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }] },
-    }
-  }
-  if (req?.method === 'tools/call' && req?.params?.name === 'ae_dispatch_remote_render') {
+}
+
+const SYNC_TOOL_HANDLERS = Object.freeze({
+  ae_generate_extendscript: (args) => ({
+    ...buildAeExtendScript(args),
+    aerender: buildAeRenderCommand({ compName: args.compName, outputPath: args.outputPath }),
+  }),
+  ae_edit_timeline: (args) => ({
+    ...buildAeEditTimelineScript(args),
+    aerender: buildAeRenderCommand({
+      compName: args.compName || 'DSH_Edited_Timeline',
+      outputPath: args.outputPath || 'DSH_Edited_Output.mp4',
+    }),
+  }),
+  ae_apply_post_pipeline: (args) => buildAeHybridPostFilter(args),
+  blender_compose_scene: (args) => buildBlenderPythonScript(args),
+  colab_generate_setup: (args) => ({
+    config: buildMcpQuickConfig({ colabUrl: args.colabUrl, renderWorkers: args.renderWorkers }),
+    notebook: args.includeNotebook === false
+      ? undefined
+      : buildColabSetupNotebook({
+        colabUrl: args.colabUrl,
+        renderWorkers: args.renderWorkers,
+        includeBlender: args.includeBlender !== false,
+      }),
+  }),
+  remote_job_create: (args) => signRemotePacket(createRemoteJobPacket(args), args.secret),
+  sculta_build_pipe: (args) => buildScultaPipeScript(args),
+  jianying_export_draft: (args) => buildJianyingDraftExport(args),
+})
+
+const ASYNC_TOOL_HANDLERS = Object.freeze({
+  asset_token_register: async (id, args) => {
+    const payload = await sessionAssetTokens.issue({ ...args, requireSourceUrl: true })
+    return toolJsonResponse(id, payload, { isError: !payload.ok })
+  },
+  asset_token_verify: async (id, args) => {
+    const payload = await sessionAssetTokens.verify(args.token)
+    return toolJsonResponse(id, payload, { isError: !payload.ok })
+  },
+  blender_vdb_volume_snippet: async (id, args) => {
+    const payload = buildBlenderVdbVolumeSnippet(args)
+    return toolJsonResponse(id, payload)
+  },
+  ae_dispatch_remote_render: async (id, args) => {
     try {
-      const a = req.params.arguments || {}
-      const endpoint = String(a.workerUrl || '').replace(/\/+$/, '') + '/ae-render'
-      const pkt = createRemoteJobPacket({ projectId: a.projectId, manifestHash: a.manifestHash })
-      const signed = signRemotePacket(pkt, a.secret)
-      const resp = await fetch(endpoint, {
+      const endpoint = `${String(args.workerUrl || '').replace(/\/+$/, '')}/ae-render`
+      const pkt = createRemoteJobPacket({ projectId: args.projectId, manifestHash: args.manifestHash })
+      const signed = signRemotePacket(pkt, args.secret)
+      const { resp, data } = await fetchJsonWithTimeout(endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           packet: signed,
-          compName: a.compName || 'DSH_Master_Comp',
-          jsx: a.jsx,
-          aepBase64: a.aepBase64,
-          requireMp4: a.requireMp4 !== false,
+          compName: args.compName || 'DSH_Master_Comp',
+          jsx: args.jsx,
+          aepBase64: args.aepBase64,
+          requireMp4: args.requireMp4 !== false,
         }),
       })
-      const data = await resp.json()
-      return {
-        jsonrpc: '2.0',
-        id: req.id ?? null,
-        result: { isError: !resp.ok || !data?.ok, content: [{ type: 'text', text: JSON.stringify({ status: resp.status, ...data }, null, 2) }] },
-      }
+      return toolJsonResponse(id, { status: resp.status, ...data }, { isError: !resp.ok || !data?.ok })
     } catch (err) {
-      return {
-        jsonrpc: '2.0',
-        id: req.id ?? null,
-        result: { isError: true, content: [{ type: 'text', text: String(err?.message || err) }] },
-      }
+      return toolErrorResponse(id, err)
     }
-  }
-  if (req?.method === 'tools/call' && req?.params?.name === 'blender_inspect_frame') {
+  },
+  blender_inspect_frame: async (id, args) => {
     try {
-      const payload = await inspectBlenderPreviewFrame(req.params.arguments || {})
-      return {
-        jsonrpc: '2.0',
-        id: req.id ?? null,
-        result: { content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }] },
-      }
+      const payload = await inspectBlenderPreviewFrame(args)
+      return toolJsonResponse(id, payload)
     } catch (err) {
-      return {
-        jsonrpc: '2.0',
-        id: req.id ?? null,
-        result: { isError: true, content: [{ type: 'text', text: String(err?.message || err) }] },
-      }
+      return toolErrorResponse(id, err)
     }
-  }
-  if (req?.method === 'tools/call' && req?.params?.name === 'run_3d_production_workflow') {
+  },
+  run_3d_production_workflow: async (id, args) => {
     try {
-      const args = req.params.arguments || {}
-      // Hard tool-layer gate: ON by default. Pure abstract/procedural scenes must explicitly pass allowProceduralOnly: true.
       if (Array.isArray(args.strictEntities) && args.strictEntities.length > 0) {
         const fbCheck = await sessionAssetTokens.assertNoFallbackIcons(args.strictEntities, { allowFallback: false })
         if (!fbCheck.ok) {
-          return {
-            jsonrpc: '2.0',
-            id: req.id ?? null,
-            result: { isError: true, content: [{ type: 'text', text: JSON.stringify(fbCheck, null, 2) }] },
-          }
+          return toolJsonResponse(id, fbCheck, { isError: true })
         }
       }
       const allowProceduralOnly = args.allowProceduralOnly === true && args.requireAssetToken !== true
@@ -367,25 +420,25 @@ export async function handleMcpRequestAsync(req) {
           allowFallback: false,
         })
         if (!check.ok) {
-          return {
-            jsonrpc: '2.0',
-            id: req.id ?? null,
-            result: { isError: true, content: [{ type: 'text', text: JSON.stringify(check, null, 2) }] },
-          }
+          return toolJsonResponse(id, check, { isError: true })
         }
       }
       const payload = await runFull3dProductionWorkflow(args)
-      return {
-        jsonrpc: '2.0',
-        id: req.id ?? null,
-        result: { content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }] },
-      }
+      return toolJsonResponse(id, payload)
     } catch (err) {
-      return {
-        jsonrpc: '2.0',
-        id: req.id ?? null,
-        result: { isError: true, content: [{ type: 'text', text: String(err?.message || err) }] },
-      }
+      return toolErrorResponse(id, err)
+    }
+  },
+})
+
+export async function handleMcpRequestAsync(req) {
+  if (req?.method === 'tools/call') {
+    const name = req?.params?.name
+    const handler = Object.prototype.hasOwnProperty.call(ASYNC_TOOL_HANDLERS, name)
+      ? ASYNC_TOOL_HANDLERS[name]
+      : null
+    if (handler) {
+      return handler(req.id, sanitizeObject(req.params.arguments))
     }
   }
   return handleMcpRequest(req)
@@ -397,85 +450,48 @@ export function handleMcpRequest(req) {
   const params = req?.params || {}
 
   if (method === 'initialize') {
-    return {
-      jsonrpc: '2.0',
-      id,
-      result: {
-        protocolVersion: '2024-11-05',
-        serverInfo: SERVER_INFO,
-        capabilities: { tools: {} },
-      },
-    }
+    return jsonRpcResult(id, {
+      protocolVersion: '2024-11-05',
+      serverInfo: SERVER_INFO,
+      capabilities: { tools: {} },
+    })
   }
   if (method === 'notifications/initialized') {
     return null
   }
   if (method === 'tools/list') {
-    return { jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } }
+    return jsonRpcResult(id, { tools: MCP_TOOLS })
   }
   if (method === 'tools/call') {
     const name = params?.name
-    const args = params?.arguments || {}
-    let payload
+    const handler = Object.prototype.hasOwnProperty.call(SYNC_TOOL_HANDLERS, name)
+      ? SYNC_TOOL_HANDLERS[name]
+      : null
+    if (!handler) {
+      return jsonRpcError(id, -32601, `Unknown tool: ${name}`)
+    }
     try {
-      if (name === 'ae_generate_extendscript') {
-        payload = {
-          ...buildAeExtendScript(args),
-          aerender: buildAeRenderCommand({ compName: args.compName, outputPath: args.outputPath }),
-        }
-      } else if (name === 'ae_edit_timeline') {
-        payload = {
-          ...buildAeEditTimelineScript(args),
-          aerender: buildAeRenderCommand({ compName: args.compName || 'DSH_Edited_Timeline', outputPath: args.outputPath || 'DSH_Edited_Output.mp4' }),
-        }
-      } else if (name === 'ae_apply_post_pipeline') {
-        payload = buildAeHybridPostFilter(args)
-      } else if (name === 'blender_compose_scene') {
-        payload = buildBlenderPythonScript(args)
-      } else if (name === 'colab_generate_setup') {
-        const cfg = buildMcpQuickConfig({ colabUrl: args.colabUrl, renderWorkers: args.renderWorkers })
-        payload = {
-          config: cfg,
-          notebook: args.includeNotebook === false ? undefined : buildColabSetupNotebook({
-            colabUrl: args.colabUrl,
-            renderWorkers: args.renderWorkers,
-            includeBlender: args.includeBlender !== false,
-          }),
-        }
-      } else if (name === 'remote_job_create') {
-        const pkt = createRemoteJobPacket(args)
-        payload = signRemotePacket(pkt, args.secret)
-      } else if (name === 'sculta_build_pipe') {
-        payload = buildScultaPipeScript(args)
-      } else if (name === 'jianying_export_draft') {
-        payload = buildJianyingDraftExport(args)
-      } else {
-        return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown tool: ${name}` } }
-      }
-      return {
-        jsonrpc: '2.0',
-        id,
-        result: {
-          content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
-        },
-      }
+      const payload = handler(sanitizeObject(params.arguments))
+      return toolJsonResponse(id, payload)
     } catch (err) {
-      return {
-        jsonrpc: '2.0',
-        id,
-        result: {
-          isError: true,
-          content: [{ type: 'text', text: String(err?.message || err) }],
-        },
-      }
+      return toolErrorResponse(id, err)
     }
   }
-  return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } }
+  return jsonRpcError(id, -32601, `Method not found: ${method}`)
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+function isMainModule() {
+  if (!process.argv[1]) return false
+  try {
+    return resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isMainModule()) {
   const rl = createInterface({ input: process.stdin, crlfDelay: Infinity })
-  rl.on('line', async line => {
+  rl.on('line', async (line) => {
     const trimmed = line.trim()
     if (!trimmed) return
     try {
@@ -483,7 +499,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const res = await handleMcpRequestAsync(req)
       if (res) process.stdout.write(`${JSON.stringify(res)}\n`)
     } catch (err) {
-      process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: String(err?.message || err) } })}\n`)
+      process.stdout.write(`${JSON.stringify(jsonRpcError(null, -32700, String(err?.message || err)))}\n`)
     }
   })
 }

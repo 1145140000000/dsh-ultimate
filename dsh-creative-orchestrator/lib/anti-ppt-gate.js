@@ -5,10 +5,11 @@
  * static-hold, and art-text rules without fabricating render status.
  */
 
+import { clampValue, finiteNum, isPlainObject, round3 } from './core/spec-engine.js'
+
 function toFiniteNonNeg(value, fallback = 0) {
-  const n = Number(value)
-  if (!Number.isFinite(n) || n < 0) return fallback
-  return n
+  const n = finiteNum(value, -1)
+  return n < 0 ? fallback : n
 }
 
 function toStringList(value) {
@@ -32,7 +33,7 @@ function resolveShotMetrics(shotsInput, durationSecInput) {
   if (Array.isArray(shotsInput)) {
     shotCount = shotsInput.length
     for (const s of shotsInput) {
-      if (s && typeof s === 'object') {
+      if (isPlainObject(s)) {
         if (Number.isFinite(Number(s.durationSec)) && Number(s.durationSec) > 0) {
           inferredDuration += Number(s.durationSec)
         } else if (
@@ -57,10 +58,10 @@ function resolveShotMetrics(shotsInput, durationSecInput) {
     : (inferredDuration > 0 ? inferredDuration : 0)
 
   const avgShotSec = (durationSec > 0 && shotCount > 0)
-    ? Number((durationSec / shotCount).toFixed(3))
+    ? round3(durationSec / shotCount)
     : 0
 
-  return { durationSec: Number(durationSec.toFixed(3)), shotCount, avgShotSec }
+  return { durationSec: round3(durationSec), shotCount, avgShotSec }
 }
 
 /**
@@ -110,7 +111,7 @@ export function detectPlaceholderMarkers(input) {
 }
 
 export function evaluateAntiPptGate(spec = {}) {
-  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
+  if (!isPlainObject(spec)) {
     return {
       passed: false,
       score: 0,
@@ -136,7 +137,7 @@ export function evaluateAntiPptGate(spec = {}) {
   const usedPresets = toStringList(spec.usedPresets)
   const usedTransitions = toStringList(spec.usedTransitions)
   const realAssetCount = Math.floor(toFiniteNonNeg(spec.realAssetCount, 0))
-  const maxStaticHoldSec = Number(toFiniteNonNeg(spec.maxStaticHoldSec, 0).toFixed(3))
+  const maxStaticHoldSec = round3(toFiniteNonNeg(spec.maxStaticHoldSec, 0))
   const artTextEnabled = Boolean(spec.artTextEnabled)
   const artTextUsed = Boolean(spec.artTextUsed)
   const rawBpm = Number(spec.bpm)
@@ -248,7 +249,7 @@ export function evaluateAntiPptGate(spec = {}) {
     score -= 35
   }
 
-  const finalScore = Math.max(0, Math.min(100, Math.round(score)))
+  const finalScore = clampValue(Math.round(score), 0, 100)
   return {
     passed: violations.length === 0,
     score: finalScore,

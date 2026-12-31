@@ -1,3 +1,5 @@
+import { buildSpecEnvelope, clampValue, isFiniteNumber, isPlainObject } from './core/spec-engine.js'
+
 export const MATRIX_POLICY = Object.freeze({
   sourceTier: 'prior',
   advisoryOnly: true,
@@ -354,28 +356,23 @@ function collectNotEvaluatedFields(entry) {
   return missing;
 }
 
+const trimmedStr = (v, fb) => (typeof v === 'string' && v.trim() ? v.trim() : fb)
+
 export function sanitizeRepoEvalEntry(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const id = typeof src.id === 'string' && src.id.trim() ? src.id.trim() : 'unknown_entry';
-  const name = typeof src.name === 'string' && src.name.trim() ? src.name.trim() : id;
-  const category = VALID_CATEGORIES.includes(src.category) ? src.category : 'ae_alt';
-  const license = typeof src.license === 'string' && src.license.trim() ? src.license.trim() : 'unknown';
-  const licenseTier = VALID_LICENSE_TIERS.includes(src.licenseTier) ? src.licenseTier : 'unknown';
+  const src = isPlainObject(raw) ? raw : {}
+  const id = trimmedStr(src.id, 'unknown_entry')
+  const name = trimmedStr(src.name, id)
+  const category = VALID_CATEGORIES.includes(src.category) ? src.category : 'ae_alt'
+  const license = trimmedStr(src.license, 'unknown')
+  const licenseTier = VALID_LICENSE_TIERS.includes(src.licenseTier) ? src.licenseTier : 'unknown'
+  const vramGB = isFiniteNumber(src.vramGB) && src.vramGB >= 0 ? src.vramGB : null
+  const platform = trimmedStr(src.platform, 'unknown')
+  const mechanism = trimmedStr(src.mechanism, 'not_evaluated')
+  const verdict = VALID_VERDICTS.includes(src.verdict) ? src.verdict : 'evaluate_only'
+  const claimStatus = VALID_CLAIM_STATUSES.includes(src.claimStatus) ? src.claimStatus : 'unverified'
+  const declaredIntent = trimmedStr(src.declaredIntent, null)
 
-  const vramGB =
-    typeof src.vramGB === 'number' && Number.isFinite(src.vramGB) && src.vramGB >= 0
-      ? src.vramGB
-      : null;
-
-  const platform = typeof src.platform === 'string' && src.platform.trim() ? src.platform.trim() : 'unknown';
-  const mechanism =
-    typeof src.mechanism === 'string' && src.mechanism.trim() ? src.mechanism.trim() : 'not_evaluated';
-  const verdict = VALID_VERDICTS.includes(src.verdict) ? src.verdict : 'evaluate_only';
-  const claimStatus = VALID_CLAIM_STATUSES.includes(src.claimStatus) ? src.claimStatus : 'unverified';
-  const declaredIntent =
-    typeof src.declaredIntent === 'string' && src.declaredIntent.trim() ? src.declaredIntent.trim() : null;
-
-  const normalized = {
+  const normalized = buildSpecEnvelope({
     id,
     name,
     category,
@@ -386,25 +383,14 @@ export function sanitizeRepoEvalEntry(raw) {
     mechanism,
     verdict,
     claimStatus,
-    sourceTier: MATRIX_POLICY.sourceTier,
-    advisoryOnly: MATRIX_POLICY.advisoryOnly,
-    hardBlock: MATRIX_POLICY.hardBlock,
-  };
+    ...(declaredIntent ? { declaredIntent } : {}),
+  }, { sourceTier: MATRIX_POLICY.sourceTier })
 
-  if (declaredIntent) {
-    normalized.declaredIntent = declaredIntent;
-  }
+  const missing = collectNotEvaluatedFields(normalized)
+  normalized.notEvaluated = missing
+  normalized.evalCompleteness = missing.length > 0 ? 'partial_not_evaluated' : 'evaluated'
 
-  const missing = collectNotEvaluatedFields(normalized);
-  if (missing.length > 0) {
-    normalized.notEvaluated = missing;
-    normalized.evalCompleteness = 'partial_not_evaluated';
-  } else {
-    normalized.notEvaluated = [];
-    normalized.evalCompleteness = 'evaluated';
-  }
-
-  return normalized;
+  return normalized
 }
 
 export const REPO_EVAL_ENTRIES = Object.freeze(
@@ -413,7 +399,7 @@ export const REPO_EVAL_ENTRIES = Object.freeze(
 
 export function filterRepoEvalEntries(entries = REPO_EVAL_ENTRIES, options = {}) {
   const list = Array.isArray(entries) ? entries : REPO_EVAL_ENTRIES;
-  const opts = options && typeof options === 'object' ? options : {};
+  const opts = isPlainObject(options) ? options : {};
   const {
     maxVramGB,
     licenseTiers,
@@ -421,7 +407,7 @@ export function filterRepoEvalEntries(entries = REPO_EVAL_ENTRIES, options = {})
     includeUnknownVram,
   } = opts;
 
-  const hasMaxVram = typeof maxVramGB === 'number' && Number.isFinite(maxVramGB) && maxVramGB >= 0;
+  const hasMaxVram = isFiniteNumber(maxVramGB) && maxVramGB >= 0;
   const allowUnknownVram =
     includeUnknownVram === true ? true : includeUnknownVram === false ? false : !hasMaxVram;
 
@@ -482,7 +468,7 @@ export function scoreRepoEvalEntry(rawEntry) {
     reasons.push('licenseTier=unknown (+5)');
   }
 
-  if (typeof entry.vramGB === 'number') {
+  if (isFiniteNumber(entry.vramGB)) {
     if (entry.vramGB <= 8) {
       score += 25;
       reasons.push(`vramGB=${entry.vramGB}<=8 (+25)`);
@@ -538,7 +524,7 @@ export function scoreRepoEvalEntry(rawEntry) {
     reasons.push(`capped<=${cap} due to exclude_embed verdict`);
   }
 
-  score = Math.max(0, Math.min(100, Math.round(score)));
+  score = clampValue(Math.round(score), 0, 100);
 
   return {
     id: entry.id,
@@ -560,7 +546,7 @@ export function validateRepoEvalMatrix(entries = REPO_EVAL_ENTRIES) {
   const seenIds = new Set();
 
   for (let i = 0; i < list.length; i += 1) {
-    const raw = list[i] && typeof list[i] === 'object' ? list[i] : {};
+    const raw = isPlainObject(list[i]) ? list[i] : {};
     const entry = sanitizeRepoEvalEntry(raw);
 
     if (seenIds.has(entry.id)) {
@@ -611,16 +597,13 @@ export function validateRepoEvalMatrix(entries = REPO_EVAL_ENTRIES) {
     }
   }
 
-  return {
+  return buildSpecEnvelope({
     ok: errors.length === 0,
     errors,
     warnings,
     notEvaluated,
     declaredIntents,
-    advisoryOnly: MATRIX_POLICY.advisoryOnly,
-    hardBlock: MATRIX_POLICY.hardBlock,
-    sourceTier: MATRIX_POLICY.sourceTier,
-  };
+  }, { sourceTier: MATRIX_POLICY.sourceTier });
 }
 
 export function buildRepoEvalSnapshot(entries = REPO_EVAL_ENTRIES, opts = {}) {
@@ -628,7 +611,7 @@ export function buildRepoEvalSnapshot(entries = REPO_EVAL_ENTRIES, opts = {}) {
     sanitizeRepoEvalEntry(item)
   );
   const topN =
-    opts && typeof opts.topN === 'number' && Number.isFinite(opts.topN) && opts.topN > 0
+    isPlainObject(opts) && isFiniteNumber(opts.topN) && opts.topN > 0
       ? Math.floor(opts.topN)
       : 5;
 
@@ -677,7 +660,7 @@ export function buildRepoEvalSnapshot(entries = REPO_EVAL_ENTRIES, opts = {}) {
 
   const validation = validateRepoEvalMatrix(list);
 
-  return {
+  return buildSpecEnvelope({
     total: list.length,
     byVerdict,
     byLicenseTier,
@@ -691,8 +674,5 @@ export function buildRepoEvalSnapshot(entries = REPO_EVAL_ENTRIES, opts = {}) {
     notEvaluated: validation.notEvaluated,
     not_evaluated: validation.notEvaluated,
     validation,
-    advisoryOnly: MATRIX_POLICY.advisoryOnly,
-    hardBlock: MATRIX_POLICY.hardBlock,
-    sourceTier: MATRIX_POLICY.sourceTier,
-  };
+  }, { sourceTier: MATRIX_POLICY.sourceTier });
 }
