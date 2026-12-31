@@ -11,27 +11,7 @@
  * - Date: 2026-12-30
  */
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function clamp(num, min, max) {
-  return Math.min(max, Math.max(min, num))
-}
-
-function toFiniteNumber(v) {
-  if (typeof v === 'number' && Number.isFinite(v)) return v
-  if (typeof v === 'string' && v.trim() !== '') {
-    const n = Number(v)
-    if (Number.isFinite(n)) return n
-  }
-  return null
-}
-
-function cleanText(v, maxLen = 160) {
-  if (typeof v !== 'string') return ''
-  return v.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen)
-}
+import { clampValue as clamp, cleanText, hasExemption, isPlainObject, toFiniteNumber } from './core/spec-engine.js'
 
 export const IK_FK_BLEND_DEFAULTS = Object.freeze({
   minPoleAlignmentDot: 0.25,
@@ -87,11 +67,6 @@ export function computeSmoothstepWeight(t) {
   if (raw === null) return null
   const x = clamp(raw, 0, 1)
   return Number((x * x * (3 - 2 * x)).toFixed(6))
-}
-
-function hasExemption(declaredIntent, code) {
-  const normalized = declaredIntent.map((x) => x.toLowerCase())
-  return normalized.includes(code.toLowerCase()) || normalized.includes('all_advisory')
 }
 
 export function validateIkFkBlend(spec = {}, opts = {}) {

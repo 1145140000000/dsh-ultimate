@@ -6,12 +6,7 @@
 // Missing raw records => indeterminate, never success.
 import { createHash } from 'node:crypto'
 
-function canon(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
-}
+import { canonicalJson as canon } from './core/spec-engine.js'
 const sha = v => createHash('sha256').update(canon(v)).digest('hex')
 
 const POLICY = {

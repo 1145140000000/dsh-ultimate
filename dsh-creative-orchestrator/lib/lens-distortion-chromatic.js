@@ -23,13 +23,7 @@ export const LENS_DISTORTION_DEFAULTS = Object.freeze({
   sourceTier: 'prior',
 })
 
-function isFiniteNumber(v) {
-  return typeof v === 'number' && Number.isFinite(v)
-}
-
-function clamp(v, lo, hi) {
-  return Math.min(hi, Math.max(lo, v))
-}
+import { clampValue as clamp, isFiniteNumber } from './core/spec-engine.js'
 
 function sanitizeText(v) {
   return String(v ?? '')

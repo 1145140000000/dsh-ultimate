@@ -37,12 +37,8 @@ const STATFS_MAGIC = Object.freeze({
   0x858458f6: 'ramfs', 0x794c7630: 'overlay',
 })
 
-export function canonicalJson(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canonicalJson).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canonicalJson(v[k])).join(',') + '}'
-}
+import { canonicalJson } from './core/spec-engine.js'
+export { canonicalJson }
 const digest = v => createHash('sha256').update(canonicalJson(v)).digest('hex')
 const unescapeMount = s => s.replace(/\\(040|011|012|134)/g,
   (m, o) => ({ '040': ' ', '011': '\t', '012': '\n', '134': '\\' }[o]))

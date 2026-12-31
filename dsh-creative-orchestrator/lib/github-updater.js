@@ -19,6 +19,7 @@ import { Readable } from 'node:stream'
 import { transitionInstall, verifySignedUpdateManifest } from './supply-chain-integrity.js'
 import { verifyTreeAgainstManifestFiles } from './execution-integrity.js'
 import { guardedFetchAdapter } from './egress-guard.js'
+import { sanitizeNumber } from './core/spec-engine.js'
 
 export const DEFAULT_REPO = '1145140000000/dsh-ultimate'
 export const PACKAGE_SUBDIR = 'dsh-creative-orchestrator'
@@ -30,6 +31,7 @@ export const MAX_CACHE_ENTRIES = 64
 const API_CACHE = new Map()
 
 function setBoundedCache(key, value) {
+  if (typeof key !== 'string' || !key) return
   if (API_CACHE.has(key)) API_CACHE.delete(key)
   API_CACHE.set(key, value)
   while (API_CACHE.size > MAX_CACHE_ENTRIES) {

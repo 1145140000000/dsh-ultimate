@@ -8,16 +8,10 @@
  * - 2.5D Manga/Photo Parallax + Speedlines + Polaroid Dossier + RGB Split
  */
 
-const clampInt = (v, min, max, fallback) => {
-  const n = Number(v)
-  return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback
-}
+import { sanitizeNumber } from './core/spec-engine.js'
 
-const clampNum = (v, min, max, fallback) => {
-  const n = Number(v)
-  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback
-}
-
+const clampInt = (v, min, max, fallback) => sanitizeNumber(v, { fallback, min, max, integer: true })
+const clampNum = (v, min, max, fallback) => sanitizeNumber(v, { fallback, min, max })
 const clamp01 = v => clampNum(v, 0, 1, 0)
 
 const escapeHtml = value => String(value ?? '')

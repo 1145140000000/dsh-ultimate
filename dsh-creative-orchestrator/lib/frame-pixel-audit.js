@@ -1,3 +1,4 @@
+import { isFiniteNumber } from './core/spec-engine.js'
 /**
  * Phase 55 — Pure JS Pixel-Level Frame Audit + Built-in PNG Decoder (`frame-pixel-audit.js`).
  *

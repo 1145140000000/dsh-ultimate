@@ -25,20 +25,7 @@ const PHASE_BOUNDS = Object.freeze([
   Object.freeze({ phase: 'release', start: 0.88, end: 1.0 }),
 ])
 
-function finiteNum(val, fallback = 0) {
-  const n = Number(val)
-  return Number.isFinite(n) ? n : fallback
-}
-
-function clamp(val, min, max) {
-  const n = Number(val)
-  if (n === Infinity) return max
-  if (n === -Infinity) return min
-  if (!Number.isFinite(n)) return min
-  if (n < min) return min
-  if (n > max) return max
-  return n
-}
+import { clampInf as clamp, finiteNum } from './core/spec-engine.js'
 
 function smoothstep(u) {
   const t = clamp(u, 0, 1)
