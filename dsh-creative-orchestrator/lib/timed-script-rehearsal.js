@@ -24,10 +24,7 @@ const REHEARSAL_ALLOWED_KEYS = [
   'scenes',
 ]
 
-function finiteNum(val, fallback) {
-  const n = Number(val)
-  return Number.isFinite(n) ? n : fallback
-}
+import { finiteNum } from './core/spec-engine.js'
 
 function round3(val) {
   return Number(finiteNum(val, 0).toFixed(3))

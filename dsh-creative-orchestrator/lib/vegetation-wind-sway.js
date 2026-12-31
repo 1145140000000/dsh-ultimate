@@ -11,30 +11,10 @@
  * - Date: 2026-12-30
  */
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function clamp(num, min, max) {
-  return Math.min(max, Math.max(min, num))
-}
+import { clampValue as clamp, cleanText, hasExemption, isPlainObject, toFiniteNumber } from './core/spec-engine.js'
 
 function clamp01(num) {
   return clamp(num, 0, 1)
-}
-
-function toFiniteNumber(v) {
-  if (typeof v === 'number' && Number.isFinite(v)) return v
-  if (typeof v === 'string' && v.trim() !== '') {
-    const n = Number(v)
-    if (Number.isFinite(n)) return n
-  }
-  return null
-}
-
-function cleanText(v, maxLen = 160) {
-  if (typeof v !== 'string') return ''
-  return v.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen)
 }
 
 export const VEGETATION_WIND_DEFAULTS = Object.freeze({
@@ -150,11 +130,6 @@ export function evalWorldPhaseOffset(
   const raw = Math.sin(wx * f * 1.13 + wz * f * 0.79) * 43758.5453
   const frac = raw - Math.floor(raw)
   return Number((frac * Math.PI * 2).toFixed(6))
-}
-
-function hasExemption(declaredIntent, code) {
-  const normalized = declaredIntent.map((x) => x.toLowerCase())
-  return normalized.includes(code.toLowerCase()) || normalized.includes('all_advisory')
 }
 
 export function validateVegetationWindSway(spec = {}, opts = {}) {

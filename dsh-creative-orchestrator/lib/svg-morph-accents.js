@@ -32,20 +32,7 @@ export const SVG_MORPH_PROFILES = Object.freeze({
 const VERTEX_COUNT = 16
 const BASE_RADIUS = 135
 
-function finiteNum(val, fallback = 0) {
-  const n = Number(val)
-  return Number.isFinite(n) ? n : fallback
-}
-
-function clamp(val, min, max) {
-  const n = Number(val)
-  if (n === Infinity) return max
-  if (n === -Infinity) return min
-  if (!Number.isFinite(n)) return min
-  if (n < min) return min
-  if (n > max) return max
-  return n
-}
+import { clampInf as clamp, finiteNum } from './core/spec-engine.js'
 
 export function resolveSvgMorphProfile(profile) {
   if (profile && typeof profile === 'object' && !Array.isArray(profile)) {

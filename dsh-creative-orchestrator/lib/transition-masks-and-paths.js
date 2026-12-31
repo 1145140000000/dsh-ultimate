@@ -32,20 +32,7 @@ export const DEFAULT_HERO_PATH_POINTS = Object.freeze([
   Object.freeze({ x: 0, y: 0, z: 0 }),
 ])
 
-function finiteNum(val, fallback = 0) {
-  const n = Number(val)
-  return Number.isFinite(n) ? n : fallback
-}
-
-function clamp(val, min, max) {
-  const n = Number(val)
-  if (n === Infinity) return max
-  if (n === -Infinity) return min
-  if (!Number.isFinite(n)) return min
-  if (n < min) return min
-  if (n > max) return max
-  return n
-}
+import { clampInf as clamp, finiteNum } from './core/spec-engine.js'
 
 export function assertValidMaskStyle(style) {
   if (typeof style !== 'string' || !Object.prototype.hasOwnProperty.call(MASK_STYLE_MAP, style)) {

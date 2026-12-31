@@ -5,8 +5,10 @@
  * 先生成并锁定关键帧，再通过图生视频赋予克制、可保持的动作。
  */
 
+import { clampValue, sanitizeNumber, sanitizeObject, sanitizeString } from './core/spec-engine.js'
+
 const clone = (v) => JSON.parse(JSON.stringify(v))
-const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
+const clamp = (v, min, max) => clampValue(v, min, max)
 
 export const EMOTION_MOTION_PRESETS = Object.freeze({
   'calm-trustworthy': {
@@ -361,25 +363,25 @@ export function resolveEmotionMotionPreset(emotionId = 'calm-trustworthy', overr
     ...clone(base),
     motion: {
       ...base.motion,
-      ...(overrides.motion || {}),
+      ...sanitizeObject(overrides?.motion),
     },
   }
-  merged.motion.speed = clamp(Number(merged.motion.speed) || base.motion.speed, 0.05, 1.5)
-  merged.motion.amplitude = clamp(Number(merged.motion.amplitude) || base.motion.amplitude, 0.01, 1.0)
-  merged.motion.overshoot = clamp(Number(merged.motion.overshoot) || 0, 0, 0.5)
-  merged.motion.damping = clamp(Number(merged.motion.damping) || base.motion.damping, 0.3, 1.0)
+  merged.motion.speed = sanitizeNumber(merged.motion.speed, { fallback: base.motion.speed, min: 0.05, max: 1.5 })
+  merged.motion.amplitude = sanitizeNumber(merged.motion.amplitude, { fallback: base.motion.amplitude, min: 0.01, max: 1.0 })
+  merged.motion.overshoot = sanitizeNumber(merged.motion.overshoot, { fallback: 0, min: 0, max: 0.5 })
+  merged.motion.damping = sanitizeNumber(merged.motion.damping, { fallback: base.motion.damping, min: 0.3, max: 1.0 })
   return { ok: true, emotion: merged }
 }
 
 export function resolveVisualStyleCard(idOrCode, options = {}) {
-  const key = String(idOrCode || '').trim().toLowerCase()
+  const key = sanitizeString(idOrCode, { fallback: '', maxLength: 160 }).toLowerCase()
   const normalizedCode = /^\d+$/.test(key) ? key.padStart(2, '0') : null
   const card = VISUAL_STYLE_CARDS.find(
     (c) =>
       c.id.toLowerCase() === key ||
       c.code === normalizedCode ||
       c.id.replace(/^\d+-/, '').toLowerCase() === key ||
-      c.name === String(idOrCode || '').trim()
+      c.name === sanitizeString(idOrCode, { fallback: '', maxLength: 160 })
   )
   if (!card) {
     return {

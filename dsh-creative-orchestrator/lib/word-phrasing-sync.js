@@ -10,20 +10,7 @@ const BLOCKED_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 const SENTENCE_PUNCT_RE = /[.!?。？！;；:：…]+$/
 const CLAUSE_PUNCT_RE = /[,，、—–]+$/
 
-function finiteNum(val, fallback) {
-  const n = Number(val)
-  return Number.isFinite(n) ? n : fallback
-}
-
-function clamp(val, min, max) {
-  const n = Number(val)
-  if (n === Infinity) return max
-  if (n === -Infinity) return min
-  if (!Number.isFinite(n)) return min
-  if (n < min) return min
-  if (n > max) return max
-  return n
-}
+import { clampInf as clamp, finiteNum } from './core/spec-engine.js'
 
 function round3(val) {
   return Number(finiteNum(val, 0).toFixed(3))

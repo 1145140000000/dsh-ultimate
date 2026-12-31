@@ -1,3 +1,4 @@
+import { clampValue } from './core/spec-engine.js'
 import { renderFrameReviewPageHtml, buildStructuredReviewPrompt } from './frame-review-annotator.js'
 import { readdir, readFile, writeFile, rename, copyFile, mkdir } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
@@ -240,7 +241,7 @@ function isAllowedOriginHeader(originHeader) {
 function clampInt(raw, fallback, min, max) {
   const n = Number(raw)
   if (!Number.isFinite(n)) return fallback
-  return Math.max(min, Math.min(max, Math.trunc(n)))
+  return clampValue(Math.trunc(n), min, max)
 }
 
 function buildInlinedThemeModuleScript(themeDir) {
