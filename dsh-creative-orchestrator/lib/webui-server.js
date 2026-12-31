@@ -1,5 +1,6 @@
 import { renderFrameReviewPageHtml, buildStructuredReviewPrompt } from './frame-review-annotator.js'
 import { readdir, readFile, writeFile, rename, copyFile, mkdir } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
 import { composeHybrid3dPopoutHtml } from './hybrid-3d-compositor.js'
 import { buildGlslShaderHtml, buildOsWindowTunnelHtml, buildSplitGridHtml } from './kinetic-primitives.js'
 import { buildSequenceTimelineHtml } from './sequence-composer.js'
@@ -24,6 +25,11 @@ import { GRID_SHOWCASE_PRESETS } from './style-showcase-composer.js'
 import { TRANSITIONS as SVG_MOTION_TRANSITIONS } from '../../dsh-svg-motion/transitions.js'
 import { DARK_THINKING_UI_PRESETS } from '../../dsh-svg-motion/chat-ui-presets.js'
 import { buildToolsPanelHtml } from './tools-panel.js'
+import { createEffectCraftJobManager } from './effectcraft-job-manager.js'
+import { createPanelExecutionAdapter } from './panel-execution-adapter.js'
+import { buildPanelCatalog } from './panel-catalog.js'
+import { createRenderJobHistory } from './render-job-history.js'
+import { readdirSync } from 'node:fs'
 import { listLearningNotes, readLearningNote, ensureSelfLearningDirs } from './self-learning-store.js'
 import { createMediaSourceRegistry, evaluateAutoMusicPolicy, classifyVideoPlatformUrl } from './media-sources.js'
 import { buildAestheticSearchGuide } from './aesthetic-search-guide.js'
@@ -349,6 +355,20 @@ export async function startCreativeWebUiServer({
   let cachedDiagAt = 0
 
   const mediaRegistry = createMediaSourceRegistry()
+  let panelAdapter = null
+  const getPanelAdapter = () => {
+    if (!panelAdapter) {
+      const binaryPath = config?.effectcraftBinaryPath || process.env.EFFECTCRAFT_BIN
+        || join(homedir(), 'workspace', 'tools', 'effectcraft', 'effectcraft-0.27.0-linux-x86_64', 'bin', 'effectcraft-cli')
+      const jobHistory = createRenderJobHistory({ historyPath: join(resolvedDataRoot, 'render-job-history.json') })
+      panelAdapter = createPanelExecutionAdapter({
+        effectcraftJobs: createEffectCraftJobManager({ binaryPath, workDir: join(resolvedDataRoot, 'effectcraft-jobs'), history: jobHistory }),
+        history: jobHistory,
+        dataRoot: resolvedDataRoot,
+      })
+    }
+    return panelAdapter
+  }
   const frameReviewNotes = []
   loadStudioConfig(resolvedDataRoot, STUDIO_RULE_TOGGLES)
   const csrfToken = randomBytes(24).toString('hex')
@@ -372,6 +392,7 @@ export async function startCreativeWebUiServer({
     '/api/studio/config-guide/import-rules',
     '/api/studio/thinking-flow/validate',
     '/api/studio/music-emotion',
+    '/api/studio/render-jobs',
   ])
 
   const server = createServer(async (req, res) => {
@@ -595,6 +616,125 @@ export async function startCreativeWebUiServer({
         return
       }
 
+
+      if (path === '/api/studio/panel-catalog') {
+        try {
+          const html = loadDashboardHtml(resources, '')
+          let libFileNames = []
+          const libSources = {}
+          try {
+            libFileNames = readdirSync(join(PLUGIN_ROOT, 'lib')).filter(f => f.endsWith('.js'))
+            for (const f of libFileNames) { try { libSources[f] = readFileSync(join(PLUGIN_ROOT, 'lib', f), 'utf8') } catch {} }
+          } catch {}
+          const catalog = buildPanelCatalog({ dashboardHtml: html, libFileNames, libSources })
+          const saved = getPanelAdapter().formValues('all')
+          if (saved.ok) {
+            catalog.savedValues = saved.panels
+            for (const list of [catalog.wired, catalog.computeWired, catalog.panels]) {
+              for (const entry of list || []) {
+                if (saved.panels[entry.panelId]) entry.savedValues = saved.panels[entry.panelId]
+              }
+            }
+          }
+          json(res, 200, catalog)
+        } catch (err) { json(res, 500, { ok: false, error: String(err?.message || err) }) }
+        return
+      }
+      if (path === '/api/studio/render-jobs/capabilities') {
+        json(res, 200, getPanelAdapter().capabilities())
+        return
+      }
+      if (path === '/api/studio/render-jobs' || path.startsWith('/api/studio/render-jobs/')) {
+        const adapter = getPanelAdapter()
+        const jobId = path.startsWith('/api/studio/render-jobs/') ? decodeURIComponent(path.slice('/api/studio/render-jobs/'.length)) : null
+        if (reqMethod === 'GET' && !jobId) {
+          if (url.searchParams.get('history') === '1') {
+            json(res, 200, adapter.history({ limit: Number(url.searchParams.get('limit')) || 100, state: url.searchParams.get('state') || undefined, panelId: url.searchParams.get('panelId') || undefined, backend: url.searchParams.get('backend') || undefined, category: url.searchParams.get('category') || undefined, operation: url.searchParams.get('operation') || undefined, query: (url.searchParams.get('q') || url.searchParams.get('query') || '').slice(0, 200) || undefined }))
+            return
+          }
+          if (url.searchParams.get('backups') === '1') {
+            json(res, 200, adapter.historyBackups()); return
+          }
+          json(res, 200, adapter.list()); return
+        }
+        if (reqMethod === 'GET' && jobId && jobId.startsWith('backup/') && jobId.endsWith('/download')) {
+          const backupFileName = jobId.slice('backup/'.length, -'/download'.length)
+          const file = adapter.historyBackupFile(backupFileName)
+          if (!file.ok) { json(res, 404, file); return }
+          res.writeHead(200, { 'content-type': file.contentType, 'content-length': file.bytes, 'content-disposition': `attachment; filename="${file.backupFileName.replace(/"/g, '')}"` })
+          createReadStream(file.path).pipe(res)
+          return
+        }
+        if (reqMethod === 'GET' && jobId && (jobId.endsWith('/download') || jobId.endsWith('/open'))) {
+          const inline = jobId.endsWith('/open')
+          const realJobId = jobId.slice(0, jobId.lastIndexOf('/'))
+          const file = adapter.resultFile(realJobId,
+            { allowDirtyTopology: url.searchParams.get('allowDirtyTopology') === '1' })
+          if (!file.ok) { json(res, file.code === 'result_distribution_denied' ? 403 : 404, file); return }
+          res.writeHead(200, { 'content-type': file.contentType, 'content-length': file.bytes, 'content-disposition': `${inline ? 'inline' : 'attachment'}; filename="${file.fileName.replace(/"/g, '')}"` })
+          createReadStream(file.path).pipe(res)
+          return
+        }
+        if (reqMethod === 'GET' && jobId) {
+          const st = adapter.status(jobId)
+          json(res, st.ok ? 200 : 404, st.ok ? { ...st, result: adapter.result(jobId) } : st)
+          return
+        }
+        if (reqMethod === 'POST' && !jobId) {
+          let body = ''
+          for await (const chunk of req) { body += chunk; if (body.length > 2000000) { json(res, 413, { ok: false, error: 'payload too large' }); return } }
+          let parsed = {}
+          try { parsed = body ? JSON.parse(body) : {} } catch { json(res, 400, { ok: false, error: 'invalid JSON' }); return }
+          if (parsed.action === 'rerun') { const r = await adapter.rerun(String(parsed.jobId || '')); json(res, r.ok ? 202 : 404, r); return }
+          if (parsed.action === 'delete-history') { const r = adapter.deleteHistory(String(parsed.jobId || '')); json(res, r.ok ? 200 : 404, r); return }
+          if (parsed.action === 'clear-history') { const r = adapter.clearHistory({ state: parsed.state || undefined, backend: parsed.backend || undefined, panelId: parsed.panelId || undefined, query: typeof parsed.query === 'string' ? parsed.query.slice(0, 200) : undefined }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-detail') { const r = adapter.historyDetail(String(parsed.jobId || '')); json(res, r.ok ? 200 : 404, r); return }
+          if (parsed.action === 'delete-history-many') { const r = adapter.deleteHistoryMany(Array.isArray(parsed.jobIds) ? parsed.jobIds.slice(0, 500).map(String) : []); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-export') { const r = adapter.historyExport({ jobIds: Array.isArray(parsed.jobIds) ? parsed.jobIds.slice(0, 500).map(String) : undefined, state: parsed.state || undefined, panelId: parsed.panelId || undefined, backend: parsed.backend || undefined, category: parsed.category || undefined, operation: parsed.operation || undefined, query: typeof parsed.query === 'string' ? parsed.query.slice(0, 200) : undefined }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-import-preview') { const r = adapter.historyImportPreview(parsed.payload, { reviveDeleted: Boolean(parsed.reviveDeleted) }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-import') { const r = adapter.historyImport(parsed.payload, { reviveDeleted: Boolean(parsed.reviveDeleted), backup: parsed.backup !== false }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-preview') { const r = adapter.historyBackupPreview(String(parsed.backupFileName || ''), { mode: parsed.mode, reviveDeleted: parsed.reviveDeleted !== false }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-now') { const r = adapter.historyBackupNow(); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-delete-backup') { const r = adapter.historyDeleteBackup(String(parsed.backupFileName || '')); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-retention') { const r = adapter.historyBackupRetention({ maxCount: parsed.maxCount, maxAgeDays: parsed.maxAgeDays, maxTotalBytes: parsed.maxTotalBytes, quarantineMaxAgeDays: parsed.quarantineMaxAgeDays, quotaAlertWarnPercent: parsed.quotaAlertWarnPercent, quotaAlertCriticalPercent: parsed.quotaAlertCriticalPercent, quotaAlertHistoryMaxEntries: parsed.quotaAlertHistoryMaxEntries, quotaAlertReadReceiptMaxEntries: parsed.quotaAlertReadReceiptMaxEntries, quotaAlertRollingLoudThreshold: parsed.quotaAlertRollingLoudThreshold, quotaAlertRollingLoudConsecutive: parsed.quotaAlertRollingLoudConsecutive, quotaAlertRollingWindows: parsed.quotaAlertRollingWindows, quotaAlertRollingWindowMs: parsed.quotaAlertRollingWindowMs, quotaAlertRollingLoudThresholdNarrow: parsed.quotaAlertRollingLoudThresholdNarrow, quotaAlertRollingLoudThresholdWide: parsed.quotaAlertRollingLoudThresholdWide, quotaAlertRollingNarrowWindowMaxMs: parsed.quotaAlertRollingNarrowWindowMaxMs }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-retention-preview') { const r = adapter.historyBackupRetentionPreview({ maxCount: parsed.maxCount, maxAgeDays: parsed.maxAgeDays, maxTotalBytes: parsed.maxTotalBytes, quarantineMaxAgeDays: parsed.quarantineMaxAgeDays, quotaAlertWarnPercent: parsed.quotaAlertWarnPercent, quotaAlertCriticalPercent: parsed.quotaAlertCriticalPercent, quotaAlertHistoryMaxEntries: parsed.quotaAlertHistoryMaxEntries, quotaAlertReadReceiptMaxEntries: parsed.quotaAlertReadReceiptMaxEntries, quotaAlertRollingLoudThreshold: parsed.quotaAlertRollingLoudThreshold, quotaAlertRollingLoudConsecutive: parsed.quotaAlertRollingLoudConsecutive, quotaAlertRollingWindows: parsed.quotaAlertRollingWindows, quotaAlertRollingWindowMs: parsed.quotaAlertRollingWindowMs, quotaAlertRollingLoudThresholdNarrow: parsed.quotaAlertRollingLoudThresholdNarrow, quotaAlertRollingLoudThresholdWide: parsed.quotaAlertRollingLoudThresholdWide, quotaAlertRollingNarrowWindowMaxMs: parsed.quotaAlertRollingNarrowWindowMaxMs }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-usage') { const r = adapter.historyBackupUsage(); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-cleanup-corrupt-backups') { const r = adapter.historyCleanupCorruptBackups(parsed.mode); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-quarantine-corrupt-backups') { const r = adapter.historyQuarantineCorruptBackups(); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-quarantine-cleanup-preview') { const r = adapter.historyQuarantineCleanupPreview({ maxAgeDays: parsed.maxAgeDays }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-cleanup-expired-quarantined') { const r = adapter.historyCleanupExpiredQuarantined({ maxAgeDays: parsed.maxAgeDays }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-usage-trend') { const r = adapter.historyBackupUsageTrend({ days: parsed.days }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-quota-view') { const r = adapter.historyBackupQuotaView({ days: parsed.days, warnPercent: parsed.warnPercent, criticalPercent: parsed.criticalPercent }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-quota-alert-history') { const r = adapter.historyBackupQuotaAlertHistory({ limit: parsed.limit, levels: parsed.levels, reasons: parsed.reasons, transitions: parsed.transitions, directions: parsed.directions, from: parsed.from, to: parsed.to }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-quota-alert-history-export') { const r = adapter.historyBackupQuotaAlertHistoryExport({ format: parsed.format, levels: parsed.levels, reasons: parsed.reasons, transitions: parsed.transitions, directions: parsed.directions, from: parsed.from, to: parsed.to }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-quota-alert-read-receipts') { const r = adapter.historyBackupQuotaAlertReadReceipts({ limit: parsed.limit, clearedClasses: parsed.clearedClasses, highestClearedLevels: parsed.highestClearedLevels, remainingLevels: parsed.remainingLevels, from: parsed.from, to: parsed.to, compareWindowMs: parsed.compareWindowMs, rollingWindows: parsed.rollingWindows, rollingLoudThreshold: parsed.rollingLoudThreshold, rollingLoudConsecutive: parsed.rollingLoudConsecutive, rollingLoudThresholdNarrow: parsed.rollingLoudThresholdNarrow, rollingLoudThresholdWide: parsed.rollingLoudThresholdWide, rollingNarrowWindowMaxMs: parsed.rollingNarrowWindowMaxMs }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-quota-alert-read-receipt-export') { const r = adapter.historyBackupQuotaAlertReadReceiptExport({ format: parsed.format, from: parsed.from, to: parsed.to, clearedClasses: parsed.clearedClasses, highestClearedLevels: parsed.highestClearedLevels, remainingLevels: parsed.remainingLevels, compareWindowMs: parsed.compareWindowMs, rollingWindows: parsed.rollingWindows, rollingLoudThreshold: parsed.rollingLoudThreshold, rollingLoudConsecutive: parsed.rollingLoudConsecutive, rollingLoudThresholdNarrow: parsed.rollingLoudThresholdNarrow, rollingLoudThresholdWide: parsed.rollingLoudThresholdWide, rollingNarrowWindowMaxMs: parsed.rollingNarrowWindowMaxMs }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-job-topology-audit') { const r = adapter.historyJobTopologyAudit({ jobId: parsed.jobId, maxFiles: parsed.maxFiles, maxDepth: parsed.maxDepth, scanArtifactDir: parsed.scanArtifactDir }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-quota-alert-read-receipt-cleanup-preview') { const r = adapter.historyQuotaAlertReadReceiptCleanupPreview({ maxEntries: parsed.maxEntries }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-cleanup-quota-alert-read-receipts') { const r = adapter.historyCleanupQuotaAlertReadReceipts({ maxEntries: parsed.maxEntries }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-mark-quota-alert-history-read') { const r = adapter.historyMarkQuotaAlertHistoryRead({ throughAt: parsed.throughAt }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-quota-alert-history-cleanup-preview') { const r = adapter.historyQuotaAlertHistoryCleanupPreview({ maxEntries: parsed.maxEntries }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-cleanup-quota-alert-history') { const r = adapter.historyCleanupQuotaAlertHistory({ maxEntries: parsed.maxEntries }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-backup-usage-trend-export') { const r = adapter.historyBackupUsageTrendExport({ format: parsed.format, days: parsed.days, granularity: parsed.granularity }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-delete-quarantined-backup') { const r = adapter.historyDeleteQuarantinedBackup(String(parsed.backupFileName || '')); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-restore-backup') { const r = adapter.historyRestoreBackup(String(parsed.backupFileName || ''), { mode: parsed.mode, reviveDeleted: parsed.reviveDeleted !== false, backup: parsed.backup !== false }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'delete-history-filtered') { const r = adapter.deleteHistoryFiltered({ state: parsed.state || undefined, panelId: parsed.panelId || undefined, backend: parsed.backend || undefined, category: parsed.category || undefined, operation: parsed.operation || undefined, query: typeof parsed.query === 'string' ? parsed.query.slice(0, 200) : undefined }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'cancel') { const r = adapter.cancel(String(parsed.jobId || '')); json(res, r.ok ? 200 : 404, r); return }
+          if (parsed.action === 'preview') { const r = adapter.preview({ panelId: parsed.panelId, backend: parsed.backend, parameters: parsed.parameters || {} }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'form') { const r = adapter.form(parsed.panelId, parsed.parameters || []); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'thumbnail') { const r = adapter.thumbnail(String(parsed.jobId || ''), { allowDirtyTopology: parsed.allowDirtyTopology === true }); json(res, r.ok ? 200 : r.code === 'result_distribution_denied' ? 403 : 404, r); return }
+          if (parsed.action === 'history-thumbnail-batch-preview') { const r = adapter.historyThumbnailBatchPreview({ jobIds: parsed.jobIds, limit: parsed.limit, includeDataUri: parsed.includeDataUri === true, allowDirtyTopology: parsed.allowDirtyTopology === true }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-thumbnail-cache-stats') { const r = adapter.historyThumbnailCacheStats(); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'topology-differential-summary') { const r = adapter.topologyDifferentialSummary(parsed.parties || {}); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'history-thumbnail-cache-clear') { const r = adapter.historyThumbnailCacheClear({ jobIds: parsed.jobIds }); json(res, r.ok ? 200 : 400, r); return }
+          if (parsed.action === 'form-values') { const r = adapter.formValues(parsed.op || 'get', parsed.panelId, parsed.values || {}); json(res, r.ok ? 200 : 400, r); return }
+          const r = await adapter.submitAsync({ panelId: parsed.panelId, operation: parsed.operation, backend: parsed.backend, parameters: parsed.parameters || {}, output: parsed.output || {} })
+          json(res, r.ok ? 202 : 400, r)
+          return
+        }
+        json(res, 405, { ok: false, error: 'method not allowed' }, { allow: 'GET, POST' })
+        return
+      }
       if (path === '/api/studio/plugins') {
         json(res, 200, listRegisteredPlugins())
         return

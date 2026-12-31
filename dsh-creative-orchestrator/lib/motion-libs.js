@@ -12,6 +12,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { guardedFetchAdapter } from './egress-guard.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 export const MOTION_LIBS_DIR = join(__dirname, '..', 'assets', 'libs')
@@ -189,11 +190,9 @@ export async function loadMotionLibraryBundle(id, libsDir = MOTION_LIBS_DIR) {
 export async function bootstrapMotionLibraries({
   ids = Object.keys(MOTION_LIBRARY_CATALOG),
   libsDir = MOTION_LIBS_DIR,
-  fetchFn = globalThis.fetch,
+  fetchFn = null,
 } = {}) {
-  if (typeof fetchFn !== 'function') {
-    throw new Error('fetch is not available in this runtime')
-  }
+  if (!fetchFn) fetchFn = guardedFetchAdapter({ purpose: 'motion-libs', timeoutMs: 60000, maxBodyBytes: 32 * 1024 * 1024 })
   await mkdir(libsDir, { recursive: true })
   const results = []
   for (const id of ids) {

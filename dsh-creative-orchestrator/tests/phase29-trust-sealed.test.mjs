@@ -46,7 +46,7 @@ test('phase29 [2]: all 3 forgery vectors are blocked by WeakSet-sealed trust gat
   assert.equal(isTrustedEvidence(wrapped), false)
 })
 
-test('phase29 [3]: registerDirectorTools extracts all 9 director & sequence tools with exact names', () => {
+test('phase29 [3]: registerDirectorTools extracts all 11 director & sequence tools with exact names', () => {
   const noop = () => ({})
   const tools = registerDirectorTools({
     makeTool: (name, description, props, required, handler) => ({ name, description, props, required, handler }),
@@ -71,6 +71,8 @@ test('phase29 [3]: registerDirectorTools extracts all 9 director & sequence tool
   })
   assert.deepEqual(tools.map(t => t.name), [
     'creative_director_plan',
+    'creative_thinking_manifest',
+    'creative_anchor_plate_gate',
     'creative_director_plan_with_presets',
     'creative_director_asset_match',
     'creative_director_production_packet',

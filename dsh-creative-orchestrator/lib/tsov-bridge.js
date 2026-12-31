@@ -11,6 +11,8 @@
  *      where DSH handles EBU R128 loudness QA, onset cuts, and MV assembly.
  */
 
+import { guardedFetchAdapter } from './egress-guard.js'
+
 export const TSOV_DEFAULT_WEB_URL = 'http://127.0.0.1:8790'
 export const TSOV_EXTERNAL_LICENSE = 'AGPL-3.0'
 export const TSOV_LICENSE_NOTICE =
@@ -92,9 +94,10 @@ export function resolveTsovScorePath({ tsovRoot, projectName } = {}) {
 export async function probeTsovWebHealth({
   baseUrl = TSOV_DEFAULT_WEB_URL,
   timeoutMs = 2500,
-  fetchImpl = globalThis.fetch,
+  fetchImpl = null,
 } = {}) {
   const url = assertLoopbackUrl(baseUrl)
+  if (!fetchImpl) fetchImpl = guardedFetchAdapter({ purpose: 'tsov-health', allowPrivateNetwork: true, privateOnlyLoopback: true, allowHttp: true, maxRedirects: 0, timeoutMs: 30000, maxBodyBytes: 1024 * 1024 })
   if (typeof fetchImpl !== 'function') {
     return {
       ok: false,

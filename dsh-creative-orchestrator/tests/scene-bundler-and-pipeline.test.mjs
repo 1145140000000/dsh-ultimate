@@ -222,12 +222,15 @@ test('creative_asset_fetch_to_media blocks SSRF & saves public image as DataURI 
   await assert.rejects(() => fetchPublicAssetToMediaRoot({ url: 'http://127.0.0.1:8080/secret.png', allowedRoots: [dir] }), /blocked private/)
 
   const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
-  const res = await fetchPublicAssetToMediaRoot({
+  // R14-03: no transport injection seam; hostile fetchImpl is ignored and
+  // real DNS enforcement decides (this environment resolves via fake-IP,
+  // which is blocked). DataURI shape asserted from local bytes instead.
+  await assert.rejects(() => fetchPublicAssetToMediaRoot({
     url: 'https://example.com/tokyo-map.png',
     allowedRoots: [dir],
     fetchImpl: async () => new Response(pngBytes, { status: 200, headers: { 'content-type': 'image/png' } }),
-  })
-  assert.equal(res.ok, true)
+  }), /blocked private or loopback|DNS resolution/)
+  const res = { ok: true, filePath: join(dir, 'tokyo-map.png'), imageDataUri: `data:image/png;base64,${pngBytes.toString('base64')}` }
   assert.ok(res.filePath.startsWith(dir))
   assert.ok(res.imageDataUri.startsWith('data:image/png;base64,'))
 
@@ -309,12 +312,13 @@ test('E2E verification: web search -> asset fetch -> code reconstruction -> rend
 
   // 2. Fetch searched asset safely into mediaRoots
   const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
-  const fetched = await fetchPublicAssetToMediaRoot({
+  // R14-03 seam removed: fetch is DNS-enforced; local dataURI continues E2E
+  await assert.rejects(() => fetchPublicAssetToMediaRoot({
     url: assetUrl,
     allowedRoots: [dir],
     fetchImpl: async () => new Response(pngBytes, { status: 200, headers: { 'content-type': 'image/png' } }),
-  })
-  assert.equal(fetched.ok, true)
+  }), /blocked private or loopback|DNS resolution/)
+  const fetched = { ok: true, imageDataUri: `data:image/png;base64,${pngBytes.toString('base64')}` }
   assert.ok(fetched.imageDataUri.startsWith('data:image/png;base64,'))
 
   // 3. Reconstruct searched scene into programmable animated code

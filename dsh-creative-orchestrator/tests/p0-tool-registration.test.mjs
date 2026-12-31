@@ -47,7 +47,7 @@ function createSpyCtx({ failOnTool = null, omitToolsRegister = false } = {}) {
   return ctx
 }
 
-test('P0 Full mode: four-layer toolRegistration & identity table reconcile all 269 tools with zero anomalies', async t => {
+test('P0 Full mode: four-layer toolRegistration & identity table reconcile all 279 tools with zero anomalies', async t => {
   const root = await mkdtemp(join(tmpdir(), 'dsh-p0-full-'))
   t.after(() => rm(root, { recursive: true, force: true }))
 
@@ -62,17 +62,17 @@ test('P0 Full mode: four-layer toolRegistration & identity table reconcile all 2
 
   for (const reg of [status.toolRegistration, diag.toolRegistration]) {
     assert.equal(reg.surface, 'full')
-    assert.equal(reg.expectedCount, 269)
-    assert.equal(reg.attemptedCount, 269)
-    assert.equal(reg.registeredCount, 269)
+    assert.equal(reg.expectedCount, 279)
+    assert.equal(reg.attemptedCount, 279)
+    assert.equal(reg.registeredCount, 279)
     assert.equal(reg.failedCount, 0)
     assert.equal(reg.skippedCount, 0)
     assert.equal(reg.hostRegisterAvailable, true)
     assert.equal(reg.registrationComplete, true)
-    assert.equal(reg.layers.A_definition.definedCount, 269)
-    assert.equal(reg.layers.B_pluginLifecycle.attemptedCount, 269)
-    assert.equal(reg.layers.C_hostRegister.registeredCount, 269)
-    assert.equal(reg.layers.C_hostRegister.disposerReturnedCount, 269)
+    assert.equal(reg.layers.A_definition.definedCount, 279)
+    assert.equal(reg.layers.B_pluginLifecycle.attemptedCount, 279)
+    assert.equal(reg.layers.C_hostRegister.registeredCount, 279)
+    assert.equal(reg.layers.C_hostRegister.disposerReturnedCount, 279)
     assert.equal(reg.layers.D_sessionVisibility.observed, false)
   }
 
@@ -81,7 +81,7 @@ test('P0 Full mode: four-layer toolRegistration & identity table reconcile all 2
   assert.deepEqual(anomalies.caseCollisions, [])
   assert.deepEqual(anomalies.missingFromDefinition, [])
   assert.deepEqual(anomalies.unmappedRegistryIds, [])
-  assert.equal(diag.toolRegistration.identityTable.length, 269)
+  assert.equal(diag.toolRegistration.identityTable.length, 279)
 
   for (const regId of ORCHESTRATOR_REGISTRY_IDS) {
     const row = diag.toolRegistration.identityTable.find(r => r.registryToolId === regId)
@@ -165,8 +165,10 @@ test('P0 Failure classification: distinguishes host-api-missing and host-registe
   assert.equal(fail.errorCode, 'host-register-rejected')
   assert.equal(fail.stage, 'C:hostRegister')
   assert.ok(ctxReject._errors.some(line => line.includes('[orchestrator]') && line.includes('creative_director_plan')))
-  // Remaining tools still registered despite single-tool rejection
-  assert.ok(repReject.registeredCount >= 12)
+  // R15-02: registration is all-or-nothing; single-tool rejection
+  // rolls back every prior host registration (zero remain live).
+  assert.equal(outReject.registered, false)
+  assert.equal(outReject.code, 'registration-rolled-back')
 })
 
 test('P0 Cordis strict getter guard: creative_setup_diagnose degrades gracefully when ctx.llm throws without inject', async t => {

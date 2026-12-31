@@ -71,10 +71,108 @@ function elementMarkup(item, frame = null, fps = 30, segmentStart = 0, segmentEn
   return `<g opacity="0"><set attributeName="opacity" to="${opacity}" begin="${start.toFixed(6)}s" dur="${duration.toFixed(6)}s"/>${body}</g>`
 }
 
-function directorGrammarLayer(project, directorContext) {
-  if (!project?.consumeDirectorGrammar || !directorContext?.activeShot) return ''
+export const SVG_RENDERER_SEMANTICS = Object.freeze([
+  'shot.transition', 'shot.visualGrammar.mode', 'shot.infoHierarchy.layoutZone',
+  'shot.visualChangePlan', 'beat.ease', 'beat.morphScale',
+])
+
+const NAMED_EASES = {
+  linear: [0, 0, 1, 1], ease: [0.25, 0.1, 0.25, 1], 'ease-in': [0.42, 0, 1, 1],
+  'ease-out': [0, 0, 0.58, 1], 'ease-in-out': [0.42, 0, 0.58, 1],
+}
+export function parseEase(value) {
+  if (Array.isArray(value) && value.length === 4 && value.every(v => Number.isFinite(Number(v)))) return value.map(Number)
+  const text = String(value || '').trim().toLowerCase()
+  if (NAMED_EASES[text]) return [...NAMED_EASES[text]]
+  const m = text.match(/cubic-bezier\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)/)
+  if (m) return m.slice(1).map(Number)
+  return null
+}
+export function easeAt(progress, ease) {
+  const pts = parseEase(ease) || NAMED_EASES['ease-out']
+  const x = clamp(progress, 0, 1)
+  if (x === 0 || x === 1) return x
+  const [x1, y1, x2, y2] = pts
+  let lo = 0, hi = 1, t = x
+  for (let i = 0; i < 24; i++) {
+    const cx = 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t ** 2 * x2 + t ** 3
+    if (Math.abs(cx - x) < 1e-6) break
+    if (cx < x) lo = t; else hi = t
+    t = (lo + hi) / 2
+  }
+  return 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t ** 2 * y2 + t ** 3
+}
+
+/**
+ * Measured shot state at a progress point: the actual opacity/scale/offset
+ * the renderer applies for the declared transition, ease and morphScale.
+ * This is the deterministic visual behavior SRR samples, not a marker.
+ */
+export function shotStateAt(shot, progress) {
+  const p = clamp(finite(progress), 0, 1)
+  const ease = shot?.parameters?.ease
+  const eased = easeAt(p, ease)
+  const transP = easeAt(clamp(p / 0.25, 0, 1), ease)
+  let opacity = 1, scale = 1, translateX = 0
+  switch (shot?.transition) {
+    case 'opacity-fade-in': case 'cross-dissolve-breath': opacity = transP; break
+    case 'scale-match-push': scale = 0.92 + 0.08 * transP; break
+    case 'polarity-cut': opacity = p > 0 ? 1 : 0; break
+    case 'spatial-pan-bridge': translateX = (1 - transP) * 120; break
+    case 'whip-pan-focus': translateX = (1 - transP) * 360; break
+    case 'split-wipe-contrast': translateX = (1 - transP) * 60; opacity = 0.35 + 0.65 * transP; break
+    default: break
+  }
+  const morph = Number(shot?.parameters?.morphScale)
+  if (Number.isFinite(morph) && morph > 0) scale *= 1 + (morph - 1) * eased
+  const changes = Array.isArray(shot?.visualChangePlan) ? shot.visualChangePlan.length : 0
+  const changePhase = changes ? Number((Math.sin(p * Math.PI * changes) * 0.04).toFixed(6)) : 0
+  return {
+    shotId: String(shot?.id || ''), progress: Number(p.toFixed(6)),
+    opacity: Number(opacity.toFixed(6)), scale: Number((scale + changePhase).toFixed(6)),
+    translateX: Number(translateX.toFixed(3)), easedProgress: Number(eased.toFixed(6)),
+  }
+}
+
+function shotAnimations(shot, beginSec, durSec) {
+  const ease = parseEase(shot?.parameters?.ease)
+  const spline = ease ? ` calcMode="spline" keyTimes="0;1" keySplines="${ease.join(' ')}"` : ''
+  const begin = `begin="${beginSec.toFixed(6)}s" dur="${Math.max(0.001, durSec).toFixed(6)}s" fill="freeze"`
+  const transDur = Math.max(0.001, durSec * 0.25)
+  const transBegin = `begin="${beginSec.toFixed(6)}s" dur="${transDur.toFixed(6)}s" fill="freeze"`
+  let out = ''
+  switch (shot?.transition) {
+    case 'opacity-fade-in': case 'cross-dissolve-breath':
+      out += `<animate attributeName="opacity" values="0;1"${spline} ${transBegin}/>`; break
+    case 'scale-match-push':
+      out += `<animateTransform attributeName="transform" type="scale" values="0.92;1"${spline} ${transBegin}/>`; break
+    case 'polarity-cut':
+      out += `<set attributeName="opacity" to="1" begin="${beginSec.toFixed(6)}s" dur="${Math.max(0.001, durSec).toFixed(6)}s"/>`; break
+    case 'spatial-pan-bridge':
+      out += `<animateTransform attributeName="transform" type="translate" values="120 0;0 0"${spline} ${transBegin}/>`; break
+    case 'whip-pan-focus':
+      out += `<animateTransform attributeName="transform" type="translate" values="360 0;0 0"${spline} ${transBegin}/>`; break
+    case 'split-wipe-contrast':
+      out += `<animateTransform attributeName="transform" type="translate" values="60 0;0 0"${spline} ${transBegin}/><animate attributeName="opacity" values="0.35;1"${spline} ${transBegin}/>`; break
+    default: break
+  }
+  const morph = Number(shot?.parameters?.morphScale)
+  if (Number.isFinite(morph) && morph > 0) {
+    out += `<animateTransform attributeName="transform" type="scale" values="1;${morph}" additive="sum"${spline} ${begin}/>`
+  }
+  const changes = Array.isArray(shot?.visualChangePlan) ? shot.visualChangePlan : []
+  if (changes.length) {
+    const vals = changes.map((_, i) => (1 + (i % 2 ? -0.04 : 0.04)).toFixed(3)).join(';')
+    out += `<animateTransform attributeName="transform" type="scale" values="1;${vals};1" additive="sum" ${begin}/>`
+  }
+  return out
+}
+
+function directorGrammarLayer(project, directorContext, timing = null) {
+  const shot = directorContext?.activeShot
+  if (!shot) return ''
+  if (!project?.consumeDirectorGrammar && !directorContext?.consumeSemantics && !timing) return ''
   const width = Number(project.width || 1920), height = Number(project.height || 1080)
-  const shot = directorContext.activeShot
   const mode = String(shot.visualGrammar?.mode || 'general-visual')
   const zone = String(shot.infoHierarchy?.layoutZone || shot.visualGrammar?.layoutZone || 'center-anchor')
   const accent = escapeXml(project.accentColor || '#4fa894')
@@ -88,7 +186,13 @@ function directorGrammarLayer(project, directorContext) {
   } else {
     stage = `<rect x="${Math.round(width * 0.08)}" y="${Math.round(height * 0.14)}" width="${Math.round(width * 0.84)}" height="${Math.round(height * 0.72)}" rx="12" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-width="2"/>`
   }
-  return `<g id="dsh-director-stage" data-shot-id="${escapeXml(shot.id || '')}" data-grammar-mode="${escapeXml(mode)}" data-layout-zone="${escapeXml(zone)}">${stage}</g>`
+  const transition = String(shot.transition || '')
+  const attrs = `data-shot-id="${escapeXml(shot.id || '')}" data-transition="${escapeXml(transition)}" data-mode="${escapeXml(mode)}" data-grammar-mode="${escapeXml(mode)}" data-layout-zone="${escapeXml(zone)}"`
+  if (timing) {
+    return `<g id="dsh-director-stage-${escapeXml(shot.id || '')}" ${attrs}>${shotAnimations(shot, timing.beginSec, timing.durSec)}${stage}</g>`
+  }
+  const state = shotStateAt(shot, directorContext.shotProgress ?? 0.5)
+  return `<g id="dsh-director-stage" ${attrs} opacity="${state.opacity}" transform="translate(${state.translateX} 0) scale(${state.scale})">${stage}</g>`
 }
 
 function svgDefs(project) {
@@ -109,25 +213,32 @@ function svgDocument(project, body, metadata = '') {
 export function createSvgRendererAdapter() {
   return {
     id: 'svg-native',
-    capabilities: async () => ({ formats: ['image/svg+xml'], deterministic: true, browserPreview: true, maxElements: 2000, vectorPrimitives: [...SUPPORTED_TYPES], directorContext: { frame: true, segment: true, serialization: 'svg-metadata', visualStageOptIn: 'consumeDirectorGrammar' } }),
+    capabilities: async () => ({ formats: ['image/svg+xml'], deterministic: true, browserPreview: true, maxElements: 2000, vectorPrimitives: [...SUPPORTED_TYPES], directorContext: { frame: true, segment: true, serialization: 'svg-metadata', visualStageOptIn: 'consumeDirectorGrammar', semantics: [...SVG_RENDERER_SEMANTICS], measuredShotState: true } }),
     validate: async project => validateProject(project),
     renderFrame: async (timeSec, { project, fps = 30, directorContext = null } = {}) => {
       const frame = Math.floor(timeSec * fps)
       const stage = directorGrammarLayer(project, directorContext)
       const body = stage + (project.elements || []).map(item => elementMarkup(item, frame, fps)).join('')
       const directive = directorContext?.activeShot ? `<metadata id="dsh-director">${escapeXml(JSON.stringify(directorContext))}</metadata>` : ''
-      return { format: 'image/svg+xml', frame, directorContext, content: svgDocument(project, body, directive) }
+      const shotState = directorContext?.activeShot ? shotStateAt(directorContext.activeShot, directorContext.shotProgress ?? 0.5) : null
+      return { format: 'image/svg+xml', frame, directorContext, shotState, content: svgDocument(project, body, directive) }
     },
     renderSegment: async (segment, { project, fps = 30, outputPath, signal, directorContext = null } = {}) => {
       if (signal?.aborted) throw signal.reason || new Error('render aborted')
-      const body = (project.elements || []).map(item => elementMarkup(item, null, fps, segment.startFrame, segment.endFrame)).join('')
+      const shotLayers = (Array.isArray(directorContext?.shots) ? directorContext.shots : [])
+        .filter(shot => shot && Number.isSafeInteger(shot.startFrame) && Number.isSafeInteger(shot.endFrameExclusive) && shot.endFrameExclusive > segment.startFrame && shot.startFrame < segment.endFrame)
+        .map(shot => directorGrammarLayer(project, { activeShot: shot, consumeSemantics: true }, {
+          beginSec: Math.max(0, shot.startFrame - segment.startFrame) / fps,
+          durSec: Math.max(1, Math.min(shot.endFrameExclusive, segment.endFrame) - Math.max(shot.startFrame, segment.startFrame)) / fps,
+        })).join('')
+      const body = shotLayers + (project.elements || []).map(item => elementMarkup(item, null, fps, segment.startFrame, segment.endFrame)).join('')
       const duration = (segment.endFrame - segment.startFrame) / fps
       const directive = directorContext ? `<metadata id="dsh-director">${escapeXml(JSON.stringify(directorContext))}</metadata>` : ''
       const metadata = `<metadata>DSH deterministic SVG segment; frames [${segment.startFrame}, ${segment.endFrame}); fps=${fps}; duration=${duration.toFixed(6)}s</metadata>${directive}`
       const content = svgDocument(project, body, metadata)
       const svgPath = outputPath.endsWith('.render') ? `${outputPath.slice(0, -7)}.svg` : outputPath
       await writeFile(svgPath, content, { mode: 0o600 })
-      return { outputPath: svgPath, format: 'image/svg+xml', frameRange: [segment.startFrame, segment.endFrame], durationSec: duration, directorContext }
+      return { outputPath: svgPath, format: 'image/svg+xml', frameRange: [segment.startFrame, segment.endFrame], durationSec: duration, directorContext, realizedShotIds: (Array.isArray(directorContext?.shots) ? directorContext.shots : []).map(s2 => String(s2?.id || '')).filter(Boolean) }
     },
   }
 }

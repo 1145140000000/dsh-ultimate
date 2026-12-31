@@ -169,7 +169,7 @@ test('[6] extracted registrar lib/registrars/audio-and-timeline-tools.js preserv
   })
   assert.deepEqual(
     tools.map(t => t.name),
-    ['creative_timeline_validate', 'creative_audio_beat_grid', 'creative_audio_sections_validate'],
+    ['creative_timeline_validate', 'creative_audio_beat_grid', 'creative_two_track_sync', 'creative_audio_sections_validate'],
   )
 })
 

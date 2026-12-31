@@ -11,6 +11,10 @@
 
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { guardedFetchAdapter } from './egress-guard.js'
+// CDP probe default transport (Round 13): loopback-only guarded egress;
+// the CDP WebSocket itself remains a separate explicitly-local channel.
+const cdpProbeFetch = () => guardedFetchAdapter({ purpose: 'webchannel-cdp-probe', allowPrivateNetwork: true, privateOnlyLoopback: true, allowHttp: true, maxRedirects: 0, timeoutMs: 5000, maxBodyBytes: 4 * 1024 * 1024 })
 
 const execFileAsync = promisify(execFile)
 
@@ -133,9 +137,10 @@ export function evaluateWebChannelImageGuard({
 export async function probeWebChannelStatus({
   engine,
   config = resolveWebChannelConfig(),
-  fetchImpl = globalThis.fetch,
+  fetchImpl = null,
   timeoutMs = 1500,
 } = {}) {
+  if (!fetchImpl) fetchImpl = cdpProbeFetch()
   const ch = config.channels[engine]
   if (!ch) {
     return { ok: false, engine, cdp: false, targetMatched: false, exitCode: WEBCHANNEL_EXIT_CODES.BAD_ARGS, error: `未知通道: ${engine}` }
@@ -195,7 +200,7 @@ export async function probeWebChannelStatus({
   }
 }
 
-export async function probeAllWebChannels({ config = resolveWebChannelConfig(), fetchImpl = globalThis.fetch, timeoutMs = 1500 } = {}) {
+export async function probeAllWebChannels({ config = resolveWebChannelConfig(), fetchImpl = null, timeoutMs = 1500 } = {}) {
   const entries = await Promise.all(
     Object.keys(config.channels).map(async engine => [engine, await probeWebChannelStatus({ engine, config, fetchImpl, timeoutMs })]),
   )
@@ -206,7 +211,7 @@ export async function ensureWebChannelService({
   engine,
   config = resolveWebChannelConfig(),
   execFileImpl = execFileAsync,
-  fetchImpl = globalThis.fetch,
+  fetchImpl = null,
   timeoutSec = 40,
 } = {}) {
   const ch = config.channels[engine]
@@ -297,6 +302,12 @@ export class CdpClient {
   }
 
   async #open(wsUrl) {
+    // R14: CDP is a delegated capability; loopback only, never remote.
+    const parsed = new URL(wsUrl)
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+    if (!['ws:', 'wss:'].includes(parsed.protocol) || !(host === 'localhost' || host === '::1' || /^127(?:\.\d{1,3}){3}$/.test(host))) {
+      throw Object.assign(new Error(`refusing non-loopback CDP WebSocket URL: ${wsUrl}`), { code: 'cdp-non-loopback-refused' })
+    }
     this.#ws = new WebSocket(wsUrl)
     await new Promise((resolve, reject) => {
       this.#ws.addEventListener('open', resolve, { once: true })
@@ -433,9 +444,10 @@ export async function askWebChannel({
   minReplyChars = 2,
   pollMs = 1000,
   config = resolveWebChannelConfig(),
-  fetchImpl = globalThis.fetch,
+  fetchImpl = null,
   cdpAttachImpl = (wsUrl) => CdpClient.attach(wsUrl),
 } = {}) {
+  if (!fetchImpl) fetchImpl = cdpProbeFetch()
   const startedAt = Date.now()
   const ch = config.channels[engine]
   if (!ch) return { ok: false, engine, exitCode: WEBCHANNEL_EXIT_CODES.BAD_ARGS, error: `未知通道: ${engine}` }

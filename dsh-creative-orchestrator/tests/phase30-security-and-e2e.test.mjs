@@ -132,7 +132,7 @@ test('phase30 [4]: _validatePngBuffer rejects real solid-color PNG and accepts v
   assert.ok(rVaried.pixelVariance > 100)
 })
 
-test('phase30 [5]: render-and-audit-tools registrar extracts 19 tools & setup-tools reports 4 codeChecks', async () => {
+test('phase30 [5]: render-and-audit-tools registrar extracts 24 tools & setup-tools reports 4 codeChecks', async () => {
   const tools = registerRenderAndAuditTools({
     makeTool: (name) => ({ name }),
     str: {}, obj: {}, arr: {}, strArr: {},
@@ -145,7 +145,7 @@ test('phase30 [5]: render-and-audit-tools registrar extracts 19 tools & setup-to
     relativePath: () => '', isAbsolutePath: () => false,
     auditHtmlSceneLayout: () => {}, buildMediaQualityReport: () => {},
   })
-  assert.equal(tools.length, 19)
+  assert.equal(tools.length, 24)
   assert.ok(tools.some(t => t.name === 'creative_pre_render_audit'))
   assert.ok(tools.some(t => t.name === 'creative_studio_render_hub'))
   assert.ok(tools.some(t => t.name === 'creative_render_execute'))

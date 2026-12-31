@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { normalizeColorGrade } from './color-grade.js'
+import { assertContinuityForExecution } from './packet-render-continuity.js'
 
 export const VIDEO_EDIT_SCHEMA_VERSION = 1
 export const VIDEO_EDIT_HISTORY_LIMIT = 30
@@ -547,7 +548,17 @@ export function compileVideoTimeline(project) {
 }
 
 /** Convert a deterministic director shot plan into an editable timeline only when every shot has an explicit asset binding. */
-export function buildVideoTimelineFromDirectorPlan(plan, assetBindings = {}) {
+export function buildVideoTimelineFromDirectorPlan(plan, assetBindings = {}, options = {}) {
+  // Round 23: gated packets hard-require packet-bound continuity;
+  // legacy assembly is allowed but explicitly unverified (GPT A).
+  const continuity = assertContinuityForExecution({
+    packet: options?.packet ?? null,
+    bindingRecord: options?.bindingRecord ?? null,
+    assetBindings,
+    anchorGate: options?.anchorGate ?? null,
+    assetsById: options?.assetsById ?? {},
+  })
+  if (!continuity.ok) return { ok: false, error: 'packet-continuity-rejected', continuity: continuity.continuity, violations: continuity.violations, timeline: null }
   const fps = Number(plan?.rendererContract?.fps)
   const totalFrames = Number(plan?.rendererContract?.frames)
   if (!Number.isFinite(fps) || fps < 1 || fps > 120 || !Number.isSafeInteger(totalFrames) || totalFrames < 1) throw new TypeError('director plan requires a valid fps and positive integer frame count')
@@ -578,5 +589,5 @@ export function buildVideoTimelineFromDirectorPlan(plan, assetBindings = {}) {
   }
   const validation = validateVideoTimeline(timeline)
   if (!validation.ok) return { ok: false, errors: validation.errors, timeline: null }
-  return { ok: true, timeline, validation, bindingCount: ordered.length, sourcePlan: { schemaVersion: plan.schemaVersion ?? null, title: plan.title ?? null, fps, frames: totalFrames } }
+  return { ok: true, timeline, validation, bindingCount: ordered.length, continuity: continuity.continuity, bindingDigest: options?.bindingRecord?.bindingDigest ?? null, sourcePlan: { schemaVersion: plan.schemaVersion ?? null, title: plan.title ?? null, fps, frames: totalFrames } }
 }

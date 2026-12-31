@@ -24,6 +24,7 @@ test('public subtitle burn-in tool renders WebVTT with libass, validates output 
   ], { timeoutMs: 30000 })
   await writeFile(captions, 'WEBVTT\n\n00:00:00.500 --> 00:00:01.700\n{\\an8}Burned subtitle proof\n')
   const app = apply({ tools: { register() {} }, effect(fn) { fn() }, logger: { info() {} } }, { dataRoot: root, mediaRoots: [root] })
+  await (async()=>{const {mkdir,writeFile}=await import('node:fs/promises');await mkdir(join(root,'thinking'),{recursive:true});await writeFile(join(root,'thinking','authorization-state.json'),JSON.stringify({version:1,generation:0,revoked:{},completed:{},issued:{},legacyAllowlist:['creative_render_execute','creative_video_render_pipeline','creative_subtitle_burnin_render'].map(toolName=>({toolName,reason:'R17 gated public tools test fixture',owner:'tests',expiresAt:Date.now()+86400000}))}))})();
   const render = app.tools.find(item => item.name === 'creative_subtitle_burnin_render')
   assert.ok(render, 'public render tool must be registered')
   const beforeDigest = await frameDigest(source)
@@ -57,6 +58,7 @@ test('subtitle burn-in rejects out-of-range cues and paths outside mediaRoots be
   await writeFile(captions, '1\n00:00:00,800 --> 00:00:02,000\nToo late\n')
   await writeFile(outsideCaptions, '1\n00:00:00,100 --> 00:00:00,500\nOutside\n')
   const app = apply({ tools: { register() {} }, effect(fn) { fn() }, logger: { info() {} } }, { dataRoot: root, mediaRoots: [root] })
+  await (async()=>{const {mkdir,writeFile}=await import('node:fs/promises');await mkdir(join(root,'thinking'),{recursive:true});await writeFile(join(root,'thinking','authorization-state.json'),JSON.stringify({version:1,generation:0,revoked:{},completed:{},issued:{},legacyAllowlist:['creative_render_execute','creative_video_render_pipeline','creative_subtitle_burnin_render'].map(toolName=>({toolName,reason:'R17 gated public tools test fixture',owner:'tests',expiresAt:Date.now()+86400000}))}))})();
   const render = app.tools.find(item => item.name === 'creative_subtitle_burnin_render')
   await assert.rejects(() => render.execute({ inputPath: source, subtitlePath: captions, outputPath: output }), /subtitle validation failed.*exceeds media duration/)
   await assert.rejects(() => render.execute({ inputPath: source, subtitlePath: outsideCaptions, outputPath: output }), /outside configured mediaRoots/)

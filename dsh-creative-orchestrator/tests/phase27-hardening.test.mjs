@@ -122,7 +122,7 @@ test('phase27 [7]: kinetic-tools and audio-and-timeline-tools registrars expose 
     annotateAudioSections: () => ({ ok: true }),
   })
   assert.deepEqual(kin.map(t => t.name), ['creative_kinetic_primitive_compose'])
-  assert.deepEqual(at.map(t => t.name), ['creative_timeline_validate', 'creative_audio_beat_grid', 'creative_audio_sections_validate'])
+  assert.deepEqual(at.map(t => t.name), ['creative_timeline_validate', 'creative_audio_beat_grid', 'creative_two_track_sync', 'creative_audio_sections_validate'])
   const out = await kin[0].handler({ kind: 'glsl-shader' })
   assert.equal(out.smoke.status, 'skipped')
   assert.equal(out.smoke.reason, 'opt-in-runSmoke-false')

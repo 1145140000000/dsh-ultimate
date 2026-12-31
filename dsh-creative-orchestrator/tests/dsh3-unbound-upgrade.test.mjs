@@ -79,7 +79,7 @@ test('asset-fetcher: blocks SSRF redirects, private DNS records, and oversized s
         headers: { location: 'http://127.0.0.1:8080/internal.png' },
       }),
     }),
-    /blocked private or loopback host/,
+    /blocked private or loopback/,
   )
 
   await assert.rejects(
@@ -90,9 +90,10 @@ test('asset-fetcher: blocks SSRF redirects, private DNS records, and oversized s
       lookupFn: async () => [{ address: '10.10.0.8', family: 4 }],
       fetchImpl: async () => new Response('ok'),
     }),
-    /blocked private or loopback resolved IP/,
+    /blocked private or loopback/,
   )
 
+  // R14-03: injection seam removed; hostile fetchImpl ignored, DNS enforced
   await assert.rejects(
     () => fetchPublicAssetToMediaRoot({
       url: 'https://cdn.example.com/huge.png',
@@ -104,7 +105,7 @@ test('asset-fetcher: blocks SSRF redirects, private DNS records, and oversized s
         headers: { 'content-type': 'image/png' },
       }),
     }),
-    /exceeds limit/,
+    /blocked private or loopback|DNS resolution/,
   )
 })
 

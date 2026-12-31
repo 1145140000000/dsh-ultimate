@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
 import { assertRenderSideEffect } from './execution-context.js'
+import { assertProcessSpawn } from './side-effect-boundary.js'
+import { commitExecutionPermit, stageVerifiedExecutable, verifyExecutable } from './execution-integrity.js'
 
 // Render-capable subprocesses must cross the authorization boundary;
 // probe-only tools (ffprobe) are explicitly non-render.
@@ -26,6 +28,8 @@ export function runProcess(command, args = [], options = {}) {
     maxOutputBytes = 256 * 1024, signal, windowsHide = true,
   } = options
   if (typeof command !== 'string' || !command.trim()) throw new TypeError('command is required')
+  const spawnBoundary = assertProcessSpawn({ command, args, shell: false, allowShellInterpreter: options.allowShellInterpreter === true })
+  if (!spawnBoundary.ok) throw Object.assign(new Error(`process spawn refused: ${spawnBoundary.code}`), { code: spawnBoundary.code })
   if (classifyProcessCommand(command) === 'render' && options.renderSideEffect !== false) {
     const sideEffect = assertRenderSideEffect(`process:${basename(command)}`, { audit: options.audit || null })
     if (!sideEffect.ok) throw Object.assign(new Error(`render denied: ${sideEffect.code}`), { code: sideEffect.code })
@@ -54,16 +58,20 @@ export function runProcess(command, args = [], options = {}) {
       const error = Object.assign(new Error(message), { code, terminationConfirmed, stdout, stderr, stdoutTruncated, stderrTruncated, durationMs: Date.now() - started })
       reject(error)
     }
+    const signalTree = sig => {
+      if (process.platform !== 'win32' && child?.pid) { try { process.kill(-child.pid, sig); return } catch {} }
+      try { child.kill(sig) } catch {}
+    }
     const killAndWait = async reason => {
       if (!child || settled) return
-      try { child.kill('SIGTERM') } catch {}
+      signalTree('SIGTERM')
       const closed = await Promise.race([
         new Promise(resolveClose => child.once('close', () => resolveClose(true))),
         new Promise(resolveForce => { killTimer = setTimeout(() => resolveForce(false), terminationGraceMs) }),
       ])
       if (killTimer) clearTimeout(killTimer)
       if (!closed) {
-        try { child.kill('SIGKILL') } catch {}
+        signalTree('SIGKILL')
         const forcedClosed = await Promise.race([
           new Promise(resolveClose => child.once('close', () => resolveClose(true))),
           new Promise(resolveForce => { killTimer = setTimeout(() => resolveForce(false), terminationGraceMs) }),
@@ -74,13 +82,59 @@ export function runProcess(command, args = [], options = {}) {
     }
     const onAbort = () => { aborted = true; void killAndWait('process aborted').then(() => { if (!settled) finishError('process aborted', 'ABORT_ERR', true) }) }
     if (signal?.aborted) return reject(Object.assign(new Error('process aborted before start'), { code: 'ABORT_ERR', terminationConfirmed: true }))
+    // Cross-boundary revocation race (round 9): re-validate at the commit
+    // point, immediately before spawn, not only at call entry.
+    if (typeof options.commitCheck === 'function') {
+      const verdict = options.commitCheck()
+      if (verdict && verdict.ok === false) return reject(Object.assign(new Error(`spawn refused at commit: ${verdict.code || 'denied'}`), { code: verdict.code || 'spawn-commit-denied', terminationConfirmed: true }))
+    }
+    if (classifyProcessCommand(command) === 'render' && options.renderSideEffect !== false) {
+      const again = assertRenderSideEffect(`process:${basename(command)}`, { audit: options.audit || null })
+      if (!again.ok) return reject(Object.assign(new Error(`render denied at commit: ${again.code}`), { code: again.code, terminationConfirmed: true }))
+    }
+    // Execution integrity closure (Round 11): when integrity is requested,
+    // verify the binary that would actually run at the commit point, bind
+    // it to the single-use permit if present, and execute a private staged
+    // copy so source substitution after hashing cannot change what runs.
+    let execCommand = command
+    let stagedCleanup = null
+    if (options.integrity || options.permitId) {
+      const integrity = options.integrity || {}
+      const verified = verifyExecutable({
+        command, pinnedSha256: integrity.pinnedSha256 || null,
+        pathEnv: integrity.pathEnv, allowUnverified: integrity.allowUnverified === true,
+      })
+      if (!verified.ok) return reject(Object.assign(new Error(`executable integrity refused at commit: ${verified.code}`), { code: verified.code, terminationConfirmed: true }))
+      if (options.permitId) {
+        const committed = commitExecutionPermit(options.permitId, {
+          authorize: () => ({ ok: true }),
+          verifyArtifact: () => verified,
+          audit: options.audit || null,
+        })
+        if (!committed.ok) return reject(Object.assign(new Error(`execution permit refused at commit: ${committed.code}`), { code: committed.code, terminationConfirmed: true }))
+      }
+      if (integrity.stageCopy !== false && verified.integrity === 'verified') {
+        const staged = stageVerifiedExecutable({ resolvedPath: verified.resolvedPath, expectedSha256: verified.sha256, stagingRoot: integrity.stagingRoot })
+        if (!staged.ok) return reject(Object.assign(new Error(`executable staging refused: ${staged.code}`), { code: staged.code, terminationConfirmed: true }))
+        execCommand = staged.stagedPath
+        stagedCleanup = staged.cleanup
+      } else {
+        execCommand = verified.resolvedPath
+      }
+      options.audit?.({ event: 'executable-integrity-commit', command: basename(command), resolvedPath: verified.resolvedPath, sha256: verified.sha256, integrity: verified.integrity, staged: Boolean(stagedCleanup) })
+    }
+    const cleanupStaged = () => { try { stagedCleanup?.() } catch {} }
     try {
-      child = spawn(command, args, { cwd, env: safeEnv, shell: false, windowsHide, stdio: ['ignore', 'pipe', 'pipe'] })
-    } catch (error) { return reject(error) }
+      // POSIX: own process group so timeout/abort can terminate descendants,
+      // not only the direct child. detached here only sets the group; we
+      // never unref, and exit is always awaited via close.
+      child = spawn(execCommand, args, { cwd, env: safeEnv, shell: false, windowsHide, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
+    } catch (error) { cleanupStaged(); return reject(error) }
     child.stdout.on('data', chunk => { const next = boundedText(stdout, chunk, maxOutputBytes); stdout = next.text; stdoutTruncated ||= next.truncated })
     child.stderr.on('data', chunk => { const next = boundedText(stderr, chunk, maxOutputBytes); stderr = next.text; stderrTruncated ||= next.truncated })
-    child.once('error', error => { if (!settled) { settled = true; cleanup(); reject(error) } })
+    child.once('error', error => { cleanupStaged(); if (!settled) { settled = true; cleanup(); reject(error) } })
     child.once('close', (exitCode, exitSignal) => {
+      cleanupStaged()
       if (settled) return
       settled = true; cleanup()
       const result = { command, args, exitCode, signal: exitSignal, stdout, stderr, stdoutTruncated, stderrTruncated, durationMs: Date.now() - started }

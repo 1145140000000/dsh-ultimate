@@ -7,6 +7,7 @@ import { runProcess } from './process-supervisor.js'
 import { isGuidedMode } from './pipeline-mode.js'
 import { runPreflightQualityPipeline } from './quality-pipeline.js'
 import { assertRenderSideEffect } from './execution-context.js'
+import { assertContinuityForExecution } from './packet-render-continuity.js'
 
 const sha256 = file => new Promise((resolveHash, rejectHash) => {
   const hash = createHash('sha256')
@@ -186,7 +187,21 @@ export function createRenderExecutor({
   onEvent = () => {},
   audit = null,
   pipelineMode = process.env.DSH_PIPELINE_MODE || 'guided',
+  continuity = null,
 } = {}) {
+  // Round 23 (GPT P0-11): gated production cannot bypass the packet by
+  // invoking the executor directly; continuity is enforced here, at
+  // the actual render boundary, not only in the timeline builder.
+  if (continuity?.packet?.gateMode === 'gate' || project?.gateMode === 'gate') {
+    const gate = assertContinuityForExecution({
+      packet: continuity?.packet ?? null,
+      bindingRecord: continuity?.bindingRecord ?? null,
+      anchorGate: continuity?.anchorGate ?? null,
+      assetsById: continuity?.assetsById ?? {},
+      gatedProduction: project?.gateMode === 'gate',
+    })
+    if (!gate.ok) throw new Error(`gated production continuity rejected: ${gate.violations.map(v => v.code).join(', ')}`)
+  }
   const shape = validateRendererAdapter(adapter)
   if (!shape.ok) throw new TypeError(shape.errors.join('; '))
   if (!manifest || !Array.isArray(manifest.segments)) throw new TypeError('manifest.segments is required')
@@ -226,7 +241,9 @@ export function createRenderExecutor({
     height: state.height ?? project?.height ?? null,
     rendererId: state.rendererId,
     projectHash: state.projectHash,
-    directorContext: project?.directorContext ?? segment?.directorContext ?? null,
+    directorContext: continuity?.bindingRecord
+      ? { ...(project?.directorContext ?? segment?.directorContext ?? {}), continuityBindingDigest: continuity.bindingRecord.bindingDigest, continuityPacketDigest: continuity.packet?.packetDigest ?? null }
+      : (project?.directorContext ?? segment?.directorContext ?? null),
     htmlSha256: htmlSha256 ?? project?.htmlSha256 ?? null,
   })
   let stoppedUnconfirmed = false
