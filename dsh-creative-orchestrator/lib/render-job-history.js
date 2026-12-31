@@ -1,3 +1,4 @@
+import { sanitizeObject } from './core/spec-engine.js'
 /**
  * Render-job history persistence (Round 75, capability direction).
  * One JSON file so job status/result stay queryable after a restart, for

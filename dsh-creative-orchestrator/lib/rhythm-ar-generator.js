@@ -12,17 +12,7 @@
 
 export const DEFAULT_U_SHAPE_MULTIPLIERS = Object.freeze([1.35, 1.05, 0.80, 0.82, 1.10, 1.38])
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function round3(n) {
-  return Math.round(n * 1000) / 1000
-}
-
-function round4(n) {
-  return Math.round(n * 10000) / 10000
-}
+import { isPlainObject, round3, round4 } from './core/spec-engine.js'
 
 export function sanitizeRhythmArParam(raw, maxLen = 120) {
   return String(raw ?? '')

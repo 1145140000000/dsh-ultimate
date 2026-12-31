@@ -11,23 +11,7 @@
  * - Date: 2026-12-30
  */
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
-
-function toFiniteNumber(v) {
-  if (typeof v === 'number' && Number.isFinite(v)) return v
-  if (typeof v === 'string' && v.trim() !== '') {
-    const n = Number(v)
-    if (Number.isFinite(n)) return n
-  }
-  return null
-}
-
-function cleanText(v, maxLen = 160) {
-  if (typeof v !== 'string') return ''
-  return v.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen)
-}
+import { cleanText, hasExemption, isPlainObject, toFiniteNumber } from './core/spec-engine.js'
 
 export const SAMPLING_DENOISE_DEFAULTS = Object.freeze({
   sppBand: Object.freeze({ min: 16, max: 4096, default: 128 }),
@@ -90,11 +74,6 @@ export function estimateSppForNoiseReduction(currentSpp, reductionFactor) {
   const f = toFiniteNumber(reductionFactor)
   if (n === null || f === null || n <= 0 || f <= 0) return null
   return Math.ceil(n * f * f)
-}
-
-function hasExemption(declaredIntent, code) {
-  const normalized = declaredIntent.map((x) => x.toLowerCase())
-  return normalized.includes(code.toLowerCase()) || normalized.includes('all_advisory')
 }
 
 export function validateSamplingDenoiseBudget(spec = {}, opts = {}) {

@@ -10,20 +10,7 @@
 export const ALLOWED_LAYER_KEYS = Object.freeze(['bg', 'mid', 'hero', 'fg'])
 const ALLOWED_LAYER_SET = new Set(ALLOWED_LAYER_KEYS)
 
-function finiteNum(val, fallback = 0) {
-  const n = Number(val)
-  return Number.isFinite(n) ? n : fallback
-}
-
-function clamp(val, min, max) {
-  const n = Number(val)
-  if (n === Infinity) return max
-  if (n === -Infinity) return min
-  if (!Number.isFinite(n)) return min
-  if (n < min) return min
-  if (n > max) return max
-  return n
-}
+import { clampInf as clamp, finiteNum } from './core/spec-engine.js'
 
 function createSeededRng(seed = 2026) {
   let a = (Math.floor(finiteNum(seed, 2026)) >>> 0) || 1

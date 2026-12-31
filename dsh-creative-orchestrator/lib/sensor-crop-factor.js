@@ -12,17 +12,7 @@ export const CROP_FACTOR_DEFAULTS = Object.freeze({
   sourceTier: 'prior',
 })
 
-function isFiniteNumber(v) {
-  return typeof v === 'number' && Number.isFinite(v)
-}
-
-function clamp(v, lo, hi) {
-  return Math.min(hi, Math.max(lo, v))
-}
-
-function sanitizeText(v) {
-  return String(v ?? '').replace(/[<>]/g, '').trim().slice(0, 120)
-}
+import { clampValue as clamp, isFiniteNumber, sanitizePlainText as sanitizeText } from './core/spec-engine.js'
 
 export function computeEquivalentFocalMm(focalMm, cropFactor) {
   if (!isFiniteNumber(focalMm) || !isFiniteNumber(cropFactor) || focalMm <= 0 || cropFactor <= 0) return null

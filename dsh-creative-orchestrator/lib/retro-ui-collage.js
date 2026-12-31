@@ -20,7 +20,7 @@ export const RETRO_UI_COLLAGE_DEFAULTS = Object.freeze({
 const FIELD_BANDS = [["tilePx", 12, 96, 20, 64, "拼贴块边长", " px"], ["coverage", 0, 1, 0.2, 0.95, "剪影覆盖", ""], ["jitterPx", 0, 24, 0, 10, "抖动", " px"], ["iconKinds", 1, 10, 3, 10, "图标种类", ""], ["bevelPx", 0, 6, 1, 4, "斜面宽度", " px"]]
 
 function isFiniteNumber(v) { return typeof v === 'number' && Number.isFinite(v) }
-function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)) }
+import { clampValue as clamp } from './core/spec-engine.js'
 function sanitizeText(v) { return String(v ?? '').replace(/[<>]/g, '').trim().slice(0, 120) }
 
 export function sanitizeRetroUiCollageParam(input = {}) {

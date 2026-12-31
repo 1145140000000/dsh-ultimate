@@ -1,9 +1,10 @@
+import { assertValidToolDefinitions } from '../core/spec-engine.js'
 /**
  * Video Render Pipeline Tool registrar (extracted in Round 5 to keep index.js < 120 KB).
  * Preserves exact tool name, schema, description, and handler behavior.
  */
 export function registerVideoPipelineTools({ makeTool, str, obj, rendererRegistry, transitionRenderJob, store, activeConfig, resolvePath, randomUUID, renderAudioProject, renderVideoPipeline, dataRoot, resolveConfiguredRenderRoot, schedulerReady, renderScheduler, unlink }) {
-  return [
+  return assertValidToolDefinitions('video-pipeline-tool', [
     makeTool('creative_video_render_pipeline','端到端执行视频分段渲染、SHA-256 断点核验与 FFmpeg MP4 合成；可选绑定持久化 Render Job，自动回传分段进度、检查点和最终输出。支持已有音频文件或已保存音频工程；只接受实际输出 video/mp4 的渲染器。',{rendererId:str,outputName:str,outputPath:str,durationSec:{type:'number',minimum:0,maximum:86400},fps:{type:'number',exclusiveMinimum:0,maximum:240},segmentFrames:{type:'integer',minimum:1},project:obj,audioPath:str,audioProjectId:str,renderJobId:str,renderLeaseId:str,renderWorkerId:str,concurrency:{type:'integer',minimum:1,maximum:8},timeoutMs:{type:'integer',minimum:1000,maximum:3600000},maxAttempts:{type:'integer',minimum:1,maximum:5},overwrite:{type:'boolean'}},['rendererId','outputName','outputPath','durationSec','fps','project'],async a=>{
       const adapter=rendererRegistry.get(a.rendererId);if(!adapter)throw new Error('renderer adapter is not registered');if(a.audioPath&&a.audioProjectId)throw new Error('provide audioPath or audioProjectId, not both')
       let job=null;let renderLease=null;let jobQueue=Promise.resolve();let completedSegments=0;let audioPath=a.audioPath;let temporaryAudioPath=null
@@ -31,5 +32,5 @@ export function registerVideoPipelineTools({ makeTool, str, obj, rendererRegistr
       }catch(error){if(job){try{await jobQueue.catch(()=>{});const fresh=await store.readRecord('render-jobs',job.id);if(fresh&&fresh.status==='running')job=await transitionRenderJob(store,{id:job.id,expectedRevision:fresh.revision,status:'failed',error:error?.message||String(error),checkpoint:{lastFailureAt:new Date().toISOString()}});if(renderLease){await schedulerReady();await renderScheduler.release({jobId:job.id,leaseId:renderLease.leaseId,workerId:renderLease.workerId})}}catch{}}throw error
       }finally{if(temporaryAudioPath)await unlink(temporaryAudioPath).catch(()=>{})}
     })
-  ]
+  ], { requireExecute: false, requireDescription: false })
 }

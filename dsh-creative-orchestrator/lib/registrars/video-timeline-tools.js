@@ -1,9 +1,10 @@
+import { assertValidToolDefinitions } from '../core/spec-engine.js'
 /**
  * Video Timeline & Render registrar (46 tools) (phase31 index.js split).
  * Preserves exact tool names, schemas, descriptions, and handlers.
  */
 export function registerVideoTimelineTools({ MOTION_STYLE_PROFILES, VIDEO_TOOLBOX_CATALOG, activeConfig, addVideoClip, addVideoMarker, addVideoTrack, arr, auditVideoPromptContinuity, buildImageToVideoPrompt, buildKeyframePrompt, buildVerifyReport, buildVideoProductionSpec, buildVideoRenderGraph, compileColorGradeFilter, compileVideoTimeline, createVideoTimeline, editStoredVideoTimeline, finalizeVideo, getVideoTimelineHistory, listCraftGuides, listVideoPresets, makeTool, mediaOptions, mediaToolkit, moveVideoClip, normalizeColorGrade, obj, planIncrementalVideoRevision, redoVideoTimeline, renderVideoTimeline, renderVideoTimelinePreview, resolveVideoStylePreset, rippleDeleteVideoClip, rippleInsertVideoGap, setVideoClipColorGrade, setVideoClipDisabled, setVideoClipKeyframes, setVideoClipSpeedCurve, setVideoTrackState, splitVideoClip, store, str, suggestColorMatch, trimVideoClip, undoVideoTimeline, updateCreativeProject, validateVideoTimeline, validation }) {
-  return [
+  return assertValidToolDefinitions('video-timeline-tools', [
     makeTool('creative_video_timeline_init','为项目初始化具备 revision、操作历史和轨道锁定的专业视频时间线。',{projectId:str,expectedProjectRevision:{type:'integer',minimum:1},fps:{type:'number',minimum:1,maximum:120},durationSec:{type:'number',minimum:0,maximum:86400}},['projectId','expectedProjectRevision'],async a=>{const project=await store.readRecord('projects',a.projectId);if(!project)return {ok:false,error:'project not found'};const timeline=createVideoTimeline({fps:a.fps||30,durationSec:a.durationSec||0});const updated=await updateCreativeProject(store,{id:a.projectId,expectedRevision:a.expectedProjectRevision,patch:{timeline},reason:'video-timeline-init'});return {ok:true,projectRevision:updated.revision,timeline:updated.timeline,validation:validateVideoTimeline(updated.timeline)}}),
     makeTool('creative_video_track_add','向项目视频时间线添加视频、音频、字幕或叠加轨道。',{projectId:str,expectedProjectRevision:{type:'integer',minimum:1},track:obj},['projectId','expectedProjectRevision','track'],a=>editStoredVideoTimeline(store,a,'add-track',(timeline)=>addVideoTrack(timeline,a.track))),
     makeTool('creative_video_clip_add','在指定轨道添加媒体片段，支持源区间、时间线位置、变速、转场和关键帧。',{projectId:str,expectedProjectRevision:{type:'integer',minimum:1},trackId:str,clip:obj},['projectId','expectedProjectRevision','trackId','clip'],a=>editStoredVideoTimeline(store,a,'add-clip',(timeline)=>addVideoClip(timeline,a.trackId,a.clip))),
@@ -50,5 +51,5 @@ export function registerVideoTimelineTools({ MOTION_STYLE_PROFILES, VIDEO_TOOLBO
     makeTool('creative_video_craft_guides_list','列出或查询 8 类代码视频制作工艺手册（科普讲解、风格化视觉、物理仿真、角色动画、3D场景、动态图形、音效旁白、音乐踩点）。',{craftId:str},[],a=>listCraftGuides(a.craftId||null)),
     makeTool('creative_video_spec_enhance','将一句话短需求扩写为包含显式时间区间、纯函数 f(t) 契约、工艺约束与 SPEC.md 文本的完整制作规格书。',{idea:str,topic:str,craftType:str,styleCard:str,durationSec:{type:'number'},fps:{type:'integer'},width:{type:'integer'},height:{type:'integer'},shots:arr},[],a=>buildVideoProductionSpec(a)),
     makeTool('creative_video_incremental_revise','根据修改意见计算受影响的分段帧区间（局部增量重渲计划），并可生成 VERIFY.md 核验闭环报告。',{spec:obj,shotIds:arr,changeNote:str,changedDimensions:arr,checks:arr,contactSheetPath:str,outputVideoPath:str},['spec'],a=>{const plan=planIncrementalVideoRevision(a);if(!plan.ok)return plan;const verify=buildVerifyReport({spec:a.spec,checks:a.checks,contactSheetPath:a.contactSheetPath,outputVideoPath:a.outputVideoPath});return {ok:true,revisionPlan:plan,verify}}),
-  ]
+  ], { requireExecute: false, requireDescription: false })
 }

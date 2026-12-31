@@ -4,10 +4,11 @@
  * Extracted from index.js in Round 17 to keep index.js comfortably under 108 KB.
  */
 import { guardedFetchAdapter } from '../egress-guard.js'
+import { assertValidToolDefinitions } from '../core/spec-engine.js'
 const aeWorkerFetch = guardedFetchAdapter({ purpose: 'ae-worker-dispatch', allowHttp: true, allowPrivateNetwork: true, /* explicit user-configured LAN worker */ maxRedirects: 0, timeoutMs: 300000, maxBodyBytes: 64 * 1024 * 1024 })
 
 export function registerPostAndPipelineTools({ makeTool, str, obj, arr, activeConfig, createMediaSourceRegistry, validateAudioSourcePlugin, extractAudioWithYtDlp, buildColabEntryManifest, resolveImageGenerationCapability, auditHookVariants, unpackReferenceBeats, buildPublishSpecPack, bundleHtmlProjectSync, buildBeatCutEditPlan, executePostEdit, wrapWithAePostPipeline, AE_EDIT_TRANSITIONS, buildAeEditTimelineScript, buildAeExtendScript, buildAeRenderCommand, createRemoteJobPacket, signRemotePacket, runRifeFrameInterpolation, runRealEsrganUpscale, runNatronHeadless, buildNatronPyScript, buildOtioTimelineJson, runOtioConvert, applyJianyingDraftEditCommands, buildJianyingDraftExport, runScultaPipe, buildScultaPipeScript, PRORES_PROFILES, encodeProResMaster, runRvmVideoMatting, runColmapCameraTrack, measureMvThreeWayLoudness }) {
-  return [
+  return assertValidToolDefinitions('post-and-pipeline-tools', [
     makeTool('creative_audio_sources_list','列出内置与已注册的音频插件源（MusicFree / LX Music）及视频平台规则，支持按 format 过滤。',{format:{type:'string',enum:['musicfree','lx-music']},enabledOnly:{type:'boolean'}},[],a=>{const reg=createMediaSourceRegistry();const snap=reg.snapshot();let sources=snap.audioSources;if(a?.format)sources=sources.filter(s=>s.format===a.format);if(a?.enabledOnly)sources=sources.filter(s=>s.enabled!==false);return {ok:true,audioSources:sources,videoPlatforms:snap.videoPlatforms}}),
     makeTool('creative_audio_source_validate','校验 MusicFree 或 LX Music（洛雪音乐）插件源描述符结构与安全 URL 规范。',{plugin:obj},['plugin'],a=>validateAudioSourcePlugin(a?.plugin)),
     makeTool('creative_audio_fetch_ytdlp','通过 yt-dlp 安全提取受支持视频链接的音频并校验输出文件存在。',{url:str,outputDir:str,audioFormat:{type:'string',enum:['mp3','m4a','wav','opus']},timeoutMs:{type:'integer'}},['url'],a=>extractAudioWithYtDlp({url:a.url,outputDir:a.outputDir||'auto-study-media',audioFormat:a.audioFormat||'mp3',timeoutMs:a.timeoutMs||30000})),
@@ -30,5 +31,5 @@ export function registerPostAndPipelineTools({ makeTool, str, obj, arr, activeCo
     makeTool('creative_rvm_video_matting','【视频级时序抠像 RobustVideoMatting】调用 Python RobustVideoMatting（含循环记忆状态）对连续视频输出稳定前景合成与 Alpha 遮罩，避免单帧 rembg 边缘闪烁；缺失依赖优雅降级。',{inputPath:str,outputComposition:str,outputAlpha:str,variant:{type:'string',enum:['mobilenetv3','resnet50']},downsampleRatio:{type:'number'},timeoutMs:{type:'integer'}},['inputPath','outputComposition','outputAlpha'],a=>runRvmVideoMatting({...a,pythonPath:activeConfig.externalRuntimePaths?.python||'python3'})),
     makeTool('creative_colmap_camera_track','【实拍镜头 3D 摄像机反求 COLMAP】运行 feature_extractor -> sequential_matcher -> mapper -> model_converter (TXT) 解算真实相机轨迹，供 Blender / Three.js 置入 3D 物体；缺失二进制优雅降级。',{imagesDir:str,workspaceDir:str,cameraModel:str,useGpu:{type:'integer'},timeoutMs:{type:'integer'}},['imagesDir','workspaceDir'],a=>runColmapCameraTrack({...a,colmapPath:activeConfig.externalRuntimePaths?.colmap||'colmap'})),
     makeTool('creative_mv_three_way_loudness','对最终母带及可选 Vocal/Music 分轨各自独立执行实测 LUFS/True Peak（禁止由单轨推断母带）。',{masterPath:str,musicStemPath:str,vocalStemPath:str,vocalPlan:obj,allowedRoots:arr},['masterPath'],a=>measureMvThreeWayLoudness({masterPath:a.masterPath,musicStemPath:a.musicStemPath||null,vocalStemPath:a.vocalStemPath||null,vocalPlan:a.vocalPlan,allowedRoots:a.allowedRoots||activeConfig.mediaRoots||[],ffmpegPath:activeConfig.ffmpegPath||'ffmpeg',ffprobePath:activeConfig.ffprobePath||'ffprobe'})),
-  ]
+  ], { requireExecute: false, requireDescription: false })
 }

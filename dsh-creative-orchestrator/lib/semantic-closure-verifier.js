@@ -16,12 +16,7 @@ const STATES = ['present', 'absent', 'unknown', 'invalid',
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isStr = v => typeof v === 'string' && v.length > 0
 
-function canon(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
-}
+import { canonicalJson as canon } from './core/spec-engine.js'
 const dig = v => createHash('sha256')
   .update('DSH-SEMANTIC-CLOSURE-V1\0' + canon(v)).digest('hex')
 

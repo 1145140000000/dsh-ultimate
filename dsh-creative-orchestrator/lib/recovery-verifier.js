@@ -11,13 +11,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 // --- independent canonicalization (not shared with evidence-envelope)
-function canon(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
-  const keys = Object.keys(v).filter(k => v[k] !== undefined).sort()
-  return '{' + keys.map(k => JSON.stringify(k) + ':' + canon(v[k]))
-    .join(',') + '}'
-}
+import { canonicalJson as canon } from './core/spec-engine.js'
 const digest = (domain, v) => 'sha256:' + createHash('sha256')
   .update(domain + '\n' + canon(v)).digest('hex')
 

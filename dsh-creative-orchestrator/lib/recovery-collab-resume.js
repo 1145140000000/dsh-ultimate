@@ -32,9 +32,7 @@ const TEMP_PATH_PATTERNS = [
   /\$tmpdir\b/i,
 ]
 
-function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v)
-}
+import { isPlainObject } from './core/spec-engine.js'
 
 function isSafeKey(key) {
   return key !== '__proto__' && key !== 'constructor' && key !== 'prototype'

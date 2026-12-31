@@ -1,9 +1,10 @@
+import { assertValidToolDefinitions } from '../core/spec-engine.js'
 /**
  * Task, Worker & Production Board registrar (21 tools) (phase31 index.js split).
  * Preserves exact tool names, schemas, descriptions, and handlers.
  */
 export function registerTaskAndWorkerTools({ arr, makeTool, obj, replayTaskEvents, store, str, summarizeProductionBoard, summarizeProductionTask, workers }) {
-  return [
+  return assertValidToolDefinitions('task-and-worker-tools', [
     makeTool('creative_task_create','创建可恢复的创作任务；每个步骤可声明副作用、风险等级、审批策略和所需能力。',{title:str,goal:str,steps:arr,id:str},['title','goal'],a=>store.createTask(a)),
     makeTool('creative_worker_list','查看由宿主显式创建的 Worker 运行状态、当前任务和运行指标；不会自动创建或启动 Worker。',{},[],async()=>({workers:[...workers.values()].map(worker=>worker.status)})),
     makeTool('creative_worker_run_once','让一个已显式注册的 Worker 执行一次任务领取与处理；遵循任务审批和执行授权。',{workerId:str},['workerId'],async a=>{const worker=workers.get(a.workerId);if(!worker)return {ok:false,error:'worker not registered'};return {ok:true,result:await worker.runOnce(),status:worker.status}}),
@@ -25,5 +26,5 @@ export function registerTaskAndWorkerTools({ arr, makeTool, obj, replayTaskEvent
     makeTool('creative_task_transition','更新任务状态。合法状态迁移会被强制校验。',{id:str,status:str,note:str,workerId:str},['id','status'],a=>store.transition(a.id,a.status,a.note||'',a.workerId||null)),
     makeTool('creative_task_step_update','更新任务步骤状态，记录开始、完成、失败或跳过。',{id:str,stepId:str,status:str,output:obj,error:str,workerId:str},['id','stepId','status'],a=>store.updateStep(a.id,a.stepId,a.status,{output:a.output,error:a.error},a.workerId||null)),
     makeTool('creative_task_checkpoint','为 running 任务的指定步骤写入原子检查点。',{id:str,stepId:str,data:obj,workerId:str},['id','stepId','data'],a=>store.checkpoint(a.id,a.stepId,a.data,a.workerId||null)),
-  ]
+  ], { requireExecute: false, requireDescription: false })
 }

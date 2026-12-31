@@ -8,20 +8,7 @@
  * against `NaN`, `±Infinity`, negative mass, and zero radius.
  */
 
-function finiteNum(val, fallback = 0) {
-  const n = Number(val)
-  return Number.isFinite(n) ? n : fallback
-}
-
-function clamp(val, min, max) {
-  const n = Number(val)
-  if (n === Infinity) return max
-  if (n === -Infinity) return min
-  if (!Number.isFinite(n)) return min
-  if (n < min) return min
-  if (n > max) return max
-  return n
-}
+import { clampInf as clamp, finiteNum } from './core/spec-engine.js'
 
 export const DEFAULT_AMBIENT_BODIES = Object.freeze([
   Object.freeze({ id: 'orb-a', x: 240, y: 120, vx: 65, vy: 0, radius: 18, mass: 1.0 }),

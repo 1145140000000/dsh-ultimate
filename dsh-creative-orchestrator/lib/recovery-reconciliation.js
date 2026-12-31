@@ -37,12 +37,8 @@ const FRESHNESS = new Set(['fresh', 'stale', 'unknown', 'replayed'])
 const ABSENCE_KINDS = new Set(['not_observed', 'observed_absence',
   'explicit_negative_claim', 'unknown'])
 
-export function canonicalJson(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canonicalJson).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canonicalJson(v[k])).join(',') + '}'
-}
+import { canonicalJson } from './core/spec-engine.js'
+export { canonicalJson }
 export const digestOf = v =>
   createHash('sha256').update(canonicalJson(v)).digest('hex')
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)

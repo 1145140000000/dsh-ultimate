@@ -35,12 +35,8 @@ export const FORBIDDEN_CLAIMS = Object.freeze([
 const MAX_EVENTS = 10000
 const MAX_DEPTH = 32
 
-export function canonicalJson(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v)
-  if (Array.isArray(v)) return '[' + v.map(canonicalJson).join(',') + ']'
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
-    .map(k => JSON.stringify(k) + ':' + canonicalJson(v[k])).join(',') + '}'
-}
+import { canonicalJson } from './core/spec-engine.js'
+export { canonicalJson }
 const digest = v => createHash('sha256').update(canonicalJson(v)).digest('hex')
 const claim = (kind, name, evidenceIds, rule, extra = {}) =>
   ({ kind, claim: name, evidenceIds: [...evidenceIds].sort(), rule, ...extra })

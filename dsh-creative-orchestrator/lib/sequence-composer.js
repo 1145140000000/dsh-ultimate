@@ -1,3 +1,4 @@
+import { clampValue } from './core/spec-engine.js'
 /**
  * Remotion-style Multi-Shot Sequence Engine.
  *
@@ -445,7 +446,7 @@ export function snapTimelineToBeats(shots = [], beatData = null, opts = {}) {
       if (match.absShift > maxShiftSec) maxShiftSec = match.absShift
       shifts.push({ boundaryIndex: i, fromSec: Number(orig.toFixed(6)), toSec: Number(match.time.toFixed(6)), shiftSec: Number(match.shift.toFixed(6)), snapped: true })
     } else {
-      const clamped = Math.max(minBound, Math.min(maxBound, orig))
+      const clamped = clampValue(orig, minBound, maxBound)
       newBoundaries.push(clamped)
       skippedCount++
       shifts.push({ boundaryIndex: i, fromSec: Number(orig.toFixed(6)), toSec: Number(clamped.toFixed(6)), shiftSec: Number((clamped - orig).toFixed(6)), snapped: false })

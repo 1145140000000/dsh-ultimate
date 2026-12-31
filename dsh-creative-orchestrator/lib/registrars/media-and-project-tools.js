@@ -1,9 +1,10 @@
+import { assertValidToolDefinitions } from '../core/spec-engine.js'
 /**
  * Media, Subtitle & Project registrar (24 tools) (phase31 index.js split).
  * Preserves exact tool names, schemas, descriptions, and handlers.
  */
 export function registerMediaAndProjectTools({ activeConfig, analyzeAudio, analyzeProjectDependencies, arr, auditProjectAssets, branchProjectAssetVersion, buildDirectorProductionPacket, buildMediaQualityReport, buildSubtitleBurnInPlan, createCreativeProject, exportSubtitles, getProjectActivity, inspectAudioSafety, inspectMedia, linkTaskToProject, listProjectAssets, makeTool, measureAudioQuality, mediaOptions, mediaToolkit, obj, parseSubtitles, registerProjectAsset, restoreCreativeProjectVersion, setProjectDependencies, store, str, strArr, updateCreativeProject, validateSubtitles }) {
-  return [
+  return assertValidToolDefinitions('media-and-project-tools', [
     makeTool('creative_project_director_packet','从指定项目已登记的素材库读取素材元数据，生成与项目资产关联的逐镜生产卡；候选仍需人工选择，不读取媒体内容、不自动批准授权。',{projectId:str,plan:obj},['projectId','plan'],async a=>{const assets=await listProjectAssets(store,a.projectId);return {...buildDirectorProductionPacket(a.plan,assets.assets),projectId:a.projectId,projectRevision:assets.revision,assetRegistrySource:'project-linked-assets'}}),
     makeTool('creative_subtitle_parse','解析 SRT/WebVTT 字幕文本，保留时间码、字幕内容和 WebVTT cue 设置。',{text:str,format:{type:'string',enum:['auto','srt','vtt']}},['text'],a=>parseSubtitles(a.text,{format:a.format||'auto'})),
     makeTool('creative_subtitle_validate','检查字幕时间区间、重叠、媒体越界、行数、行宽和画面安全区。',{cues:arr,durationSec:{type:'number'},minGapSec:{type:'number'},maxLines:{type:'integer'},maxCharsPerLine:{type:'integer'},safeArea:obj},['cues'],a=>validateSubtitles(a.cues,{durationSec:a.durationSec??null,minGapSec:a.minGapSec||0,maxLines:a.maxLines||2,maxCharsPerLine:a.maxCharsPerLine||42,safeArea:a.safeArea})),
@@ -28,5 +29,5 @@ export function registerMediaAndProjectTools({ activeConfig, analyzeAudio, analy
     makeTool('creative_project_assets','读取项目素材清单及来源关系、许可和内容哈希。',{projectId:str},['projectId'],a=>listProjectAssets(store,a.projectId)),
     makeTool('creative_project_asset_version_branch','为已关联素材创建不可变的新版本并将当前项目的素材引用固定到该版本；要求内容 SHA-256 与项目 revision 双重校验。',{projectId:str,assetId:str,expectedVersion:{type:'integer',minimum:1},expectedProjectRevision:{type:'integer',minimum:1},record:obj,branchName:str,actor:str},['projectId','assetId','expectedVersion','expectedProjectRevision','record'],a=>branchProjectAssetVersion(store,a)),
     makeTool('creative_project_asset_audit','检查项目素材血缘完整性、缺失来源、缺少哈希、重复哈希和循环引用。',{projectId:str},['projectId'],a=>auditProjectAssets(store,a.projectId)),
-  ]
+  ], { requireExecute: false, requireDescription: false })
 }
