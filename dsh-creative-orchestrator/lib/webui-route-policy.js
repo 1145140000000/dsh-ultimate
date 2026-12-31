@@ -5,7 +5,7 @@
 // (renderPrecheck + ALS execution context); preview-only routes are
 // audit-classified and may never spawn render subprocesses.
 import { renderPrecheck } from './compact-gateway.js'
-import { runWithExecutionContext, sideEffectAudit } from './execution-context.js'
+import { runWithExecutionContext, sideEffectAudit, issueAuthorization } from './execution-context.js'
 import { matchLegacyAllowlist } from './authorization-store.js'
 
 // class: read-only | preview-only | mutating | egress | destructive |
@@ -32,6 +32,10 @@ export const WEBUI_ROUTE_POLICY = Object.freeze({
   '/api/studio/contracts': 'read-only', '/api/studio/camera-previs': 'read-only',
   '/api/studio/atomstudy': 'read-only', '/api/studio/tool-taxonomy': 'read-only',
   '/api/studio/thinking-flow': 'read-only',
+  '/api/studio/panel-catalog': 'read-only',
+  '/api/studio/render-jobs/capabilities': 'read-only',
+  '/api/studio/render-jobs': 'mutating',
+  '/api/studio/render-jobs/': 'mutating',
   // HTML preview generation only; no subprocess, no file writes.
   '/api/studio/segment-rerender': 'preview-only',
   '/api/studio/scaffold-stage': 'preview-only',
@@ -70,6 +74,8 @@ export const WEBUI_ROUTE_CAPABILITIES = Object.freeze({
   '/api/studio/thinking-flow/validate': ['project.mutate'],
   '/api/studio/music-emotion': ['project.mutate'],
   '/api/studio/frame-review/export': ['export.write'],
+  '/api/studio/render-jobs': ['render.execute'],
+  '/api/studio/render-jobs/': ['render.execute'],
   '/api/studio/update': ['network.egress', 'update.install'],
   '/api/studio/notify-webhook': ['network.egress'],
   '/api/studio/config-guide/test': ['network.egress', 'credential.read'],
@@ -128,7 +134,7 @@ export async function authorizeWebuiRoute(route, { projectId = null, inputsHash 
       audit?.push({ action: 'render_denied', toolName: route, projectId, decision: 'deny', reasonCode: 'legacy-not-allowlisted', timestamp: now() })
       return { ok: false, code: 'legacy-not-allowlisted', route }
     }
-    authorization = { authorizationId: `webui-${route}`, policy: 'legacy_allowlisted', route, projectId, legacyEntry: entry, issuedAt: now() }
+    authorization = issueAuthorization({ policy: 'legacy_allowlisted', purpose: `webui:${route}`, route, projectId, legacyEntry: entry, issuedAt: now() })
     audit?.push({ action: 'legacy_allowlisted_render', toolName: route, projectId, decision: 'allow',
       reasonCode: `webui-${cls}`, legacyReason: entry.reason, legacyExpiresAt: entry.expiresAt, timestamp: now() })
   }
