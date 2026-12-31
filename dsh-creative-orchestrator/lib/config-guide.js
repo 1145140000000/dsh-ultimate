@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
+import { guardedEgress } from './egress-guard.js'
 
 export const KAZUMI_OFFICIAL_BASE = 'https://raw.githubusercontent.com/Predidit/KazumiRules/main/'
 export const KAZUMI_MIRRORS = Object.freeze([
@@ -188,17 +189,27 @@ export function kazumiIndexUrl(cfg) {
 
 export function sha256Hex(text) { return createHash('sha256').update(String(text)).digest('hex') }
 
-/** Connection/attribute tests. Network deps injectable for tests; no credentials sent. */
-export async function testConfigGuideConnection(category, cfg, { fetchFn = globalThis.fetch, tcpConnect = null, timeoutMs = 8000 } = {}) {
+/** Connection/attribute tests. Default transport is guardedEgress
+ *  (permit + DNS pin + per-hop redirect re-authorization, Round 12);
+ *  injected fetchFn is a test-only adapter. No credentials sent. */
+export async function testConfigGuideConnection(category, cfg, { fetchFn = null, tcpConnect = null, timeoutMs = 8000 } = {}) {
   const started = Date.now()
+  const doFetch = fetchFn || (async (url, opts = {}) => {
+    const r = await guardedEgress({
+      url, purpose: `config-guide:${category}`, authorizationId: `config-guide:${category}`,
+      method: opts.method || 'GET', timeoutMs, allowHttp: true,
+    })
+    if (!r.ok && r.status === undefined) return { ok: false, status: 0, error: r.code, text: async () => '' }
+    return { ok: r.ok, status: r.status, text: r.text || (async () => '') }
+  })
   if (category === 'colab') {
     const url = cfg.colab.notebookUrl || cfg.colab.configureUrl
-    const res = await fetchFn(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) }).catch(e => ({ ok: false, status: 0, error: String(e?.message || e) }))
+    const res = await doFetch(url, { method: 'HEAD', signal: AbortSignal.timeout(timeoutMs) }).catch(e => ({ ok: false, status: 0, error: String(e?.message || e) }))
     return { category, ok: Boolean(res.ok || res.status), status: res.status || 0, url, latencyMs: Date.now() - started, note: '仅验证 Colab 页面可达；GPU 运行时需在 Colab 内启动后由 worker 回报。', error: res.error || null }
   }
   if (category === 'anime-source') {
     const url = kazumiIndexUrl(cfg)
-    const res = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) })
+    const res = await doFetch(url, { signal: AbortSignal.timeout(timeoutMs) })
     if (!res.ok) return { category, ok: false, status: res.status, url, latencyMs: Date.now() - started, error: `index.json HTTP ${res.status}` }
     const text = await res.text()
     if (text.length > 2 * 1024 * 1024) throw new Error('index.json too large')

@@ -1,7 +1,7 @@
 // Compact-surface meta tools (catalog/describe/invoke) with tool-access
 // gate enforcement immediately before describe-registration and dispatch.
 import { createToolGateway, createToolAccessGate } from './tool-taxonomy.js'
-import { runWithExecutionContext, issueAuthorizationId, BOOT_ID, isAuthorizationRevoked, isAuthorizationCompleted, legacyAllowlistEntries } from './execution-context.js'
+import { runWithExecutionContext, issueAuthorization, BOOT_ID, isAuthorizationRevoked, isAuthorizationCompleted, legacyAllowlistEntries } from './execution-context.js'
 import { createAuthorizationStore, matchLegacyAllowlist } from './authorization-store.js'
 
 export function createCompactMetaTools({ tool, str, obj, tools, byName, lifecycle, ctx, registerSingleTool, dynamicConfig, thinkingDir = null }) {
@@ -14,6 +14,7 @@ export function createCompactMetaTools({ tool, str, obj, tools, byName, lifecycl
       return { ok: true, query: a?.query || '', totalMatched: matched.length, count: items.length, tools: items }
     }),
     tool('creative_tool_describe', '查看某个工具的完整参数 schema，并按需将该工具注册到当前宿主工具面。', { name: str }, ['name'], async a => {
+      if (lifecycle?.isDisposed?.()) return { ok: false, error: 'plugin disposed', code: 'plugin-disposed', name: a.name }
       const target = byName.get(a.name)
       if (!target) return { ok: false, error: 'tool not found', name: a.name }
       // Describe is metadata + on-demand registration: matched tools may
@@ -27,6 +28,7 @@ export function createCompactMetaTools({ tool, str, obj, tools, byName, lifecycl
       return { ok: true, registered: true, name: target.name, description: target.description, parameters: target.parameters }
     }),
     tool('creative_tool_invoke', '在 Compact 模式下按工具名直接多路复用调用任意已定义的创意工具（无需等待宿主刷新会话工具列表）。', { name: str, args: obj }, ['name'], async a => {
+      if (lifecycle?.isDisposed?.()) return { ok: false, error: 'plugin disposed', code: 'plugin-disposed', tool: a.name }
       if (dynamicConfig.get().masterEnabled === false) {
         return { ok: false, enabled: false, code: 'module-off', tool: a.name, message: 'dsh-creative-orchestrator 已在设置中关闭。' }
       }
@@ -50,13 +52,16 @@ export function createCompactMetaTools({ tool, str, obj, tools, byName, lifecycl
 // Shared dispatch boundary for directly registered tools (full/guided
 // surfaces): disabled/unmatched always denied; lazy tools pass under an
 // audited compatibility policy until explicit activation is wired.
-export function createDispatchGate(tools) {
+export function createDispatchGate(tools, { delegatedNames = [] } = {}) {
+  const delegated = new Set(delegatedNames)
   const gate = createToolAccessGate(tools)
   return {
     gate,
     check(toolName) {
       const record = gate.policy.records.get(toolName)
-      if (!record) return /^creative_/.test(toolName) ? { ok: true } : { ok: false, code: 'unknown-tool' }
+      // R17: no blanket creative_* allowance; sibling-delegated core
+      // tools pass only by exact name on the explicit delegation list.
+      if (!record) return delegated.has(toolName) ? { ok: true, delegated: true } : { ok: false, code: 'unknown-tool' }
       if (!record.enabled) {
         gate.audit.push({ action: 'dispatch_denied', toolName, decision: 'deny', reasonCode: 'unmatched-denied', timestamp: Date.now() })
         return { ok: false, code: 'unmatched-denied' }
@@ -93,7 +98,7 @@ export const RENDER_EXEMPT = Object.freeze(new Set([
 
 export async function renderPrecheck(toolName, args = {}, { dir = null, audit = null, store = null, legacyEntries = null, now = () => Date.now() } = {}) {
   if (!RENDER_TOOLS.has(toolName)) return { ok: true, policy: 'not_applicable' }
-  const projectId = args?.projectId || args?.project || null
+  const projectId = args?.projectId || (typeof args?.project === 'string' ? args.project : args?.project?.id) || null
   const log = (action, decision, reasonCode, extra = {}) => audit?.push({ action, toolName, projectId, decision, reasonCode, timestamp: now(), ...extra })
   const authStore = store || (dir ? createAuthorizationStore({ dir }) : null)
   if (authStore) {
@@ -113,9 +118,9 @@ export async function renderPrecheck(toolName, args = {}, { dir = null, audit = 
         hint: 'supply projectId with an approved thinking manifest, or a human adds a legacy allowlist entry (toolName, reason, owner, expiresAt) to authorization-state.json' }
     }
     log('legacy_allowlisted_render', 'allow', reasonCode, { legacyReason: entry.reason, legacyExpiresAt: entry.expiresAt, legacyOwner: entry.owner })
-    return { ok: true, policy: 'legacy_allowlisted', authorization: {
-      authorizationId: issueAuthorizationId(), policy: 'legacy_allowlisted', projectId, toolName, reasonCode,
-      bootId: BOOT_ID, legacyEntry: entry, issuedAt: now() } }
+    return { ok: true, policy: 'legacy_allowlisted', authorization: issueAuthorization({
+      policy: 'legacy_allowlisted', projectId, toolName, reasonCode,
+      legacyEntry: entry, issuedAt: now() }) }
   }
   if (!projectId || !dir) return legacy(projectId ? 'no-manifest-dir' : 'no-project-id')
   const loaded = await loadThinkingManifest(dir, String(projectId))
@@ -133,10 +138,10 @@ export async function renderPrecheck(toolName, args = {}, { dir = null, audit = 
   }
   if (state === 'approved' || state === 'rendering') {
     log('render_authorized', 'allow', `manifest-${state}`)
-    const authorization = {
-      authorizationId: issueAuthorizationId(), policy: 'required', projectId: String(projectId), toolName, state,
-      inputsHash: loaded.manifest.inputsHash || null, bootId: BOOT_ID,
-      expiresAt: loaded.manifest.waiver?.expiresAt || null, issuedAt: now() }
+    const authorization = issueAuthorization({
+      policy: 'required', projectId: String(projectId), toolName, state,
+      inputsHash: loaded.manifest.inputsHash || null,
+      expiresAt: loaded.manifest.waiver?.expiresAt || null, issuedAt: now() })
     if (authStore) await authStore.recordIssued(authorization)
     return { ok: true, policy: 'required', state, authorization }
   }
@@ -172,8 +177,8 @@ export async function resumeAuthorization(auth, { dir = null, store = null, inpu
   if (auth.inputsHash && m.inputsHash && auth.inputsHash !== m.inputsHash) return deny('inputs-hash-mismatch')
   if (inputsHash && m.inputsHash && inputsHash !== m.inputsHash) return deny('inputs-hash-mismatch')
   log('allow', auth.bootId === BOOT_ID ? 'resume-same-boot' : 'resume-after-restart')
-  return { ok: true, policy: 'required', state: m.state, resumedFrom: auth.authorizationId, authorization: {
-    authorizationId: issueAuthorizationId(), policy: 'required', projectId: String(auth.projectId),
+  return { ok: true, policy: 'required', state: m.state, resumedFrom: auth.authorizationId, authorization: issueAuthorization({
+    policy: 'required', projectId: String(auth.projectId),
     toolName: auth.toolName || null, state: m.state, inputsHash: m.inputsHash || null,
-    bootId: BOOT_ID, expiresAt: m.waiver?.expiresAt || null, issuedAt: now() } }
+    expiresAt: m.waiver?.expiresAt || null, issuedAt: now() }) }
 }
