@@ -1,7 +1,12 @@
 /**
- * Unified Plugin Capability Registry for DSH Ultimate 2.0.
+ * Unified Plugin Capability Registry for DSH Ultimate.
  * Provides machine-readable plugin metadata, compatibility contracts,
  * permission boundaries, and tool ownership without loading external code.
+ *
+ * Single-package layout: `dsh-svg-motion` and `dsh-atomstudy` are no longer
+ * standalone plugins. Their pluginId values are kept only as builtin-module
+ * identifiers; both ship inside dsh-ultimate-creative-orchestrator under
+ * modules/{svg-motion,atomstudy} and are assembled by its apply.
  */
 
 export const ECOSYSTEM_COMPATIBILITY_VERSION = '2.0.0'
@@ -53,10 +58,14 @@ export const PLUGIN_REGISTRY = Object.freeze([
   },
   {
     pluginId: 'dsh-svg-motion',
-    name: 'DSH SVG Motion & Art Direction',
-    version: '1.4.0',
+    name: 'DSH SVG Motion & Art Direction (builtin module)',
+    kind: 'builtin-module',
+    package: 'dsh-ultimate-creative-orchestrator',
+    modulePath: 'modules/svg-motion',
+    description: 'Builtin module in creative-orchestrator (modules/svg-motion); not a standalone plugin, do not install separately.',
+    version: '3.0.0',
     compatibilityVersion: ECOSYSTEM_COMPATIBILITY_VERSION,
-    role: 'motion-intelligence-engine',
+    role: 'builtin-module:motion-intelligence-engine',
     capabilities: [
       'art-direction-classification',
       'svg-html-motion-planning',
@@ -110,10 +119,14 @@ export const PLUGIN_REGISTRY = Object.freeze([
   },
   {
     pluginId: 'dsh-atomstudy',
-    name: 'DSH Atomstudy Reference & Asset Intelligence',
-    version: '0.1.1',
+    name: 'DSH Atomstudy Reference & Asset Intelligence (builtin module)',
+    kind: 'builtin-module',
+    package: 'dsh-ultimate-creative-orchestrator',
+    modulePath: 'modules/atomstudy',
+    description: 'Builtin module in creative-orchestrator (modules/atomstudy); not a standalone plugin, do not install separately.',
+    version: '3.0.0',
     compatibilityVersion: ECOSYSTEM_COMPATIBILITY_VERSION,
-    role: 'asset-and-style-evidence',
+    role: 'builtin-module:asset-and-style-evidence',
     capabilities: [
       'reference-video-study',
       'style-card-extraction',

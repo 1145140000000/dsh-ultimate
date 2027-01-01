@@ -154,7 +154,8 @@ export async function runStudioDoctor({
     unit: 'meters',
   }
 
-  // Round 12 / Round 16 — Version alignment, deployment layout & sibling module importability
+  // Version alignment, deployment layout & builtin module importability (single package:
+  // atomstudy / svg-motion ship inside this package under modules/, no sibling plugins)
   let rootVersion = null
   let orchVersion = null
   let svgMotionVersion = null
@@ -163,7 +164,8 @@ export async function runStudioDoctor({
   if (!orchVersion) {
     try { orchVersion = JSON.parse(readFileSync(resolve(repoRoot, 'dsh-creative-orchestrator/package.json'), 'utf8')).version || null } catch {}
   }
-  try { svgMotionVersion = JSON.parse(readFileSync(resolve(repoRoot, 'dsh-svg-motion/package.json'), 'utf8')).version || null } catch {}
+  // Builtin modules have no own package.json/version; they ship with this package.
+  svgMotionVersion = orchVersion
   const hasRootVersion = Boolean(rootVersion)
   const deploymentLayout = hasRootVersion ? 'monorepo' : 'installed-package'
   const effectiveVersion = orchVersion || svgMotionVersion || null
@@ -179,16 +181,17 @@ export async function runStudioDoctor({
   }
 
   const siblingTargets = [
-    'dsh-svg-motion/quality-gate.js',
-    'dsh-svg-motion/distill.js',
-    'dsh-svg-motion/chat-ui-presets.js',
-    'dsh-svg-motion/ae-workflow-catalog.js',
-    'dsh-svg-motion/semantic-motion-mapper.js',
-    'dsh-atomstudy/src/moodreel-distill.js',
+    'modules/svg-motion/quality-gate.js',
+    'modules/svg-motion/distill.js',
+    'modules/svg-motion/chat-ui-presets.js',
+    'modules/svg-motion/ae-workflow-catalog.js',
+    'modules/svg-motion/semantic-motion-mapper.js',
+    'modules/atomstudy/src/moodreel-distill.js',
   ]
   const siblingImports = siblingTargets.map(rel => ({
     module: rel,
-    exists: existsSync(resolve(repoRoot, rel)),
+    exists: existsSync(resolve(packageRoot, rel))
+      || existsSync(resolve(repoRoot, 'dsh-creative-orchestrator', rel)),
   }))
   const allSiblingsPresent = siblingImports.every(s => s.exists)
 
@@ -213,10 +216,10 @@ export async function runStudioDoctor({
     colabConfigured: effectiveColab,
   }
   const orchestratorGuidedToolCount = 8
-  const ecosystemGuidedToolCount = 9 // 8 from dsh-creative-orchestrator + 1 delegated atomstudy_moodreel_distill from dsh-atomstudy
+  const ecosystemGuidedToolCount = 24 // measured guided surface: 8 orchestrator core + 1 builtin atomstudy (atomstudy_moodreel_distill) + 15 builtin svg-motion
   const surface = {
     pipelineMode: resolvedMode,
-    visibleToolCount: Number.isInteger(visibleToolCount) ? visibleToolCount : (resolvedMode === 'guided' ? orchestratorGuidedToolCount : null),
+    visibleToolCount: Number.isInteger(visibleToolCount) ? visibleToolCount : (resolvedMode === 'guided' ? ecosystemGuidedToolCount : null),
     ...(resolvedMode === 'guided'
       ? {
           orchestratorToolCount: orchestratorGuidedToolCount,
@@ -225,7 +228,7 @@ export async function runStudioDoctor({
         }
       : {}),
     note: resolvedMode === 'guided'
-      ? 'guided 模式本插件注册 8 个核心工具（另 1 个 atomstudy_moodreel_distill 由兄弟插件 dsh-atomstudy 托管，生态合计 9 个）；扩展工具需显式切至 studio 模式或通过 dsh-studio CLI 调用。'
+      ? 'guided 模式单包共注册 24 个工具（orchestrator 核心 8 个 + 内置 atomstudy 模块 1 个 atomstudy_moodreel_distill + 内置 svg-motion 模块 15 个）；studio 模式暴露全量 304 个（279 + 10 + 15）。'
       : 'studio 模式暴露全量注册工具面；外部能力可用性以 capabilities 字段实测为准。',
   }
 

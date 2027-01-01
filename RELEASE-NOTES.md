@@ -1,13 +1,13 @@
 # DSH Ultimate 3.0.0
 
 ## 核心修复与新增能力
-- **P0 修复（Cordis 严格 Getter 兜底）**：`dsh-svg-motion/planner.js` 与 `dsh-creative-orchestrator/lib/llm-planner.js` 读取 `ctx.llm` 时增加 `try/catch` 保护；宿主未声明 `inject: ['llm']` 时不再抛 `cannot get property "llm" without inject`，而是稳定降级为确定性保守计划。
+- **P0 修复（Cordis 严格 Getter 兜底）**：`dsh-creative-orchestrator/modules/svg-motion/planner.js` 与 `dsh-creative-orchestrator/lib/llm-planner.js` 读取 `ctx.llm` 时增加 `try/catch` 保护；宿主未声明 `inject: ['llm']` 时不再抛 `cannot get property "llm" without inject`，而是稳定降级为确定性保守计划。
 - **P0/P1/P2 渲染与音视频链修复**：
   - `creative_sequence_compose` 标题字号按画布宽度响应式缩放（`width * 0.075`），并支持 `engine: 'external'` + `externalHtml` 自定义 `window.renderFrame(t)` 入口。
   - `post-editor.js` 支持 `transitionSec: 0` 硬切 `concat` 拼接并输出 `estimatedFrames`，支持非匀速 `setpts` 与节拍 `rgbashift`。
   - `procedural-beat-synth.js` 内置 `-1.2 dBFS` 归一化与 `±0.891` 硬限幅（真峰 `≤ -1.0 dBTP`）；`media-toolkit.js` 归一化保留源采样率/声道，暗场慢镜默认 `freezeNoiseDb` 放宽至 `-40`（`darkSceneMode: -36`）。
   - `ae-lyric-mv` 预设补齐 `final-qa` 验收步骤；`lyricCues` 未知字段显式返回 `warnings[]`。
-- **AE 导演工作流与拟真聊天 UI 引擎（`dsh-svg-motion`）**：
+- **AE 导演工作流与拟真聊天 UI 引擎（内置 svg-motion 模块）**：
   - `ae-workflow-catalog.js` 统一归档 **6 大类 · 22 套 AE 导演工作流**。
   - 新增 `chat-ui-presets.js` 与 `svg_motion_chat_ui` 工具，支持 **Gemini / 微信 / QQ / ChatGPT / Discord / iMessage** 6 大软件 UI 主题与消息收发时间轴编译。
 - **版本号对齐**：顶层 `package.json` 与 `dsh-creative-orchestrator/package.json` 统一为 `3.0.0`。

@@ -11,7 +11,7 @@
   ```
 - **镜像与契约回归**：
   - `node scripts/sync-ui-mirrors.mjs --check`（校验 `dsh-creative-orchestrator/ui/` 与根 `ui/` 9 个文件字节一致）
-  - `node scripts/verify-release.mjs --check-only`（校验语法、`3 plugins`、`294` 清单工具 / `269` 实注册、`threeBundled=false`、5 主题与 4 份 `dynamic-config`）
+  - `node scripts/verify-release.mjs --check-only`（校验语法、单包 `1 plugin`（含内置 atomstudy/svg-motion 模块）、`304` 清单工具 / `304` 实注册、`threeBundled=false`、5 主题与 4 份 `dynamic-config`）
 - **占位拦截闸门核验**：
   - `dsh-creative-orchestrator/lib/anti-ppt-gate.js`（`detectPlaceholderMarkers` / `evaluateAntiPptGate`）
   - `dsh-creative-orchestrator/lib/stage-motion-telemetry.js`（扫描真实 HTML 可见文案与元数据，拦截 `VIDEO PLACEHOLDER` / `PLACEHOLDER` / `TBD` / `TODO` / `待替换素材`）

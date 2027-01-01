@@ -26,11 +26,15 @@ const sha256 = data => createHash('sha256').update(data).digest('hex')
  *  never inside its own file map (no circular self-reference). */
 export function generatePluginInventory({ pluginRoot, version } = {}) {
   const root = resolve(pluginRoot)
-  const inv = buildIntegrityInventory(join(root, 'lib'))
-  if (inv.violations.length) {
-    return { ok: false, code: 'inventory-violations', violations: inv.violations }
+  const files = []
+  for (const dir of ['lib', 'modules']) {
+    const inv = buildIntegrityInventory(join(root, dir))
+    if (inv.violations.length) {
+      return { ok: false, code: 'inventory-violations', violations: inv.violations }
+    }
+    files.push(...inv.files.map(f => ({ path: `${dir}/${f.path}`, sha256: f.sha256, bytes: f.bytes, executable: f.executable })))
   }
-  const files = inv.files.map(f => ({ path: `lib/${f.path}`, sha256: f.sha256, bytes: f.bytes, executable: f.executable }))
+  files.sort((a, b) => a.path.localeCompare(b.path))
   const body = { schema: PLUGIN_INVENTORY_SCHEMA, version: String(version || ''), algorithm: 'sha256', files }
   return { ok: true, inventory: { ...body, digest: sha256(canonicalJson(body)) } }
 }
@@ -43,7 +47,7 @@ function validateInventoryShape(inv) {
   const seen = new Set()
   for (const f of inv.files) {
     const p = String(f?.path || '')
-    if (!p.startsWith('lib/') || p.startsWith('/') || p.includes('\\') || p.split('/').includes('..') || p.split('/').includes('.')) return 'inventory-paths'
+    if (!(p.startsWith('lib/') || p.startsWith('modules/')) || p.startsWith('/') || p.includes('\\') || p.split('/').includes('..') || p.split('/').includes('.')) return 'inventory-paths'
     if (seen.has(p)) return 'inventory-duplicate-path'
     seen.add(p)
     if (!HEX64.test(String(f.sha256 || ''))) return 'inventory-file-hash'
@@ -77,8 +81,16 @@ export function verifyPluginLoadIntegrity({ pluginRoot, inventoryPath = null, ex
   if (String(pkgVersion) !== inv.version) return fail('inventory-version-mismatch', { inventoryVersion: inv.version, packageVersion: String(pkgVersion) })
 
   const pass = () => {
-    const actual = buildIntegrityInventory(join(root, 'lib'))
-    const got = new Map(actual.files.map(f => [`lib/${f.path}`, f]))
+    const got = new Map()
+    const violations = []
+    const digests = []
+    for (const dir of ['lib', 'modules']) {
+      const actual = buildIntegrityInventory(join(root, dir))
+      for (const f of actual.files) got.set(`${dir}/${f.path}`, f)
+      violations.push(...actual.violations)
+      digests.push(actual.digest)
+    }
+    const actual = { violations, digest: digests.join(':') }
     const want = new Map(inv.files.map(f => [f.path, f]))
     return {
       missing: [...want.keys()].filter(p => !got.has(p)),

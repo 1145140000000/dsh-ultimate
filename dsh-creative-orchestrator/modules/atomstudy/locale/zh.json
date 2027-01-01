@@ -1,0 +1,27 @@
+{
+  "locale": "zh-CN",
+  "section": {
+    "atomstudy": {
+      "label": "atomstudy",
+      "desc": "视频风格学习 / 内容提取 / 开源项目学习 / 反向溯源 / 自动评审：技能注入 + 8 个工具 + 独立面板。"
+    }
+  },
+  "group": {
+    "modules": "① 模块开关",
+    "sampling": "② 采样参数",
+    "routes": "③ 模型路由",
+    "tunnel": "④ 隧道",
+    "credential": "⑤ 凭据"
+  },
+  "action": {
+    "save": "保存",
+    "saved": "已保存",
+    "readonly": "只读",
+    "loading": "读取中…",
+    "failed": "读取失败"
+  },
+  "note": {
+    "routes": "这里只是登记选择，插件不会拿它发任何请求；密钥请去「设置 → 模型」配置。",
+    "sampleMode": "抽帧口径固定为 first-mid-last（初-中-末）。"
+  }
+}

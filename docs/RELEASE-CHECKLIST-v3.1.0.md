@@ -13,7 +13,7 @@ git apply dsh-ultimate-3.0.0-fixes-v47.patch
 
 - [ ] 运行 `node scripts/verify-release.mjs --check-only`：
   - 确认 JS/MJS 语法校验全绿
-  - 确认 `294` 清单工具 / `269` 实注册工具、`threeBundled=false`
+  - 确认单包 `304` 清单工具 / `304` 实注册工具（279 + atomstudy 10 + svg-motion 15）、`threeBundled=false`
   - 确认双 HTML 镜像、5 个主题模块、4 份 `dynamic-config` 与跨包导入全部一致
 - [ ] 在含完整 `assets/props/` 的仓库下运行全量测试：
   - `node --test dsh-creative-orchestrator/tests/*.test.mjs`

@@ -28,7 +28,7 @@ export function normalizeOrchestratorConfig(rawValues, defaults = ORCHESTRATOR_D
   merged.toolDispatchTimeoutMs = posNum(merged.toolDispatchTimeoutMs, defaults.toolDispatchTimeoutMs)
   merged.toolDispatchMaxInputBytes = posNum(merged.toolDispatchMaxInputBytes, defaults.toolDispatchMaxInputBytes)
   merged.externalProviderTimeoutMs = posNum(merged.externalProviderTimeoutMs, defaults.externalProviderTimeoutMs)
-  merged.toolSurface = merged.toolSurface === 'full' ? 'full' : 'compact'
+  merged.toolSurface = merged.toolSurface === 'compact' ? 'compact' : 'full'
   merged.pipelineMode = merged.pipelineMode === 'studio' ? 'studio' : 'guided'
   merged.masterEnabled = merged.masterEnabled !== false
   // Round19: operator-provisioned delegation policy; absent/invalid = human-only approval.
@@ -55,9 +55,6 @@ export function validateOrchestratorConfig(merged, rawValues) {
   }
   if ('masterEnabled' in rawValues && rawValues.masterEnabled !== undefined && typeof rawValues.masterEnabled !== 'boolean') {
     return { ok: false, error: new TypeError('invalid boolean for masterEnabled') }
-  }
-  if ('toolSurface' in rawValues && rawValues.toolSurface !== undefined && rawValues.toolSurface !== 'full' && rawValues.toolSurface !== 'compact') {
-    return { ok: false, error: new TypeError('invalid toolSurface (expected full or compact)') }
   }
   return { ok: true, value: merged }
 }

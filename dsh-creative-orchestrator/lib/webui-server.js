@@ -23,19 +23,24 @@ import { getEffectsShowcaseCatalog, buildEffectsShowcaseHtml } from './effects-s
 import { MASTER_COMPONENT_TEMPLATES } from './remotion-style-components.js'
 import { AE_SMOOTH_TRANSITIONS, AE_SMOOTH_TRANSITION_IDS } from './ae-smooth-transitions.js'
 import { GRID_SHOWCASE_PRESETS } from './style-showcase-composer.js'
-import { TRANSITIONS as SVG_MOTION_TRANSITIONS } from '../../dsh-svg-motion/transitions.js'
-import { DARK_THINKING_UI_PRESETS } from '../../dsh-svg-motion/chat-ui-presets.js'
+import { TRANSITIONS as SVG_MOTION_TRANSITIONS } from '../modules/svg-motion/transitions.js'
+import { DARK_THINKING_UI_PRESETS } from '../modules/svg-motion/chat-ui-presets.js'
 import { buildToolsPanelHtml } from './tools-panel.js'
 import { createEffectCraftJobManager } from './effectcraft-job-manager.js'
 import { createPanelExecutionAdapter } from './panel-execution-adapter.js'
-import { buildPanelCatalog } from './panel-catalog.js'
+import {
+  buildPanelCatalog,
+  resolvePanelCatalogCapabilities,
+  getStaticPanelCatalog,
+} from './panel-catalog.js'
+import { loadAllPanelTemplates } from './panel-template-loader.js'
 import { createRenderJobHistory } from './render-job-history.js'
 import { readdirSync } from 'node:fs'
 import { listLearningNotes, readLearningNote, ensureSelfLearningDirs } from './self-learning-store.js'
 import { createMediaSourceRegistry, evaluateAutoMusicPolicy, classifyVideoPlatformUrl } from './media-sources.js'
 import { buildAestheticSearchGuide } from './aesthetic-search-guide.js'
 import { CINEMATIC_CAMERA_MOVES, CAMERA_PREVIS_REFERENCE_REPO, buildPrevisCameraPrompt } from './camera-previs-pill.js'
-import { buildDeepStudyReport, formatLayeredVideoMd } from '../../dsh-atomstudy/src/motion-deep-analysis.js'
+import { buildDeepStudyReport, formatLayeredVideoMd } from '../modules/atomstudy/src/motion-deep-analysis.js'
 import { AGENT_RENDER_VERBS, PLATFORM_EXPORT_PRESETS, SELF_REVIEW_CHECKLIST, listFfmpegToolContracts, buildFfmpegContractArgs } from './ffmpeg-tool-contracts.js'
 import { JIANYING_ALLOWED_EDIT_OPS } from './jianying-bridge.js'
 import { createFrameReviewNote, summarizeReviewNotes, diffSegmentRenderPlan, validatePrecisionDesignSpec } from './segment-cache-and-review.js'
@@ -45,7 +50,8 @@ import { createLoopRoundPlan } from './multi-ai-loop.js'
 
 import { sendRenderWebhook } from './im-notifier.js'
 import { authorizeWebuiRoute } from './webui-route-policy.js'
-import { STUDIO_RULE_TOGGLES, RULE_PRESETS, setRuleToggle, applyRulePreset } from './rules-and-prompts.js'
+import { STUDIO_RULE_TOGGLES, RULE_PRESETS, setRuleToggle, applyRulePreset, listRuleToggles } from './rules-and-prompts.js'
+import { createModuleConfigStore } from './module-config-store.js'
 import { upsertCliRun, readCliRuns, resolveEffectiveSwitchState } from './cli-run-tracker.js'
 import { listShowcaseRecipes, buildScaffoldStageHtml } from './stage-scaffold.js'
 import { runReelPipeline, formatReelPipelineScorecard } from './reel-pipeline.js'
@@ -64,6 +70,154 @@ import {
   buildCliMappingSnapshot,
   persistRuleToggle,
 } from './studio-config-store.js'
+// GPT r14-1: classify static-asset-like paths (incl. encoded traversal)
+// so they share the 'static asset not found' 404 contract. Decoded value
+// is used ONLY for classification, never for filesystem paths.
+function isStaticAssetLikePath(rawPath) {
+  const original = String(rawPath || '').split(/[?#]/, 1)[0];
+
+  let decoded = original;
+  let decodeFailed = false;
+
+  for (let i = 0; i < 4; i += 1) {
+    let next;
+
+    try {
+      next = decodeURIComponent(decoded);
+    } catch {
+      decodeFailed = true;
+      break;
+    }
+
+    if (next === decoded) break;
+    decoded = next;
+  }
+
+  const looksLikeStaticAsset = (value) =>
+    /^\/dsh-[^/\\]+\.(?:js|css)$/i.test(value) ||
+    /^\/ui\/static(?:\/|$)/i.test(value);
+
+  if (looksLikeStaticAsset(original) || looksLikeStaticAsset(decoded)) {
+    return true;
+  }
+
+  const hasDotSegment = decoded
+    .replace(/\\/g, '/')
+    .split('/')
+    .some((segment) => segment === '.' || segment === '..');
+
+  const endsInDshAsset = /(?:^|\/)dsh-[^/\\]+\.(?:js|css)$/i.test(
+    decoded.replace(/\\/g, '/')
+  );
+
+  if (hasDotSegment && endsInDshAsset) return true;
+
+  if (decodeFailed && looksLikeStaticAsset(original)) return true;
+
+  return false;
+}
+
+const DSH_STATIC_ASSETS = Object.freeze({
+  'dsh-styles-core.css': {
+    file: 'dsh-styles-core.css',
+    contentType: 'text/css; charset=utf-8',
+  },
+  'dsh-styles-panels.css': {
+    file: 'dsh-styles-panels.css',
+    contentType: 'text/css; charset=utf-8',
+  },
+  'dsh-core.js': {
+    file: 'dsh-core.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-panels.js': {
+    file: 'dsh-panels.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-panel-index.js': {
+    file: 'dsh-panel-index.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-panel-shard-0.js': {
+    file: 'dsh-panel-shard-0.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-panel-shard-1.js': {
+    file: 'dsh-panel-shard-1.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-panel-shard-2.js': {
+    file: 'dsh-panel-shard-2.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-panel-shard-3.js': {
+    file: 'dsh-panel-shard-3.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-panel-shard-4.js': {
+    file: 'dsh-panel-shard-4.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-panel-shard-5.js': {
+    file: 'dsh-panel-shard-5.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-panel-shard-6.js': {
+    file: 'dsh-panel-shard-6.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-panel-shard-7.js': {
+    file: 'dsh-panel-shard-7.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-data-index.js': {
+    file: 'dsh-data-index.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-data-shard-0.js': {
+    file: 'dsh-data-shard-0.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-data-shard-1.js': {
+    file: 'dsh-data-shard-1.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-data-shard-2.js': {
+    file: 'dsh-data-shard-2.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-data-shard-3.js': {
+    file: 'dsh-data-shard-3.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-data-shard-4.js': {
+    file: 'dsh-data-shard-4.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-data-shard-5.js': {
+    file: 'dsh-data-shard-5.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-data-shard-6.js': {
+    file: 'dsh-data-shard-6.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+  'dsh-data-shard-7.js': {
+    file: 'dsh-data-shard-7.js',
+    contentType: 'application/javascript; charset=utf-8',
+  },
+})
+
+// 只允许显式登记的外链资源。
+// 新增外链时必须同时登记文件名、磁盘相对路径和 MIME。
+const DSH_EXTERNAL_STATIC_ASSETS = Object.freeze({
+  // 示例：
+  // 'vendor-example.js': {
+  //   file: 'vendor-example.js',
+  //   contentType: 'application/javascript; charset=utf-8',
+  // },
+})
+
 export { STUDIO_RULE_TOGGLES }
 
 export function isPidAlive(pid) {
@@ -210,6 +364,118 @@ function sanitizeErrorMessage(error) {
     .replace(/(?:\/[^\s:'"]+)+/g, '[path]')
     .replace(/[A-Za-z]:\\(?:[^\s:'"]+\\)*/g, '[path]')
     .slice(0, 200)
+}
+
+const studioAtomstudyConfig = createModuleConfigStore('atomstudy', {})
+const studioSvgMotionConfig = createModuleConfigStore('svg-motion', {})
+
+// GPT r19: module-config API helpers (fixed module allowlist).
+// Module config API: fixed module allowlist.
+const STUDIO_MODULE_CONFIG_STORES = Object.freeze({
+  atomstudy: studioAtomstudyConfig,
+  'svg-motion': studioSvgMotionConfig,
+})
+
+const STUDIO_MODULE_CONFIG_PATH = '/api/studio/modules/config'
+
+function isPlainObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false
+  }
+  const proto = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
+function getStudioModuleConfigStore(moduleName) {
+  if (
+    typeof moduleName !== 'string'
+    || !Object.prototype.hasOwnProperty.call(STUDIO_MODULE_CONFIG_STORES, moduleName)
+  ) {
+    return null
+  }
+  return STUDIO_MODULE_CONFIG_STORES[moduleName]
+}
+
+async function readStudioModuleConfigBody(req, maxBytes = 262144) {
+  const chunks = []
+  let totalBytes = 0
+
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+    totalBytes += buffer.length
+
+    if (totalBytes > maxBytes) {
+      const err = new Error('request body too large')
+      err.code = 'body-too-large'
+      throw err
+    }
+    chunks.push(buffer)
+  }
+
+  let parsed
+  try {
+    parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    const err = new Error('invalid JSON body')
+    err.code = 'invalid-json'
+    throw err
+  }
+
+  if (!isPlainObject(parsed)) {
+    const err = new Error('request body must be an object')
+    err.code = 'invalid-body'
+    throw err
+  }
+
+  return parsed
+}
+
+function listStudioSkills() {
+  const modules = [
+    {
+      id: 'atomstudy',
+      name: 'Atomstudy',
+      description: '视频学习、任务管理、技能包与内容分析。',
+      config: studioAtomstudyConfig.describe().value,
+    },
+    {
+      id: 'svg-motion',
+      name: 'SVG Motion',
+      description: '视觉指导、分镜、动效规划与动画制作。',
+      config: studioSvgMotionConfig.describe().value,
+    },
+  ]
+
+  const skills = []
+
+  for (const module of modules) {
+    const config = module.config || {}
+
+    skills.push({
+      id: `${module.id}:skill`,
+      name: `${module.name} Skill`,
+      description: `${module.description}（技能能力）`,
+      enabled: config.enableSkill !== false,
+    })
+
+    skills.push({
+      id: `${module.id}:distill`,
+      name: `${module.name} Distill`,
+      description: `${module.description}（内容提炼能力）`,
+      enabled: config.enableDistill !== false,
+    })
+  }
+
+  for (const rule of listRuleToggles()) {
+    skills.push({
+      id: `rule:${rule.id}`,
+      name: rule.label,
+      description: rule.description,
+      enabled: rule.enabled,
+    })
+  }
+
+  return skills
 }
 
 function json(res, status, data, extraHeaders = {}) {
@@ -398,6 +664,7 @@ export async function startCreativeWebUiServer({
     '/api/studio/thinking-flow/validate',
     '/api/studio/music-emotion',
     '/api/studio/render-jobs',
+    '/api/studio/modules/config',
   ])
 
   const server = createServer(async (req, res) => {
@@ -438,6 +705,16 @@ export async function startCreativeWebUiServer({
         return
       }
       const path = url.pathname
+
+      // Adaptation (merge-time, GPT r14-1): URL parsing normalizes
+      // '/%2e%2e/dsh-core.js' to '/dsh-core.js' before routing, so the
+      // final-404 classification never sees it and the whitelist would
+      // serve 200. Encoded static-like paths whose raw form differs
+      // from the normalized pathname are rejected up front instead.
+      if (reqPathOnly !== path && isStaticAssetLikePath(reqPathOnly)) {
+        json(res, 404, { ok: false, error: 'static asset not found' })
+        return
+      }
 
       if (path === '/' || path === '/studio' || path === '/index.html') {
         if (!resources.ok) {
@@ -528,6 +805,89 @@ export async function startCreativeWebUiServer({
         return
       }
 
+      if (
+        Object.hasOwn(DSH_STATIC_ASSETS, path.slice(1)) ||
+        path.startsWith('/ui/static/')
+      ) {
+        const isExternal = path.startsWith('/ui/static/')
+        const rawName = isExternal
+          ? path.slice('/ui/static/'.length)
+          : path.slice(1)
+
+        let fileName
+        try {
+          fileName = decodeURIComponent(rawName)
+        } catch {
+          json(res, 404, { ok: false, error: 'static asset not found' })
+          return
+        }
+
+        // 只接受单个文件名，拒绝路径分隔符、点路径和二次编码残留。
+        if (
+          !fileName ||
+          fileName === '.' ||
+          fileName === '..' ||
+          fileName.includes('..') ||
+          /[\\/\0]/.test(fileName) ||
+          /%2e|%2f|%5c/i.test(fileName)
+        ) {
+          json(res, 404, { ok: false, error: 'static asset not found' })
+          return
+        }
+
+        const asset = isExternal
+          ? DSH_EXTERNAL_STATIC_ASSETS[fileName]
+          : DSH_STATIC_ASSETS[fileName]
+
+        if (!asset) {
+          json(res, 404, { ok: false, error: 'static asset not found' })
+          return
+        }
+
+        const uiDir = resources.uiDir || join(PLUGIN_ROOT, 'ui')
+        const assetPath = join(uiDir, asset.file)
+
+        let body
+        try {
+          body = readFileSync(assetPath)
+        } catch {
+          json(res, 404, { ok: false, error: 'static asset not found' })
+          return
+        }
+
+        const version = url.searchParams.get('v')
+        const cacheControl = version && version.trim()
+          ? 'public, max-age=31536000, immutable'
+          : 'no-cache'
+
+        res.writeHead(200, {
+          'content-type': asset.contentType,
+          'content-length': String(body.length),
+          'cache-control': cacheControl,
+          'x-content-type-options': 'nosniff',
+        })
+
+        if (reqMethod === 'HEAD') {
+          res.end()
+          return
+        }
+
+        res.end(body)
+        return
+      }
+
+      // Unknown root-level DSH static assets must use the same 404 contract.
+      if (
+        (reqMethod === 'GET' || reqMethod === 'HEAD') &&
+        /^\/dsh-[^/]+\.(?:js|css)$/i.test(path)
+      ) {
+        json(res, 404, {
+          ok: false,
+          error: 'static asset not found',
+        })
+        return
+      }
+
       if (path === '/preset-showcase' || path === '/preset-showcase.html') {
         const candidates = [
           join(resources.uiDir || join(PLUGIN_ROOT, 'ui'), 'preset-showcase.html'),
@@ -545,8 +905,8 @@ export async function startCreativeWebUiServer({
       }
 
       if (path === '/api/presets-catalog') {
-        const stylesPath = join(LEGACY_ROOT, 'dsh-svg-motion', 'presets', 'styles.json')
-        const rhythmPath = join(LEGACY_ROOT, 'dsh-svg-motion', 'presets', 'rhythm.json')
+        const stylesPath = join(PLUGIN_ROOT, 'modules', 'svg-motion', 'presets', 'styles.json')
+        const rhythmPath = join(PLUGIN_ROOT, 'modules', 'svg-motion', 'presets', 'rhythm.json')
         const stylesRaw = existsSync(stylesPath) ? JSON.parse(readFileSync(stylesPath, 'utf8')) : { styles: [] }
         const rhythmRaw = existsSync(rhythmPath) ? JSON.parse(readFileSync(rhythmPath, 'utf8')) : { presets: [], supportedFps: [24, 30, 60] }
         json(res, 200, {
@@ -569,13 +929,170 @@ export async function startCreativeWebUiServer({
         return
       }
 
+      // GPT r19: module-config API (GET describe / POST mutate, CSRF guard above).
+      // GET /api/studio/modules/config?module=atomstudy|svg-motion
+      if (path === STUDIO_MODULE_CONFIG_PATH && reqMethod === 'GET') {
+        const moduleName = url.searchParams.get('module')
+        const store = getStudioModuleConfigStore(moduleName)
+
+        if (!store) {
+          json(res, 404, {
+            ok: false,
+            error: 'unknown module',
+          })
+          return
+        }
+
+        try {
+          const state = store.describe()
+          json(res, 200, {
+            ok: true,
+            ...state,
+          })
+          return
+        } catch (err) {
+          console.error('[studio-module-config] GET failed:', err)
+          json(res, 500, {
+            ok: false,
+            error: 'module-config-read-failed',
+          })
+          return
+        }
+      }
+
+      // POST /api/studio/modules/config
+      if (path === STUDIO_MODULE_CONFIG_PATH && reqMethod === 'POST') {
+        let body
+
+        try {
+          body = await readStudioModuleConfigBody(req)
+        } catch (err) {
+          if (err?.code === 'body-too-large') {
+            json(res, 413, {
+              ok: false,
+              error: 'request-body-too-large',
+            })
+            return
+          }
+
+          json(res, 400, {
+            ok: false,
+            error: err?.code === 'invalid-json' ? 'invalid-json' : 'invalid-body',
+          })
+          return
+        }
+
+        const { module: moduleName, patch, expectedRevision } = body
+        const store = getStudioModuleConfigStore(moduleName)
+
+        if (!store) {
+          json(res, 404, {
+            ok: false,
+            error: 'unknown module',
+          })
+          return
+        }
+
+        if (!isPlainObject(patch)) {
+          json(res, 400, {
+            ok: false,
+            error: 'patch-must-be-plain-object',
+          })
+          return
+        }
+
+        if (!Number.isInteger(expectedRevision) || expectedRevision < 0) {
+          json(res, 400, {
+            ok: false,
+            error: 'invalid-expected-revision',
+          })
+          return
+        }
+
+        try {
+          const state = store.mutate(patch, expectedRevision)
+          json(res, 200, {
+            ok: true,
+            ...state,
+          })
+          return
+        } catch (err) {
+          if (err?.code === 'revision-conflict') {
+            json(res, 409, {
+              ok: false,
+              error: 'revision-conflict',
+              expectedRevision: err.expectedRevision,
+              actualRevision: err.actualRevision,
+            })
+            return
+          }
+
+          if (err?.code === 'lock-timeout') {
+            res.setHeader('Retry-After', '1')
+            json(res, 503, {
+              ok: false,
+              error: 'module-config-lock-timeout',
+            })
+            return
+          }
+
+          console.error('[studio-module-config] POST failed:', err)
+          json(res, 500, {
+            ok: false,
+            error: 'module-config-write-failed',
+          })
+          return
+        }
+      }
+
+      // Known endpoint, unsupported method.
+      if (path === STUDIO_MODULE_CONFIG_PATH) {
+        res.setHeader('Allow', 'GET, POST')
+        json(res, 405, {
+          ok: false,
+          error: 'method-not-allowed',
+        })
+        return
+      }
+
+      if (path === '/api/studio/skills') {
+        if (reqMethod !== 'GET') {
+          json(res, 405, { ok: false, error: 'method not allowed' }, {
+            allow: 'GET',
+          })
+          return
+        }
+
+        try {
+          const skills = listStudioSkills()
+          json(res, 200, { ok: true, skills })
+        } catch (error) {
+          json(res, 500, {
+            ok: false,
+            error: String(error?.message || error),
+            skills: [],
+          })
+        }
+        return
+      }
+
       if (path === '/api/studio/doctor') {
         const diag = await getDiagnosticsPayload()
         json(res, 200, { ok: true, diagnostics: diag })
         return
       }
       if (path === '/api/studio/harness-tasks') {
-        json(res, 200, { ok: true, tasks: [] })
+        if (!bridge || typeof bridge.getProductionBoard !== 'function') {
+          json(res, 200, { ok: true, available: false, source: null, tasks: null, message: 'Production task data source is unavailable.' })
+          return
+        }
+        try {
+          const board = await bridge.getProductionBoard({ limit: 100 })
+          if (!board || !Array.isArray(board.tasks)) throw new TypeError('Production board returned an invalid task list.')
+          json(res, 200, { ok: true, available: true, source: 'production-board', retrievedAt: Date.now(), counts: board.counts, tasks: board.tasks, page: board.page })
+        } catch (error) {
+          json(res, 200, { ok: false, available: false, source: 'production-board', tasks: null, message: String(error?.message || error) })
+        }
         return
       }
       if (path === '/api/studio/health') {
@@ -624,25 +1141,63 @@ export async function startCreativeWebUiServer({
 
       if (path === '/api/studio/panel-catalog') {
         try {
-          const html = loadDashboardHtml(resources, '')
-          let libFileNames = []
-          const libSources = {}
-          try {
-            libFileNames = readdirSync(join(PLUGIN_ROOT, 'lib')).filter(f => f.endsWith('.js'))
-            for (const f of libFileNames) { try { libSources[f] = readFileSync(join(PLUGIN_ROOT, 'lib', f), 'utf8') } catch {} }
-          } catch {}
-          const catalog = buildPanelCatalog({ dashboardHtml: html, libFileNames, libSources })
-          const saved = getPanelAdapter().formValues('all')
+          const dashboardPath = resources.dashboardPath
+          const uiDir = join(PLUGIN_ROOT, 'ui')
+          const libDir = join(PLUGIN_ROOT, 'lib')
+
+          const catalog = await getStaticPanelCatalog({
+            dashboardPath,
+            uiDir,
+            libDir,
+            loadDashboardHtml: () => loadDashboardHtml(resources, ''),
+            loadTemplates: () => loadAllPanelTemplates({ uiDir }),
+          })
+
+          const adapter = getPanelAdapter()
+
+          await resolvePanelCatalogCapabilities(catalog, adapter, {
+            workerCount: 8,
+            itemTimeoutMs: 1500,
+            totalTimeoutMs: 20000,
+          })
+
+          const saved = adapter.formValues('all')
+
           if (saved.ok) {
             catalog.savedValues = saved.panels
-            for (const list of [catalog.wired, catalog.computeWired, catalog.panels]) {
+
+            for (const list of [
+              catalog.wired,
+              catalog.computeWired,
+              catalog.panels,
+            ]) {
               for (const entry of list || []) {
-                if (saved.panels[entry.panelId]) entry.savedValues = saved.panels[entry.panelId]
+                if (saved.panels[entry.panelId]) {
+                  entry.savedValues = saved.panels[entry.panelId]
+                }
               }
             }
           }
+
+          // Final response must never expose an unresolved capability.
+          const pending = catalog.panels.filter(
+            panel => panel.capability?.status === 'pending',
+          )
+
+          if (pending.length) {
+            throw new Error(
+              `panel-catalog-unresolved-capabilities: ${pending.length}`,
+            )
+          }
+
           json(res, 200, catalog)
-        } catch (err) { json(res, 500, { ok: false, error: String(err?.message || err) }) }
+        } catch (err) {
+          json(res, 500, {
+            ok: false,
+            error: String(err?.message || err),
+          })
+        }
+
         return
       }
       if (path === '/api/studio/render-jobs/capabilities') {
@@ -1067,14 +1622,20 @@ export async function startCreativeWebUiServer({
       if (path === '/api/studio/setup-wizard') {
         loadStudioConfig(resolvedDataRoot)
         const cfg = getStudioConfig()
-        const diag = typeof runDoctor === 'function' ? await runDoctor().catch(() => null) : null
+        const diag = await getDiagnosticsPayload().catch(() => null)
+        const checks = Array.isArray(diag?.checks) ? diag.checks : []
+        const readyCount = checks.filter(c => c.ok).length
+        const missing = checks.filter(c => !c.ok).map(c => c.id)
+        const guide = await loadConfigGuide(resolvedDataRoot).catch(() => null)
+        const colabCredRef = Boolean(guide?.colab?.credentialRef)
         const steps = [
-          { id: 'env', title: '基础环境检测', status: 'ready', detail: '检测 FFmpeg / Chromium / Python / Blender / 字体' },
-          { id: 'output', title: '渲染输出目录', status: cfg.outputDir ? 'done' : 'pending', detail: cfg.outputDir || '未配置' },
-          { id: 'colab', title: 'Colab 远端渲染（可选）', status: cfg.colab?.enabled && cfg.colab?.endpoint ? 'done' : 'optional', detail: cfg.colab?.endpoint || '未配置（不影响本机渲染与本机 AE）' },
-          { id: 'rules', title: '规则与提示词开关', status: 'done', detail: `已启用 ${Object.values(STUDIO_RULE_TOGGLES).filter(r => r.enabled).length} / ${Object.keys(STUDIO_RULE_TOGGLES).length} 项` },
+          { id: 'env', title: '基础环境检测', status: checks.length && readyCount === checks.length ? 'done' : 'pending', detail: checks.length ? `FFmpeg/ffprobe/Chromium 等检测 ${readyCount}/${checks.length} 就绪${missing.length ? '，未就绪：' + missing.join('、') : ''}` : '诊断不可用（diagnostics unavailable）' },
+          { id: 'output', title: '渲染输出目录', status: cfg.outputDir ? 'done' : 'pending', detail: `${cfg.outputDir || '未配置'}${cfg.explicitOutputDir ? '（用户指定）' : '（默认 harness 工作区 dsh-outputs）'} · 分类：${(cfg.subfolders || []).join(' / ')}` },
+          { id: 'colab', title: 'Colab 远端渲染（可选）', status: cfg.colab?.enabled && cfg.colab?.endpoint ? 'done' : 'optional', detail: `${cfg.colab?.endpoint || '未配置（不影响本机渲染与本机 AE）'}${colabCredRef ? ' · 凭证引用已登记' : ' · 凭证引用未登记（配置引导页填写）'}${cfg.colab?.preferLocalAe !== false ? ' · 本机 AE 保留直连' : ''}` },
+          { id: 'rules', title: '规则与提示词开关', status: 'done', detail: `已启用 ${Object.values(STUDIO_RULE_TOGGLES).filter(r => r.enabled).length} / ${Object.keys(STUDIO_RULE_TOGGLES).length} 项（硬规则默认开，关闭即从提示词移除）` },
+          { id: 'parse', title: '解析与界面配置入口', status: 'ready', detail: '配置引导：Colab / 音源解析 / 动漫源 / 短视频解析 / 远程 SSH（生产监控视图）' },
         ]
-        json(res, 200, { ok: true, steps, doctor: diag, config: cfg })
+        json(res, 200, { ok: true, steps, doctor: diag, config: cfg, configGuide: guide ? { colabCredentialRefSet: colabCredRef, categories: CONFIG_GUIDE_CATEGORIES.map(c => c.id) } : null })
         return
       }
 
@@ -1736,7 +2297,7 @@ export async function startCreativeWebUiServer({
       if (path === '/api/studio/atomstudy') {
         json(res, 200, {
           ok: true,
-          module: 'dsh-atomstudy',
+          module: 'modules/atomstudy',
           integratedIntoMainWebUi: true,
           separateWebUiDisabled: true,
           capabilities: [
@@ -1766,6 +2327,15 @@ export async function startCreativeWebUiServer({
             : null,
         })
         return
+      }
+
+      const rawRequestPath = String(req.url || '').split(/[?#]/, 1)[0];
+      if (isStaticAssetLikePath(rawRequestPath)) {
+        json(res, 404, {
+          ok: false,
+          error: 'static asset not found',
+        });
+        return;
       }
 
       json(res, 404, { ok: false, error: 'not found' })

@@ -107,7 +107,10 @@ export function summarizeComputeResult(result) {
 export function createPanelComputeExecutor({ libDir, importModule } = {}) {
   const dir = libDir || path.dirname(fileURLToPath(import.meta.url))
   const load = importModule || ((p) => import(pathToFileURL(p).href))
-  const cache = new Map() // panelId -> Promise<{mod, entry, modulePath}>
+  // Share module import promises by absolute path. Different panels may map
+  // to the same lib module; import it only once through this executor.
+  const cache = new Map() // panelId -> Promise<panel resolution>
+  const moduleCache = new Map() // modulePath -> Promise<module exports>
 
   let libNames = null
   function classify(panelId) {
@@ -126,6 +129,8 @@ export function createPanelComputeExecutor({ libDir, importModule } = {}) {
   }
 
   function available(panelId) {
+    // Synchronous discovery only. This means a module file is present;
+    // it does not mean the module has been imported or has a usable entry.
     return modulePathFor(panelId) !== null
   }
 
@@ -133,23 +138,65 @@ export function createPanelComputeExecutor({ libDir, importModule } = {}) {
     if (!cache.has(panelId)) {
       cache.set(panelId, (async () => {
         const modulePath = modulePathFor(panelId)
+  
         if (!modulePath) {
           const excluded = COMPUTE_EXCLUDED_PANELS[panelId]
-          return { ok: false, error: excluded
-            ? `panel-compute-excluded: ${panelId}: ${excluded}`
-            : `panel-compute-unavailable: no exact-stem or related lib module for ${panelId}` }
+  
+          return {
+            ok: false,
+            reason: excluded ? 'excluded' : 'module-missing',
+            error: excluded
+              ? `panel-compute-excluded: ${panelId}: ${excluded}`
+              : `panel-compute-unavailable: no exact-stem or related lib module for ${panelId}`,
+          }
         }
+  
         let mod
-        try { mod = await load(modulePath) } catch (e) { return { ok: false, error: `panel-compute-load-failed: ${panelId}: ${e.message}` } }
+        if (!moduleCache.has(modulePath)) {
+          moduleCache.set(
+            modulePath,
+            Promise.resolve().then(() => load(modulePath)),
+          )
+        }
+  
+        try {
+          mod = await moduleCache.get(modulePath)
+        } catch (e) {
+          return {
+            ok: false,
+            reason: 'import-failed',
+            module: `lib/${path.basename(modulePath)}`,
+            error: `panel-compute-load-failed: ${panelId}: ${e?.message || String(e)}`,
+          }
+        }
+  
         const entry = resolveComputeEntry(panelId, mod)
-        if (!entry) return { ok: false, error: `panel-compute-no-entry: ${panelId} module exports no snapshot/validate/evaluate entry` }
+  
+        if (!entry) {
+          return {
+            ok: false,
+            reason: 'no-entry',
+            module: `lib/${path.basename(modulePath)}`,
+            error: `panel-compute-no-entry: ${panelId} module exports no snapshot/validate/evaluate entry`,
+          }
+        }
+  
         const c = classify(panelId)
-        return { ok: true, mod, entry, module: `lib/${path.basename(modulePath)}`, panelClass: c?.class || null, match: c?.match || null }
+  
+        return {
+          ok: true,
+          mod,
+          entry,
+          modulePath,
+          module: `lib/${path.basename(modulePath)}`,
+          panelClass: c?.class || null,
+          match: c?.match || null,
+        }
       })())
     }
+  
     return cache.get(panelId)
   }
-
   return {
     available,
     /** Round 79: schema-driven form for a panel (FIELD_BANDS of its module). */
@@ -162,9 +209,39 @@ export function createPanelComputeExecutor({ libDir, importModule } = {}) {
     },
     async describe(panelId) {
       const loaded = await loadPanel(panelId)
-      return loaded.ok
-        ? { ok: true, panelId, backend: 'panel-compute', operation: 'compute', module: loaded.module, entry: loaded.entry, panelClass: loaded.panelClass, match: loaded.match }
-        : { ok: false, panelId, error: loaded.error }
+    
+      if (!loaded.ok) {
+        return {
+          ok: false,
+          panelId,
+          backend: 'panel-compute',
+          operation: 'compute',
+          capability: {
+            status: 'unavailable',
+            reason: loaded.reason,
+            module: loaded.module || null,
+            entry: null,
+          },
+          error: loaded.error,
+        }
+      }
+    
+      return {
+        ok: true,
+        panelId,
+        backend: 'panel-compute',
+        operation: 'compute',
+        module: loaded.module,
+        entry: loaded.entry,
+        panelClass: loaded.panelClass,
+        match: loaded.match,
+        capability: {
+          status: 'available',
+          reason: null,
+          module: loaded.module,
+          entry: loaded.entry,
+        },
+      }
     },
     async execute(panelId, parameters = {}) {
       const loaded = await loadPanel(panelId)

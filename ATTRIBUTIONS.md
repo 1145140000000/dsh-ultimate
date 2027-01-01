@@ -11,7 +11,7 @@ DSH Ultimate 3.0.0 draws architectural inspiration from and integrates with the 
 | **GSAP / Anime.js / Matter.js / Rough.js / Lottie-web** | Standard / MIT | Optional external animation, 2D physics, hand-drawn vector, and Lottie adapters. |
 | **rembg (`danielgatis/rembg`)** | MIT | Optional U2-Net foreground cutout backend with local `anime-grabcut` fallback in `lib/image-cutout.js`. |
 | **FFmpeg** | LGPL / GPL | Video muxing, `signalstats` quality telemetry, and post-processing filter chains. |
-| **Kiro Motion Studio (`KRYPT-123/kiro-motion-studio`)** | Reference | Post-FX parameter calibration and semantic transition matrix reference in `dsh-svg-motion`. |
+| **Kiro Motion Studio (`KRYPT-123/kiro-motion-studio`)** | Reference | Post-FX parameter calibration and semantic transition matrix reference in `dsh-creative-orchestrator/modules/svg-motion`. |
 | **[inlife/awesome-ae](https://github.com/inlife/awesome-ae)** (`Nexrender`, `adb-mcp`, `drAEw`) | CC0-1.0 / Open-Source | After Effects MCP bridge & distributed rendering ecosystem references. |
 | **[DEmotion Kinetic Typography](https://trydemotion.com/blog/kinetic-typography-4)** | Educational Reference | Asymmetric AE speed-graph easing, semantic motion verbs, and secondary counter-motion principles distilled into `lib/graphic-ae-distillation.js`. |
 | **Swiss Kinetic Typography / Forma** | Design Reference | Brutalist concrete-slab typography, active negative space, and Swiss grid hierarchy distilled into `lib/graphic-ae-distillation.js`. |
@@ -26,7 +26,7 @@ DSH Ultimate 3.0.0 draws architectural inspiration from and integrates with the 
 ## 内置素材与品牌说明
 
 - **`dsh-creative-orchestrator/assets/props/*.png`**：来自 Shouzhuo03/Shouzhuo-Video-Projects 的 12 个像素道具素材，许可证 **CC BY 4.0**（详见上表）。
-- **`dsh-svg-motion/presets/svg-characters/`**：社区绘制的 AI 产品/角色示意 SVG（如 Claude / Gemini / Grok / Qwen / GLM / AI-Squad），相关名称与标识归各自权利人所有，仅作示例用途；如权利人要求可提交 Issue 移除。
+- **`dsh-creative-orchestrator/modules/svg-motion/presets/svg-characters/`**：社区绘制的 AI 产品/角色示意 SVG（如 Claude / Gemini / Grok / Qwen / GLM / AI-Squad），相关名称与标识归各自权利人所有，仅作示例用途；如权利人要求可提交 Issue 移除。
 - **`nachoneko` 主题（`assets/themes/nachoneko/` 与 `dsh-creative-orchestrator/assets/themes/nachoneko/`）**：包含 Nachoneko 主题角色立绘、贴纸、装饰图标、预览图与循环视频（`characters/`、`stickers/`、`decorations/`、`icons/`、`previews/`、`videos/`）。相关角色与素材版权归原权利人所有，随本仓库按 MITNC-1.1 协议分发；如权利人要求移除，请提交 Issue 或按 [SECURITY.md](./SECURITY.md) 联系维护者。
 - **字体**：运行时字体来自系统或用户环境；`@fontsource/inter` 与 `@fontsource/noto-sans-sc` 作为可选 npm 依赖由各自许可证（SIL Open Font License 1.1）约束。
 

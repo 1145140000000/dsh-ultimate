@@ -10,6 +10,7 @@
  */
 
 import { resolvePipelineMode, GUIDED_CORE_TOOLS, PIPELINE_MODES } from './pipeline-mode.js'
+import { createModuleConfigStore } from './module-config-store.js'
 
 export const STUDIO_RULE_TOGGLES = {
   // === 1. 基础提示与硬规则总开关 ===
@@ -69,6 +70,15 @@ export const STUDIO_RULE_TOGGLES = {
     kind: 'guide',
     label: '默认优先 Colab 远端渲染（完成配置后生效，不阻碍本机 AE）',
     description: '仅在用户已完成 Colab 配置时优先走远端整片外包（如 Blender Cycles），本机 AE 等工具照常可用。',
+    enabled: true,
+  },
+
+  credentialSettingsGuide: {
+    id: 'credentialSettingsGuide',
+    group: 'channel',
+    kind: 'guide',
+    label: '凭证类设置引导（Colab / SSH / 搜索 Key 只存引用与掩码）',
+    description: '开启后提示词会引导把凭证只登记为 credentialRef/掩码、明文不落盘不进上下文；关闭后不再注入该引导（配置页的明文拦截仍由服务端强制）。',
     enabled: true,
   },
 
@@ -205,6 +215,41 @@ export const STUDIO_RULE_TOGGLES = {
   },
 }
 
+const studioRuleStore = createModuleConfigStore('studio-rules', {
+  studioRuleToggles: {},
+})
+
+function readPersistedStudioRuleToggles() {
+  const value = studioRuleStore.describe().value
+  const persisted = value?.studioRuleToggles
+
+  if (!persisted || typeof persisted !== 'object' || Array.isArray(persisted)) {
+    return {}
+  }
+
+  return persisted
+}
+
+function persistStudioRuleToggles(patch) {
+  const current = readPersistedStudioRuleToggles()
+  const next = { ...current, ...patch }
+
+  // Persist first. Only update the in-memory state after the atomic write succeeds.
+  studioRuleStore.mutate({ studioRuleToggles: next })
+
+  return next
+}
+
+// Restore persisted values during module initialization.
+for (const [id, enabled] of Object.entries(readPersistedStudioRuleToggles())) {
+  if (
+    Object.prototype.hasOwnProperty.call(STUDIO_RULE_TOGGLES, id)
+    && typeof enabled === 'boolean'
+  ) {
+    STUDIO_RULE_TOGGLES[id].enabled = enabled
+  }
+}
+
 export const SUBAGENT_REVIEW_PROMPT_TEMPLATE = [
   '你是一名独立、客观、直白的审查子代理。请针对以下刚刚写完的一段代码/分镜实现进行单次复审。',
   '【要求】',
@@ -215,12 +260,22 @@ export const SUBAGENT_REVIEW_PROMPT_TEMPLATE = [
 ].join('\n')
 
 export function listRuleToggles() {
-  return Object.values(STUDIO_RULE_TOGGLES).map(r => ({ ...r }))
+  return Object.values(STUDIO_RULE_TOGGLES).map(rule => ({ ...rule }))
 }
 
 export function setRuleToggle(id, enabled) {
-  if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(STUDIO_RULE_TOGGLES, id)) return null
-  STUDIO_RULE_TOGGLES[id].enabled = Boolean(enabled)
+  if (
+    typeof id !== 'string'
+    || !Object.prototype.hasOwnProperty.call(STUDIO_RULE_TOGGLES, id)
+    || typeof enabled !== 'boolean'
+  ) {
+    return null
+  }
+
+  // Atomic persistence must succeed before changing the live state.
+  persistStudioRuleToggles({ [id]: enabled })
+
+  STUDIO_RULE_TOGGLES[id].enabled = enabled
   return { ...STUDIO_RULE_TOGGLES[id] }
 }
 
@@ -321,6 +376,12 @@ export function buildDynamicDirectorPrompt({
   if (channelItems.length > 0) {
     lines.push('### 协同与渲染通道', ...channelItems.map(s => `- ${s}`))
   }
+  if (on('credentialSettingsGuide')) {
+    lines.push('- **凭证类设置**：Colab 令牌、远程 SSH、搜索/API Key 等只登记 `credentialRef` 引用与掩码，严禁把明文写进配置文件、提示词或日志；需要配置时引导用户去 Web UI「配置引导」填写引用。')
+  }
+  if (on('comprehensiveWebSearch')) {
+    lines.push('- **全面联网搜索**：遇到具体品牌、软件 UI、地标、未知视觉效果或参考素材时，先调用 `creative_deepseek_web_search` 检索并保留真实 `sourceUrl`，再用 `creative_asset_fetch_to_media` 落盘素材，禁止凭记忆编造。')
+  }
 
   const suggestions = []
   if (on('autoMusicSelect')) suggestions.push('自动配乐（仅在用户未上传音乐时按情绪/BPM 挑选并裁剪卡点）')
@@ -351,6 +412,7 @@ export const RULE_PRESETS = {
       subagentReview: false,
       multiAiChannel: false,
       colabRemoteDefault: false,
+      credentialSettingsGuide: false,
       cliBatchFirst: true,
       dualTrackMotion: false,
       cutout3dOcclusion: false,
@@ -381,6 +443,7 @@ export const RULE_PRESETS = {
       subagentReview: true,
       multiAiChannel: true,
       colabRemoteDefault: true,
+      credentialSettingsGuide: true,
       cliBatchFirst: true,
       dualTrackMotion: true,
       cutout3dOcclusion: true,
@@ -408,15 +471,38 @@ export const RULE_PRESETS = {
 }
 
 export function applyRulePreset(presetId) {
-  if (typeof presetId !== 'string' || !Object.prototype.hasOwnProperty.call(RULE_PRESETS, presetId)) return null
+  if (
+    typeof presetId !== 'string'
+    || !Object.prototype.hasOwnProperty.call(RULE_PRESETS, presetId)
+  ) {
+    return null
+  }
+
   const preset = RULE_PRESETS[presetId]
   if (!preset) return null
+
   const applied = {}
-  for (const [k, v] of Object.entries(preset.values)) {
-    if (Object.prototype.hasOwnProperty.call(STUDIO_RULE_TOGGLES, k)) {
-      STUDIO_RULE_TOGGLES[k].enabled = Boolean(v)
-      applied[k] = Boolean(v)
+
+  for (const [key, value] of Object.entries(preset.values)) {
+    if (
+      Object.prototype.hasOwnProperty.call(STUDIO_RULE_TOGGLES, key)
+      && typeof value === 'boolean'
+    ) {
+      applied[key] = value
     }
   }
-  return { presetId: preset.id, label: preset.label, applied }
+
+  // Persist the complete preset in one atomic write.
+  persistStudioRuleToggles(applied)
+
+  // Only mutate memory after persistence succeeds.
+  for (const [key, value] of Object.entries(applied)) {
+    STUDIO_RULE_TOGGLES[key].enabled = value
+  }
+
+  return {
+    presetId: preset.id,
+    label: preset.label,
+    applied,
+  }
 }

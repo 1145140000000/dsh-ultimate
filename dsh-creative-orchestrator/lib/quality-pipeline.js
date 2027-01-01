@@ -20,7 +20,7 @@ import { auditFrameRgba, auditPngBuffer, auditFrameSequenceBuffers, auditVideoFi
 import {
   auditCreativeContinuityAndReadability,
   auditProductionReadinessAndSpacing,
-} from '../../dsh-svg-motion/quality-gate.js'
+} from '../modules/svg-motion/quality-gate.js'
 
 const R2_CONTINUITY_STYLES = new Set([
   'white-cutout-mv',

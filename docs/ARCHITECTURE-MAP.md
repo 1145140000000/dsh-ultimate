@@ -1,6 +1,6 @@
 # Architecture & Module Boundary Map (`v3.0.48`)
 
-> 数据来源：基于当前仓库精简树实测扫描（`dsh-creative-orchestrator/lib/*.js` 共 **153** 个文件、**43,871** 行），不改动任何既有导出与工具契约（`294` manifest / `269` live）。
+> 数据来源：基于当前仓库精简树实测扫描（`dsh-creative-orchestrator/lib/*.js` 共 **153** 个文件、**43,871** 行），不改动任何既有导出与工具契约（单包 `304` manifest / `304` live = 279 + atomstudy 10 + svg-motion 15）。
 
 ## 1. 前 7 个最大核心文件与建议拆分切面
 

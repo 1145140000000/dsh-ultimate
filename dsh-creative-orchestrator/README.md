@@ -1,10 +1,10 @@
 # dsh-ultimate-creative-orchestrator
 
-DSH Ultimate 的创作总控插件：在 DeepSeek Harness 中提供**确定性代码渲染、音视频工具、质量门禁、任务与时间线编排、Web 工作台与 `dsh-studio` CLI**。纯 Node.js ESM，不读取宿主凭据，不修改宿主源码。
+DSH Ultimate 的**唯一安装包**（`dsh-ultimate-creative-orchestrator`）：在 DeepSeek Harness 中提供**确定性代码渲染、音视频工具、质量门禁、任务与时间线编排、Web 工作台与 `dsh-studio` CLI**。参考视频蒸馏（`modules/atomstudy`，10 工具）与动效技能/预设（`modules/svg-motion`，15 工具）是内置模块，由本包 `apply` 统一装配，设置页已并入 Creative Studio；不要单独安装旧独立包。纯 Node.js ESM，不读取宿主凭据，不修改宿主源码。
 
 ## 主要能力
 
-- **双模式工具面**：默认 `guided`（9 个核心入口，关键门禁 fail-closed）；`studio` 暴露全部 265 个工具。
+- **双模式工具面**：单包共 303 个工具（主包 279 + 内置 atomstudy 9 + 内置 svg-motion 15）；默认 `guided` 注册 11 个（8 + 1 + 2，关键门禁 fail-closed），`studio` 暴露全部 303 个。
 - **配置档案**：`creative_setup_profiles` / `creative_setup_apply` / `creative_setup_status` / `creative_setup_diagnose` / `creative_setup_history` / `creative_setup_rollback`。配置保存在插件数据目录 `settings.json`（原子写入、0600），不保存模型密钥或宿主凭据；可用 `overrides` 覆盖默认项。
 - **任务编排**：`creative_task_*` 持久任务、有限状态机、步骤级状态、检查点、幂等键、Worker 租约与恢复、审批闭环；`creative_task_page` / `creative_task_events` 分页与增量读取。
 - **Worker 运行时**（`dsh-ultimate-creative-orchestrator/worker`）：`createWorker()` 支持轮询、租约心跳、优雅停止；manual 不领取任务，copilot 对副作用/中高风险步骤等待审批，autopilot 需显式授权。必须由调用方注入 `executeStep`，插件不会自动启动 Worker。
@@ -26,7 +26,7 @@ DSH Ultimate 的创作总控插件：在 DeepSeek Harness 中提供**确定性�
 
 ## 安装
 
-见仓库根目录 [docs/INSTALL.md](../docs/INSTALL.md)。本包的 `cordis.patch.yml` 提供了默认装配行，包名为 `dsh-ultimate-creative-orchestrator`。
+只装本包：`dsh plugin --profile web add "file:$REPO/dsh-creative-orchestrator"`，profile 的 `cordis.patch.yml` 只留 `id: dsh-creative-orchestrator` 一条（本包 `cordis.patch.yml` 提供默认装配行）。旧三包布局的实机升级步骤（卸载 `dsh-ultimate-atomstudy` / `dsh-ultimate-svg-motion`、删 profile 里 `dsh-atomstudy` / `dsh-svg-motion` 两行）见仓库根目录 [docs/INSTALL.md](../docs/INSTALL.md) 第 7 节。
 
 ## 开发与测试
 

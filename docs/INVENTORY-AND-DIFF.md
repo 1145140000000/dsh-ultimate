@@ -13,8 +13,8 @@
 
 ## 第一轮交付包含
 
-- `dsh-svg-motion` 1.3.0：planner、quality-gate、reference-card、A–J transitions、客户端和桥接。
-- `dsh-atomstudy` 0.1.1：视频学习、styleCard、todo、skill pack、review、tunnel、credentials、web UI。
+- svg-motion（现为内置模块 `dsh-creative-orchestrator/modules/svg-motion`，当时 1.3.0）：planner、quality-gate、reference-card、A–J transitions、客户端和桥接。
+- atomstudy（现为内置模块 `dsh-creative-orchestrator/modules/atomstudy`，当时 0.1.1）：视频学习、styleCard、todo、skill pack、review、tunnel、credentials、web UI。
 - `dsh-aipj-preset` 2.9.1：双层提示词、memory、bridge、client 和 42 题评测材料。
 - `docs/`：第一轮报告、需求映射、集成契约、部署回滚、素材索引。
 

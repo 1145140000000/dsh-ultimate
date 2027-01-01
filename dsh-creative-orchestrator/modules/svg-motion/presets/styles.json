@@ -1,0 +1,2180 @@
+{
+  "version": 1,
+  "source": "Opus_5.5_视频风格展示_提示词.txt（纯代码卡点片 · 19 种风格）",
+  "distilledAt": "2026-11-01",
+  "note": "本库把提示词里的「每段风格」拆成可执行参数卡：色板 / 字体 / 构图 / 动效 / 后处理 / 转场 / 配器 / SVG 实现要点 / 生图尾巴 / 禁忌。参数是起手值，不是死值。",
+  "styles": [
+    {
+      "id": "editorial-natural",
+      "no": "00",
+      "name": "编辑自然（默认）",
+      "en": "Editorial Natural",
+      "aliases": [
+        "中性",
+        "编辑设计",
+        "高级感",
+        "克制",
+        "暖白",
+        "default"
+      ],
+      "useFor": "没有指定风格时的基准：解释型内容、长文配图、产品说明，靠版式与留白取胜。",
+      "palette": {
+        "bg": "#F4F2ED",
+        "surface": "rgba(255,255,255,.68)",
+        "ink": "#242824",
+        "muted": "#777B75",
+        "accent": "#C66D4E",
+        "accent2": "#2F6F6A",
+        "accent3": "#B9A24A"
+      },
+      "type": {
+        "heading": "Noto Serif CJK SC",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 96,
+        "keywordPx": 180,
+        "weight": 700,
+        "tracking": "-0.01em"
+      },
+      "layout": {
+        "density": 0.35,
+        "focus": "偏心左上，右侧留白",
+        "safeArea": "上 96 / 下 140 / 左右 120"
+      },
+      "motion": {
+        "in": "淡入 + 4px 上移",
+        "enter": "420ms outCubic",
+        "camera": "静止或 1→1.02 极缓推",
+        "motifs": [
+          "文字层级",
+          "细分割线",
+          "单色块"
+        ]
+      },
+      "post": {
+        "bloom": 0,
+        "grain": 0.012,
+        "vignette": 0.05,
+        "chroma": 0
+      },
+      "transitions": [
+        "C",
+        "B"
+      ],
+      "audio": {
+        "bpm": 90,
+        "instruments": [
+          "电钢",
+          "轻踩镲"
+        ],
+        "chords": [
+          "Cmaj7",
+          "Am7"
+        ]
+      },
+      "plan": [
+        "三级层级靠字号/字重/透明度，不靠颜色堆叠",
+        "强调色面积 ≤3%，只给真正的动作",
+        "毛玻璃用 rgba(255,255,255,.52–.76) + blur(10–18px)"
+      ],
+      "promptTail": "编辑设计，暖中性色，大量留白，细字距，无渐变噪声",
+      "forbid": [
+        "塑料质感",
+        "蓝紫科技渐变",
+        "满屏发光"
+      ],
+      "source": "技能 §1.4 默认色板"
+    },
+    {
+      "id": "flat-science",
+      "no": "01",
+      "name": "扁平插画科普",
+      "en": "Flat Illustration Science",
+      "aliases": [
+        "科普",
+        "知识动画",
+        "解释型",
+        "扁平",
+        "为什么",
+        "四季",
+        "flat"
+      ],
+      "useFor": "解释因果链：为什么会四季 / 潮汐 / 光合作用。主体＝天体或机制物件，标签胶囊承接因果。",
+      "palette": {
+        "bg": "#0B1B3A",
+        "surface": "#12305E",
+        "ink": "#FFFFFF",
+        "muted": "#A8C6EA",
+        "accent": "#FFCF5C",
+        "accent2": "#58C4DD",
+        "accent3": "#7EE787"
+      },
+      "type": {
+        "heading": "ZCOOL KuaiLe",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 92,
+        "keywordPx": 280,
+        "weight": 900,
+        "tracking": "0"
+      },
+      "layout": {
+        "density": 0.55,
+        "focus": "中心偏左下（天体），文字右上",
+        "safeArea": "上 96 / 下 140 / 左右 120"
+      },
+      "motion": {
+        "in": "分层圆 + 12 个三角光芒，8s 匀速一圈",
+        "enter": "标签胶囊依次弹出 260ms outBack",
+        "camera": "整段 1→1.05 单向推镜，无回拉",
+        "motifs": [
+          "分层太阳",
+          "虚线椭圆轨道",
+          "地轴 23.4°",
+          "半透明光束"
+        ]
+      },
+      "post": {
+        "bloom": 0.18,
+        "grain": 0.025,
+        "vignette": 0.12,
+        "chroma": 0
+      },
+      "transitions": [
+        "C",
+        "A"
+      ],
+      "audio": {
+        "bpm": 120,
+        "instruments": [
+          "马林巴",
+          "八分踩镲"
+        ],
+        "chords": [
+          "Am",
+          "F"
+        ]
+      },
+      "plan": [
+        "太阳 = 3 层同心圆 + rotate(i*30) 三角，整组旋转",
+        "地球 = clipPath 半球压暗 + 极冠 ellipse",
+        "轨道运动 = t→(cx+a·cos t, cy+b·sin t)，过前方时轻微放大",
+        "「四季」下衬珊瑚色高光条（accent，高度 18%）"
+      ],
+      "promptTail": "扁平矢量插画，深蓝夜空渐变，2.5D 分层，纯色几何，无文字",
+      "forbid": [
+        "写实光影",
+        "照片纹理",
+        "超过 4 色 + 1 强调",
+        "装饰性粒子"
+      ],
+      "source": "源提示词「1. 扁平科普（为什么会有四季）」"
+    },
+    {
+      "id": "math-motion",
+      "no": "02",
+      "name": "数学动画",
+      "en": "Math Motion / DFT",
+      "aliases": [
+        "数学",
+        "公式",
+        "傅里叶",
+        "几何",
+        "坐标",
+        "数学动画",
+        "math"
+      ],
+      "useFor": "把公式变成运动：傅里叶本轮画图、参数方程、向量与概率。必须有坐标系与实时数值。",
+      "palette": {
+        "bg": "#0A0E17",
+        "surface": "#131A26",
+        "ink": "#E8F2F8",
+        "muted": "#7F93A8",
+        "accent": "#58C4DD",
+        "accent2": "#FFD166",
+        "accent3": "#C792EA"
+      },
+      "type": {
+        "heading": "Noto Serif CJK SC",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 64,
+        "keywordPx": 96,
+        "weight": 700,
+        "tracking": "0"
+      },
+      "layout": {
+        "density": 0.6,
+        "focus": "左 2/3 画图形，右 1/3 放公式与 N/θ 读数",
+        "safeArea": "上 72 / 下 120 / 左右 96"
+      },
+      "motion": {
+        "in": "本轮逐层叠加入场，每层 240ms",
+        "enter": "路径 draw-on 900ms（stroke-dashoffset）",
+        "camera": "固定，靠 N 增长产生运动",
+        "motifs": [
+          "DFT 本轮",
+          "描线成画",
+          "刻度与数值"
+        ]
+      },
+      "post": {
+        "bloom": 0.22,
+        "grain": 0.02,
+        "vignette": 0.1,
+        "chroma": 0
+      },
+      "transitions": [
+        "A",
+        "C"
+      ],
+      "audio": {
+        "bpm": 120,
+        "instruments": [
+          "电钢琶音",
+          "铺底"
+        ],
+        "chords": [
+          "C",
+          "G"
+        ]
+      },
+      "plan": [
+        "心形线 x=16sin³s, y=-(13cos s-5cos2s-2cos3s-cos4s) 做 DFT，取前 36 项本轮",
+        "本轮端点连成折线，画完填色（accent2, opacity .25）",
+        "青色细网格 + 原点 + 坐标刻度不可省",
+        "KaTeX 渲染 f(t)=Σc_n e^{int} 与 c_n 积分式"
+      ],
+      "promptTail": "深色数学示意图，青色细网格，金色发光曲线",
+      "forbid": [
+        "无坐标系",
+        "只有静态公式",
+        "抖动代替推演"
+      ],
+      "source": "源提示词「2. 数学动画」+ 用户硬标准 ③"
+    },
+    {
+      "id": "keynote-min",
+      "no": "03",
+      "name": "极简发布会",
+      "en": "Keynote Minimal",
+      "aliases": [
+        "发布会",
+        "产品",
+        "极简",
+        "黑色",
+        "金属",
+        "新机",
+        "keynote"
+      ],
+      "useFor": "产品亮相：一句话一个卖点，第四拍起给金属/玻璃质感主体。",
+      "palette": {
+        "bg": "#000000",
+        "surface": "#0D0D0D",
+        "ink": "#FFFFFF",
+        "muted": "#8A8A8A",
+        "accent": "#A58BFF",
+        "accent2": "#FF8A5C",
+        "accent3": "#58C4DD"
+      },
+      "type": {
+        "heading": "Noto Sans CJK SC",
+        "body": "Inter",
+        "mono": "JetBrains Mono",
+        "headingPx": 240,
+        "keywordPx": 240,
+        "weight": 900,
+        "tracking": "-0.03em"
+      },
+      "layout": {
+        "density": 0.18,
+        "focus": "绝对居中，字即画面",
+        "safeArea": "上 120 / 下 160 / 左右 160"
+      },
+      "motion": {
+        "in": "逐拍闪出巨字（0.5s/拍）",
+        "enter": "硬切 + 20ms 白闪",
+        "camera": "末 2 拍 1→1.08 推近主体",
+        "motifs": [
+          "巨字",
+          "金属环",
+          "扫光"
+        ]
+      },
+      "post": {
+        "bloom": 0.3,
+        "grain": 0.015,
+        "vignette": 0.2,
+        "chroma": 0
+      },
+      "transitions": [
+        "C",
+        "E"
+      ],
+      "audio": {
+        "bpm": 120,
+        "instruments": [
+          "逐拍重低音",
+          "轰鸣",
+          "钟声"
+        ],
+        "chords": [
+          "Am",
+          "G"
+        ]
+      },
+      "plan": [
+        "字要占画幅高度 45% 以上，字距从宽收拢 0.18→0.02em",
+        "戒指 = LatheGeometry 圆角矩形截面 + PhysicalMaterial(metal 1, roughness .16, clearcoat)",
+        "RoomEnvironment 反射 + ACES 色调映射；侧面一圈变色 LED 细环",
+        "扫光从左到右 0.6s，只做一次"
+      ],
+      "promptTail": "纯黑背景，极简产品摄影，单光源硬边高光，无文字",
+      "forbid": [
+        "多个主体同框",
+        "彩色背景",
+        "装饰图形"
+      ],
+      "source": "源提示词「3. 极简发布会」"
+    },
+    {
+      "id": "whiteboard",
+      "no": "04",
+      "name": "手绘白板",
+      "en": "Hand-drawn Whiteboard",
+      "aliases": [
+        "白板",
+        "手绘",
+        "教学",
+        "培训",
+        "课件",
+        "手写",
+        "whiteboard"
+      ],
+      "useFor": "把流程画出来：想法→代码→视频这类链条，靠逐笔绘制与圈注推进。",
+      "palette": {
+        "bg": "#F6F1E7",
+        "surface": "#FFFDF7",
+        "ink": "#2B2A26",
+        "muted": "#8C8578",
+        "accent": "#E0674B",
+        "accent2": "#D94F3D",
+        "accent3": "#3B6EA5"
+      },
+      "type": {
+        "heading": "Long Cang",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 84,
+        "keywordPx": 120,
+        "weight": 400,
+        "tracking": "0.01em"
+      },
+      "layout": {
+        "density": 0.5,
+        "focus": "横向流程，从左到右，镜头跟随笔尖",
+        "safeArea": "上 96 / 下 140 / 左右 140"
+      },
+      "motion": {
+        "in": "stroke-dashoffset 逐笔绘制",
+        "enter": "每笔 0.35–0.9s，笔停 0.1s 再起下一笔",
+        "camera": "1.65× 跟随笔尖 → 末尾拉远看全貌",
+        "motifs": [
+          "沸腾线",
+          "马克笔",
+          "红圈圈注"
+        ]
+      },
+      "post": {
+        "bloom": 0,
+        "grain": 0.04,
+        "vignette": 0.08,
+        "chroma": 0
+      },
+      "transitions": [
+        "A",
+        "B"
+      ],
+      "audio": {
+        "bpm": 100,
+        "instruments": [
+          "尤克里里扫弦",
+          "马克笔摩擦"
+        ],
+        "chords": [
+          "C",
+          "F"
+        ]
+      },
+      "plan": [
+        "纸纹 = 米白底 + 低对比噪点（opacity .05）",
+        "手抖 = feTurbulence + feDisplacementMap，种子每 1/8 秒切换 → 沸腾线",
+        "笔尖坐标缓存后再加镜头 transform，否则 getBoundingClientRect 会偏",
+        "红圈用两段弧叠画，末尾旁注「关键一步！」"
+      ],
+      "promptTail": "白板手绘风，马克笔线稿，米白纸纹",
+      "forbid": [
+        "完美矢量直线",
+        "无笔触",
+        "彩色渐变"
+      ],
+      "source": "源提示词「4. 手绘白板」"
+    },
+    {
+      "id": "cyber-glitch",
+      "no": "05",
+      "name": "赛博故障",
+      "en": "Cyber Glitch",
+      "aliases": [
+        "赛博",
+        "故障",
+        "霓虹",
+        "punk",
+        "炫酷",
+        "预告片",
+        "glitch"
+      ],
+      "useFor": "强开场 / 强钩子：标题要炸，每拍一次故障，允许刺眼。",
+      "palette": {
+        "bg": "#12001C",
+        "surface": "#22002E",
+        "ink": "#F4E6FF",
+        "muted": "#B478D6",
+        "accent": "#FF2BD6",
+        "accent2": "#00E5FF",
+        "accent3": "#FFD84A"
+      },
+      "type": {
+        "heading": "Orbitron",
+        "body": "ZCOOL QingKe HuangYou",
+        "mono": "JetBrains Mono",
+        "headingPx": 200,
+        "keywordPx": 200,
+        "weight": 900,
+        "tracking": "0.04em"
+      },
+      "layout": {
+        "density": 0.7,
+        "focus": "中心标题 + 底部透视线",
+        "safeArea": "上 80 / 下 120 / 左右 96"
+      },
+      "motion": {
+        "in": "每拍一次故障：横向切片错位 40ms",
+        "enter": "通道偏移 ±6px + 差值色块",
+        "camera": "整段 1→1.06，配 3 次 6px 抖",
+        "motifs": [
+          "条纹落日",
+          "透视网格",
+          "RGB 分离",
+          "HUD 帧计数"
+        ]
+      },
+      "post": {
+        "bloom": 0.35,
+        "grain": 0.05,
+        "vignette": 0.15,
+        "chroma": 4
+      },
+      "transitions": [
+        "E",
+        "C"
+      ],
+      "audio": {
+        "bpm": 120,
+        "instruments": [
+          "失真锯齿贝斯 16 分",
+          "四拍底鼓",
+          "故障音"
+        ],
+        "chords": [
+          "Am",
+          "Em"
+        ]
+      },
+      "plan": [
+        "背景 = 紫黑渐变 + 条纹落日（clipPath 横条）+ 山线剪影",
+        "地面网格 = 单组竖线 + 横线，沿 z 向前滚动（scale 递增）",
+        "标题做青/洋红 RGB 分离：三次 draw 偏移 ±6px，screen 混合",
+        "扫描线 overlay（每 3px 一条，opacity .06）+ 噪点层"
+      ],
+      "promptTail": "赛博朋克，洋红青双色，透视网格，扫描线",
+      "forbid": [
+        "低饱和",
+        "安静构图",
+        "无故障"
+      ],
+      "source": "源提示词「5. 赛博故障」"
+    },
+    {
+      "id": "ink-landscape",
+      "no": "06",
+      "name": "水墨国风",
+      "en": "Ink Landscape",
+      "aliases": [
+        "国风",
+        "水墨",
+        "山水",
+        "古风",
+        "宣纸",
+        "传统文化",
+        "ink"
+      ],
+      "useFor": "讲意境与留白：诗句、山水、禅意、品牌文化片。",
+      "palette": {
+        "bg": "#EFE6D3",
+        "surface": "#F7F1E3",
+        "ink": "#1C1A17",
+        "muted": "#6B6154",
+        "accent": "#E0513A",
+        "accent2": "#2B3A37",
+        "accent3": "#B08D4A"
+      },
+      "type": {
+        "heading": "Ma Shan Zheng",
+        "body": "Noto Serif CJK SC",
+        "mono": "Noto Serif CJK SC",
+        "headingPx": 110,
+        "keywordPx": 110,
+        "weight": 400,
+        "tracking": "0.02em"
+      },
+      "layout": {
+        "density": 0.3,
+        "focus": "右侧竖排题字，左侧山水留白",
+        "safeArea": "上 110 / 下 160 / 左右 120"
+      },
+      "motion": {
+        "in": "墨迹由虚到实洇开（blur 12→0，1.2s）",
+        "enter": "逐字晕开，字间 180ms",
+        "camera": "缓慢横移 + 1→1.04",
+        "motifs": [
+          "三层山峦",
+          "云雾带",
+          "印章"
+        ]
+      },
+      "post": {
+        "bloom": 0.06,
+        "grain": 0.05,
+        "vignette": 0.16,
+        "chroma": 0
+      },
+      "transitions": [
+        "B",
+        "C"
+      ],
+      "audio": {
+        "bpm": 88,
+        "instruments": [
+          "古筝五声",
+          "太鼓",
+          "笛子",
+          "盖章闷响"
+        ],
+        "chords": [
+          "Am",
+          "Em"
+        ]
+      },
+      "plan": [
+        "宣纸 = 米底 + 纤维噪点（两向 1px 细线 + opacity .04）",
+        "三层 fbm 山峦，墨色自上而下渐淡，边缘加皴擦笔触",
+        "题字竖排逐字 opacity+blur 洇开；落款后朱红印章「代码」盖下（scale 1.3→1, 60ms）"
+      ],
+      "promptTail": "中国水墨，宣纸，留白，朱红印章，无现代元素",
+      "forbid": [
+        "高饱和",
+        "金属质感",
+        "西式构图"
+      ],
+      "source": "源提示词「6. 水墨国风」"
+    },
+    {
+      "id": "data-viz",
+      "no": "07",
+      "name": "数据可视化",
+      "en": "Data Visualization",
+      "aliases": [
+        "数据",
+        "图表",
+        "条形",
+        "新闻",
+        "增长",
+        "可视化",
+        "data"
+      ],
+      "useFor": "排行榜/趋势/对比：条形赛跑、描边大数字、玻璃结论卡。",
+      "palette": {
+        "bg": "#0B0A12",
+        "surface": "#16131F",
+        "ink": "#F2EEFC",
+        "muted": "#9A90B8",
+        "accent": "#FF5A4A",
+        "accent2": "#A58BFF",
+        "accent3": "#FF2BD6"
+      },
+      "type": {
+        "heading": "Inter",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 72,
+        "keywordPx": 120,
+        "weight": 800,
+        "tracking": "-0.01em"
+      },
+      "layout": {
+        "density": 0.65,
+        "focus": "图表占中上，右下角巨大描边年份",
+        "safeArea": "上 88 / 下 130 / 左右 110"
+      },
+      "motion": {
+        "in": "条形长度插值（每帧按 t 求值，不用 CSS）",
+        "enter": "年份跳动 + 条长缓动 700ms",
+        "camera": "3D 透视轻微转动（rotateY 8°→0°）",
+        "motifs": [
+          "条形赛跑",
+          "描边年份",
+          "玻璃结论卡"
+        ]
+      },
+      "post": {
+        "bloom": 0.25,
+        "grain": 0.03,
+        "vignette": 0.14,
+        "chroma": 0
+      },
+      "transitions": [
+        "C",
+        "D"
+      ],
+      "audio": {
+        "bpm": 120,
+        "instruments": [
+          "方波琶音",
+          "年份滴答"
+        ],
+        "chords": [
+          "Dm",
+          "E"
+        ]
+      },
+      "plan": [
+        "条形按数值归一化到画幅高度 0.45，取 max 值做基准",
+        "高亮条用 accent，其余 accent 的 35% 透明度",
+        "右下年份用 -webkit-text-stroke 或双 draw 描边",
+        "结论卡 = 玻璃卡（blur 14px + border 1px rgba(255,255,255,.28)）"
+      ],
+      "promptTail": "深色数据可视化，发光条形，紫红光雾，无照片",
+      "forbid": [
+        "无标注的装饰图表",
+        "伪随机抖动代替数据",
+        "把示意数据说成实测"
+      ],
+      "source": "源提示词「7. 数据可视化」"
+    },
+    {
+      "id": "pixel-8bit",
+      "no": "08",
+      "name": "8-bit 像素",
+      "en": "8-bit Pixel",
+      "aliases": [
+        "像素",
+        "游戏",
+        "8bit",
+        "复古游戏",
+        "红白机",
+        "pixel"
+      ],
+      "useFor": "游戏化叙事、关卡拉练、彩蛋；低分辨率 + 整数倍放大。",
+      "palette": {
+        "bg": "#0B1020",
+        "surface": "#17203A",
+        "ink": "#FFFFFF",
+        "muted": "#8FA8D8",
+        "accent": "#FFD84A",
+        "accent2": "#58C4DD",
+        "accent3": "#7EE787"
+      },
+      "type": {
+        "heading": "Press Start 2P",
+        "body": "Press Start 2P",
+        "mono": "Press Start 2P",
+        "headingPx": 32,
+        "keywordPx": 40,
+        "weight": 400,
+        "tracking": "0"
+      },
+      "layout": {
+        "density": 0.5,
+        "focus": "地面线在下 1/3，HUD 贴顶",
+        "safeArea": "上 48 / 下 72 / 左右 48"
+      },
+      "motion": {
+        "in": "逐帧切换（8–12fps 逻辑帧）",
+        "enter": "硬切，不做缓动",
+        "camera": "视差：天空 0.2× / 山 0.5× / 地面 1×",
+        "motifs": [
+          "16×16 小机器人",
+          "金币 +300",
+          "史莱姆",
+          "STAGE CLEAR"
+        ]
+      },
+      "post": {
+        "bloom": 0,
+        "grain": 0,
+        "vignette": 0.1,
+        "chroma": 0
+      },
+      "transitions": [
+        "E",
+        "C"
+      ],
+      "audio": {
+        "bpm": 120,
+        "instruments": [
+          "芯片音乐方波",
+          "跳跃声",
+          "金币声"
+        ],
+        "chords": [
+          "C",
+          "G"
+        ]
+      },
+      "plan": [
+        "画布 240×135，按 8 倍 pixelated 放大（image-rendering: pixelated）",
+        "角色 16×16，两帧跑步动画每 0.12s 切换",
+        "所有坐标取整，禁止亚像素",
+        "HUD 用 Press Start 2P，字号必须是 8 的倍数"
+      ],
+      "promptTail": "8-bit 像素游戏截图，240×135，无抗锯齿",
+      "forbid": [
+        "抗锯齿",
+        "渐变",
+        "非整数缩放"
+      ],
+      "source": "源提示词「8. 8-bit 像素」"
+    },
+    {
+      "id": "code-screen",
+      "no": "09",
+      "name": "代码录屏",
+      "en": "Code Screencast",
+      "aliases": [
+        "编程",
+        "代码",
+        "教程",
+        "编辑器",
+        "录屏",
+        "code"
+      ],
+      "useFor": "讲实现：左边逐字出代码，右边实时预览，镜头跟随光标。",
+      "palette": {
+        "bg": "#0D1117",
+        "surface": "#161B22",
+        "ink": "#E6EDF3",
+        "muted": "#7D8590",
+        "accent": "#C792EA",
+        "accent2": "#7EE787",
+        "accent3": "#FFCF5C"
+      },
+      "type": {
+        "heading": "JetBrains Mono",
+        "body": "JetBrains Mono",
+        "mono": "JetBrains Mono",
+        "headingPx": 34,
+        "keywordPx": 34,
+        "weight": 500,
+        "tracking": "0"
+      },
+      "layout": {
+        "density": 0.7,
+        "focus": "左编辑器 / 右预览，比例 6:4",
+        "safeArea": "上 64 / 下 96 / 左右 72"
+      },
+      "motion": {
+        "in": "type-on 逐字（22–40ms/字）",
+        "enter": "行内高亮块滑动",
+        "camera": "1.55× 跟随光标 → 末尾滑到预览区",
+        "motifs": [
+          "行号",
+          "当前行高亮",
+          "实时预览"
+        ]
+      },
+      "post": {
+        "bloom": 0.1,
+        "grain": 0.02,
+        "vignette": 0.1,
+        "chroma": 0
+      },
+      "transitions": [
+        "C",
+        "F"
+      ],
+      "audio": {
+        "bpm": 92,
+        "instruments": [
+          "lo-fi 电钢",
+          "黑胶噪声",
+          "键盘声"
+        ],
+        "chords": [
+          "Dm",
+          "G"
+        ]
+      },
+      "plan": [
+        "编辑器壳：窗口三圆点 + 文件树 + 行号列 + 当前行 rgba(255,255,255,.06)",
+        "语法高亮用正则分色（关键字 accent3 / 字符串 accent2 / 数字 accent）",
+        "预览随代码进度逐步生效：每打完 1 行，预览多画一层",
+        "光标闪烁 0.9–1.2s；末尾 lighten 混合拖尾"
+      ],
+      "promptTail": "深色代码编辑器，等宽字体，语法高亮",
+      "forbid": [
+        "代码不可读（小于 28px）",
+        "假代码乱码",
+        "全屏截图感"
+      ],
+      "source": "源提示词「9. 代码录屏」"
+    },
+    {
+      "id": "clay-3d",
+      "no": "10",
+      "name": "奶油粘土 3D",
+      "en": "Clay / Cream 3D",
+      "aliases": [
+        "3D",
+        "三维",
+        "粘土",
+        "质感",
+        "产品渲染",
+        "three",
+        "clay"
+      ],
+      "useFor": "展示造型与材质：圆形、软阴影、玻璃与金属对比。",
+      "palette": {
+        "bg": "#F8DFD2",
+        "surface": "#FDEEE4",
+        "ink": "#3C2A24",
+        "muted": "#A08275",
+        "accent": "#FF8A5C",
+        "accent2": "#FFCF5C",
+        "accent3": "#7FD1C1"
+      },
+      "type": {
+        "heading": "Inter",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 64,
+        "keywordPx": 96,
+        "weight": 800,
+        "tracking": "-0.01em"
+      },
+      "layout": {
+        "density": 0.45,
+        "focus": "中心圆台，四周小物",
+        "safeArea": "上 90 / 下 150 / 左右 110"
+      },
+      "motion": {
+        "in": "物体漂浮（sin 相位各不相同）",
+        "enter": "按节拍弹跳 + 挤压拉伸（scaleY 0.88→1.06→1）",
+        "camera": "远处 1→1.9 推近 + 环绕 20°",
+        "motifs": [
+          "环面结",
+          "玻璃球 transmission",
+          "金属金球",
+          "马卡龙方块"
+        ]
+      },
+      "post": {
+        "bloom": 0.12,
+        "grain": 0.015,
+        "vignette": 0.06,
+        "chroma": 0
+      },
+      "transitions": [
+        "C",
+        "B"
+      ],
+      "audio": {
+        "bpm": 118,
+        "instruments": [
+          "钟声琶音",
+          "小球弹跳"
+        ],
+        "chords": [
+          "F",
+          "G"
+        ]
+      },
+      "plan": [
+        "无接缝影棚背景：receiveShadow + 粉色环境色",
+        "主光软阴影（shadow.mapSize 2048, radius 6）",
+        "玻璃用 transmission 1 / roughness .05 / ior 1.5",
+        "WebGL 页启动加 --use-angle=swiftshader --enable-webgl，renderer 设 preserveDrawingBuffer"
+      ],
+      "promptTail": "奶油粘土 3D 渲染，桃色影棚，软阴影，材质对比",
+      "forbid": [
+        "硬阴影",
+        "纯黑背景",
+        "过度锐化"
+      ],
+      "source": "源提示词「10. Three.js 三维」"
+    },
+    {
+      "id": "vertical-short",
+      "no": "11",
+      "name": "竖屏短视频",
+      "en": "Vertical Short",
+      "aliases": [
+        "竖屏",
+        "短视频",
+        "抖音",
+        "9:16",
+        "手机",
+        "种草",
+        "short"
+      ],
+      "useFor": "讲短视频本身：手机框内做内容，两侧放评论与描边大字。",
+      "palette": {
+        "bg": "#1A0B22",
+        "surface": "#2A1038",
+        "ink": "#FFFFFF",
+        "muted": "#B58FD0",
+        "accent": "#FF5F9E",
+        "accent2": "#A58BFF",
+        "accent3": "#FFD84A"
+      },
+      "type": {
+        "heading": "Noto Sans CJK SC",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 150,
+        "keywordPx": 150,
+        "weight": 900,
+        "tracking": "0"
+      },
+      "layout": {
+        "density": 0.6,
+        "focus": "中央 9:16 手机，两侧气泡",
+        "safeArea": "上 80 / 下 120 / 左右 90"
+      },
+      "motion": {
+        "in": "逐拍弹出描边大字",
+        "enter": "scale 1.25→1 + 8px 上移，180ms",
+        "camera": "轻微手持 3px",
+        "motifs": [
+          "手机框",
+          "描边大字",
+          "评论气泡",
+          "飘心"
+        ]
+      },
+      "post": {
+        "bloom": 0.2,
+        "grain": 0.03,
+        "vignette": 0.14,
+        "chroma": 0
+      },
+      "transitions": [
+        "C",
+        "E"
+      ],
+      "audio": {
+        "bpm": 140,
+        "instruments": [
+          "808",
+          "超级锯齿",
+          "trap 踩镲",
+          "弹出音"
+        ],
+        "chords": [
+          "Am",
+          "F"
+        ]
+      },
+      "plan": [
+        "手机外框 = 圆角 rect + 1px 高光边 + 内阴影",
+        "屏内内容单独坐标系，clipPath 裁切",
+        "两侧气泡依次弹出，右侧评论用头像圆 + 两行字",
+        "点赞数用 count-up，飘心用 6–10 个确定轨迹"
+      ],
+      "promptTail": "竖屏短视频界面，紫粉渐变，描边大字",
+      "forbid": [
+        "横屏铺满",
+        "假 UI 乱码",
+        "超过两种强调色"
+      ],
+      "source": "源提示词「11. 竖屏短视频」"
+    },
+    {
+      "id": "pop-comic",
+      "no": "12",
+      "name": "波普漫画",
+      "en": "Pop Comic",
+      "aliases": [
+        "波普",
+        "漫画",
+        "美漫",
+        "网点",
+        "pop"
+      ],
+      "useFor": "一句话砸脸：超粗描边字 + 半调网点 + 爆炸形。",
+      "palette": {
+        "bg": "#FFE14D",
+        "surface": "#FFFFFF",
+        "ink": "#111111",
+        "muted": "#5A5A5A",
+        "accent": "#E63946",
+        "accent2": "#1D3557",
+        "accent3": "#FF7A00"
+      },
+      "type": {
+        "heading": "Noto Sans CJK SC",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 220,
+        "keywordPx": 220,
+        "weight": 900,
+        "tracking": "-0.02em"
+      },
+      "layout": {
+        "density": 0.8,
+        "focus": "中心爆炸形，字压满",
+        "safeArea": "上 60 / 下 100 / 左右 60"
+      },
+      "motion": {
+        "in": "爆炸形 scale 1.4→1 + 旋转 -6°→0",
+        "enter": "90ms 硬入",
+        "camera": "震屏 8px 一次",
+        "motifs": [
+          "爆炸多边形",
+          "半调网点",
+          "拟声字"
+        ]
+      },
+      "post": {
+        "bloom": 0,
+        "grain": 0.03,
+        "vignette": 0,
+        "chroma": 0
+      },
+      "transitions": [
+        "E",
+        "C"
+      ],
+      "audio": {
+        "bpm": 130,
+        "instruments": [
+          "铜管 stab",
+          "拟声"
+        ],
+        "chords": [
+          "C",
+          "G"
+        ]
+      },
+      "plan": [
+        "网点用 pattern（circle r=2, 间距 8）+ 二值色",
+        "字做双描边：外 12px 黑，内 4px 白",
+        "爆炸多边形用 16 顶点正弦抖动，种子固定",
+        "只用 3 色 + 黑，不用渐变"
+      ],
+      "promptTail": "美式波普漫画，半调网点，粗描边，高饱和",
+      "forbid": [
+        "渐变",
+        "细线",
+        "低饱和"
+      ],
+      "source": "源提示词「八连闪 · 波普漫画」"
+    },
+    {
+      "id": "memphis",
+      "no": "13",
+      "name": "孟菲斯",
+      "en": "Memphis",
+      "aliases": [
+        "孟菲斯",
+        "80s",
+        "几何拼贴",
+        "复古波普",
+        "memphis"
+      ],
+      "useFor": "轻松、跳跃、Vlog 开场；几何碎形 + 错位色块。",
+      "palette": {
+        "bg": "#F2F0E8",
+        "surface": "#FFFFFF",
+        "ink": "#141414",
+        "muted": "#6B6B6B",
+        "accent": "#FF4D6D",
+        "accent2": "#3A86FF",
+        "accent3": "#FFD60A"
+      },
+      "type": {
+        "heading": "Noto Sans CJK SC",
+        "body": "Inter",
+        "mono": "JetBrains Mono",
+        "headingPx": 150,
+        "keywordPx": 150,
+        "weight": 900,
+        "tracking": "0.01em"
+      },
+      "layout": {
+        "density": 0.85,
+        "focus": "满版几何，字压在碎形之上",
+        "safeArea": "上 60 / 下 100 / 左右 60"
+      },
+      "motion": {
+        "in": "几何元素各自 pop-in（错峰 40ms）",
+        "enter": "scale 0.6→1, 160ms outBack",
+        "camera": "整帧轻微倾斜 2°",
+        "motifs": [
+          "锯齿线",
+          "圆点阵",
+          "错位方块",
+          "波浪线"
+        ]
+      },
+      "post": {
+        "bloom": 0,
+        "grain": 0.02,
+        "vignette": 0,
+        "chroma": 0
+      },
+      "transitions": [
+        "B",
+        "E"
+      ],
+      "audio": {
+        "bpm": 124,
+        "instruments": [
+          "合成器 pluck",
+          "拍手"
+        ],
+        "chords": [
+          "C",
+          "Am"
+        ]
+      },
+      "plan": [
+        "元素池 ≥12 个几何，按种子摆位不重叠",
+        "波浪线用 polyline 正弦，线宽 6",
+        "字加 1 个错位色块底（accent2, 偏移 8px）"
+      ],
+      "promptTail": "孟菲斯风格，几何拼贴，高饱和撞色，白底",
+      "forbid": [
+        "写实",
+        "深色背景",
+        "渐变"
+      ],
+      "source": "源提示词「八连闪 · 孟菲斯」"
+    },
+    {
+      "id": "swiss-poster",
+      "no": "14",
+      "name": "瑞士海报",
+      "en": "Swiss Poster",
+      "aliases": [
+        "瑞士",
+        "海报",
+        "网格",
+        "国际主义",
+        "极简排版",
+        "swiss"
+      ],
+      "useFor": "信息型：MV / 活动 / 专辑封面式排版，靠网格与字号对比。",
+      "palette": {
+        "bg": "#F4F2ED",
+        "surface": "#FFFFFF",
+        "ink": "#111111",
+        "muted": "#6F6F6F",
+        "accent": "#E63946",
+        "accent2": "#111111",
+        "accent3": "#E63946"
+      },
+      "type": {
+        "heading": "Inter",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 180,
+        "keywordPx": 180,
+        "weight": 800,
+        "tracking": "-0.02em"
+      },
+      "layout": {
+        "density": 0.4,
+        "focus": "左对齐网格，字块错落",
+        "safeArea": "上 80 / 下 120 / 左右 80"
+      },
+      "motion": {
+        "in": "字块依次滑入 12px",
+        "enter": "300ms outQuart",
+        "camera": "静止",
+        "motifs": [
+          "网格线",
+          "大字号对比",
+          "红色小方块"
+        ]
+      },
+      "post": {
+        "bloom": 0,
+        "grain": 0.02,
+        "vignette": 0.04,
+        "chroma": 0
+      },
+      "transitions": [
+        "B",
+        "C"
+      ],
+      "audio": {
+        "bpm": 110,
+        "instruments": [
+          "轻鼓组",
+          "贝斯"
+        ],
+        "chords": [
+          "C",
+          "F"
+        ]
+      },
+      "plan": [
+        "12 栏网格，元素只允许对齐网格线",
+        "字距紧（-0.02em），行高 0.95",
+        "红色只用一个 24×24 方块 + 一处数字",
+        "不许任何投影/圆角"
+      ],
+      "promptTail": "瑞士国际主义海报，网格排版，黑白红",
+      "forbid": [
+        "圆角",
+        "投影",
+        "多强调色"
+      ],
+      "source": "源提示词「八连闪 · 瑞士海报」"
+    },
+    {
+      "id": "neon-brick",
+      "no": "15",
+      "name": "霓虹砖墙",
+      "en": "Neon Brick Wall",
+      "aliases": [
+        "霓虹",
+        "砖墙",
+        "音乐现场",
+        "live",
+        "夜店",
+        "neon"
+      ],
+      "useFor": "演出/音乐：墙面质感 + 霓虹灯管字 + 烟雾。",
+      "palette": {
+        "bg": "#1A0F0A",
+        "surface": "#2A150C",
+        "ink": "#FFF1E0",
+        "muted": "#C48A63",
+        "accent": "#FF5F1F",
+        "accent2": "#FFE066",
+        "accent3": "#35D0BA"
+      },
+      "type": {
+        "heading": "Noto Sans CJK SC",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 190,
+        "keywordPx": 190,
+        "weight": 900,
+        "tracking": "0.03em"
+      },
+      "layout": {
+        "density": 0.65,
+        "focus": "居中灯管字，砖墙铺满",
+        "safeArea": "上 70 / 下 110 / 左右 70"
+      },
+      "motion": {
+        "in": "灯管点亮：先抖 3 次再稳",
+        "enter": "随机闪 0.4→1，220ms",
+        "camera": "微推 1→1.04",
+        "motifs": [
+          "砖缝",
+          "霓虹光晕",
+          "烟雾层"
+        ]
+      },
+      "post": {
+        "bloom": 0.45,
+        "grain": 0.06,
+        "vignette": 0.22,
+        "chroma": 2
+      },
+      "transitions": [
+        "E",
+        "C"
+      ],
+      "audio": {
+        "bpm": 126,
+        "instruments": [
+          "失真吉他",
+          "过门军鼓"
+        ],
+        "chords": [
+          "Em",
+          "C"
+        ]
+      },
+      "plan": [
+        "砖墙 = 错缝矩形（每块 96×40，缝 4px），逐块微亮度差",
+        "霓虹字 = 同色三层描边 + blur(18) 底层",
+        "烟雾 = fbm 低频位移的椭圆，opacity .12"
+      ],
+      "promptTail": "霓虹灯管招牌，砖墙，烟雾，夜景",
+      "forbid": [
+        "白天光",
+        "柔光棚",
+        "低饱和"
+      ],
+      "source": "源提示词「八连闪 · 霓虹砖墙」"
+    },
+    {
+      "id": "film-doc",
+      "no": "16",
+      "name": "胶片纪录片",
+      "en": "Film Documentary",
+      "aliases": [
+        "胶片",
+        "纪录片",
+        "颗粒",
+        "怀旧",
+        "16mm",
+        "film"
+      ],
+      "useFor": "纪实叙事：真实感靠颗粒、漏光、轻微抖动与暖色调。",
+      "palette": {
+        "bg": "#1A1512",
+        "surface": "#241C17",
+        "ink": "#F0E6D8",
+        "muted": "#A08A72",
+        "accent": "#E0513A",
+        "accent2": "#D8B26A",
+        "accent3": "#7A9E7E"
+      },
+      "type": {
+        "heading": "Noto Serif CJK SC",
+        "body": "Noto Serif CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 72,
+        "keywordPx": 72,
+        "weight": 600,
+        "tracking": "0.01em"
+      },
+      "layout": {
+        "density": 0.4,
+        "focus": "居中叙事主体 + 底部字幕条（可选）",
+        "safeArea": "上 96 / 下 160 / 左右 110"
+      },
+      "motion": {
+        "in": "慢推 + 手持 2px",
+        "enter": "600ms 淡入",
+        "camera": "1→1.06 缓推，允许 ±0.3° 微旋",
+        "motifs": [
+          "漏光",
+          "划痕",
+          "颗粒",
+          "暗角"
+        ]
+      },
+      "post": {
+        "bloom": 0.08,
+        "grain": 0.09,
+        "vignette": 0.28,
+        "chroma": 1
+      },
+      "transitions": [
+        "C",
+        "E"
+      ],
+      "audio": {
+        "bpm": 84,
+        "instruments": [
+          "大提琴",
+          "环境底噪",
+          "胶片走带"
+        ],
+        "chords": [
+          "Am",
+          "Em"
+        ]
+      },
+      "plan": [
+        "颗粒用预生成噪点图逐帧轮播（禁止 Math.random）",
+        "漏光 = 左上角径向渐变，opacity .18，缓慢呼吸",
+        "划痕 = 2–3 条 1px 竖线，生命周期 0.3s"
+      ],
+      "promptTail": "16mm 胶片质感，暖褐色调，重颗粒，漏光",
+      "forbid": [
+        "数码锐利",
+        "高饱和",
+        "纯黑背景"
+      ],
+      "source": "源提示词「八连闪 · 胶片纪录片」+ 结尾段"
+    },
+    {
+      "id": "blueprint",
+      "no": "17",
+      "name": "蓝图",
+      "en": "Blueprint",
+      "aliases": [
+        "蓝图",
+        "工程",
+        "技术",
+        "示意",
+        "产品演示",
+        "blueprint"
+      ],
+      "useFor": "讲结构：把产品/架构画成工程图，标注尺寸与编号。",
+      "palette": {
+        "bg": "#0D3B66",
+        "surface": "#124A7E",
+        "ink": "#EAF4FF",
+        "muted": "#8FB8DD",
+        "accent": "#FFFFFF",
+        "accent2": "#7EE787",
+        "accent3": "#FFD84A"
+      },
+      "type": {
+        "heading": "JetBrains Mono",
+        "body": "JetBrains Mono",
+        "mono": "JetBrains Mono",
+        "headingPx": 48,
+        "keywordPx": 72,
+        "weight": 500,
+        "tracking": "0.02em"
+      },
+      "layout": {
+        "density": 0.6,
+        "focus": "居中工程图 + 四周标注",
+        "safeArea": "上 80 / 下 130 / 左右 90"
+      },
+      "motion": {
+        "in": "线条逐段绘制（draw-on）",
+        "enter": "每段 260ms",
+        "camera": "1.1→1 缓拉",
+        "motifs": [
+          "网格纸",
+          "尺寸标注",
+          "剖切线"
+        ]
+      },
+      "post": {
+        "bloom": 0.1,
+        "grain": 0.03,
+        "vignette": 0.12,
+        "chroma": 0
+      },
+      "transitions": [
+        "A",
+        "C"
+      ],
+      "audio": {
+        "bpm": 104,
+        "instruments": [
+          "合成 pad",
+          "脉冲"
+        ],
+        "chords": [
+          "Dm",
+          "G"
+        ]
+      },
+      "plan": [
+        "背景网格 24px 一格，透明度 .08",
+        "所有线条 2px，端点加小十字定位符",
+        "标注引线 = 45° 折线 + 端点箭头 + 数值",
+        "编号标签用 mono，带 1px 边框"
+      ],
+      "promptTail": "工程蓝图，白色细线，深蓝底，尺寸标注",
+      "forbid": [
+        "照片",
+        "彩色插画",
+        "无标注"
+      ],
+      "source": "源提示词「八连闪 · 蓝图」"
+    },
+    {
+      "id": "radial-spectrum",
+      "no": "18",
+      "name": "环形频谱",
+      "en": "Radial Spectrum",
+      "aliases": [
+        "频谱",
+        "音频",
+        "播客",
+        "音乐可视化",
+        "环形",
+        "spectrum"
+      ],
+      "useFor": "讲声音：环形频谱随节拍起伏，中心放封面或标题。",
+      "palette": {
+        "bg": "#05060A",
+        "surface": "#0F1220",
+        "ink": "#FFFFFF",
+        "muted": "#8892B0",
+        "accent": "#00E5FF",
+        "accent2": "#FF2BD6",
+        "accent3": "#7EE787"
+      },
+      "type": {
+        "heading": "Inter",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 80,
+        "keywordPx": 96,
+        "weight": 800,
+        "tracking": "0"
+      },
+      "layout": {
+        "density": 0.55,
+        "focus": "中心圆 + 环形柱，标题压在圆内",
+        "safeArea": "上 80 / 下 120 / 左右 100"
+      },
+      "motion": {
+        "in": "柱高按频率能量起伏",
+        "enter": "节拍时整体 scale 1.02",
+        "camera": "固定",
+        "motifs": [
+          "环形柱",
+          "中心封面",
+          "粒子"
+        ]
+      },
+      "post": {
+        "bloom": 0.4,
+        "grain": 0.02,
+        "vignette": 0.18,
+        "chroma": 0
+      },
+      "transitions": [
+        "E",
+        "C"
+      ],
+      "audio": {
+        "bpm": 120,
+        "instruments": [
+          "sub bass",
+          "hat"
+        ],
+        "chords": [
+          "Am",
+          "F"
+        ]
+      },
+      "plan": [
+        "128 根柱，每根按 index 取不同相位的噪声包络（种子固定）",
+        "柱高做对数压缩，避免只有一两根突出",
+        "中心圆用 accent 描边 + 暗色填充",
+        "镜面对称：只算半圈再镜像，成本减半"
+      ],
+      "promptTail": "环形音频频谱可视化，霓虹青紫，深色底",
+      "forbid": [
+        "随机抖动（必须与节拍同源）",
+        "满屏粒子"
+      ],
+      "source": "源提示词「八连闪 · 环形频谱」"
+    },
+    {
+      "id": "glass-gradient",
+      "no": "19",
+      "name": "弥散渐变玻璃",
+      "en": "Aurora Glass",
+      "aliases": [
+        "渐变",
+        "玻璃",
+        "弥散",
+        "年度总结",
+        "Aurora",
+        "年度",
+        "glass"
+      ],
+      "useFor": "总结/年度/收尾：大色团弥散 + 玻璃卡承载关键数字。",
+      "palette": {
+        "bg": "#1B1030",
+        "surface": "#2A1A4A",
+        "ink": "#FFFFFF",
+        "muted": "#B8A8E0",
+        "accent": "#FF8AC4",
+        "accent2": "#7FD1FF",
+        "accent3": "#FFD84A"
+      },
+      "type": {
+        "heading": "Inter",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 72,
+        "keywordPx": 110,
+        "weight": 800,
+        "tracking": "-0.01em"
+      },
+      "layout": {
+        "density": 0.35,
+        "focus": "中心玻璃卡，色团在四角",
+        "safeArea": "上 100 / 下 140 / 左右 110"
+      },
+      "motion": {
+        "in": "色团缓慢漂移（20s 周期）",
+        "enter": "卡片 480ms 上浮 + 透明 .0→.9",
+        "camera": "静止或呼吸 1→1.02",
+        "motifs": [
+          "弥散色团",
+          "玻璃卡",
+          "细网格光"
+        ]
+      },
+      "post": {
+        "bloom": 0.3,
+        "grain": 0.02,
+        "vignette": 0.15,
+        "chroma": 0
+      },
+      "transitions": [
+        "C",
+        "D"
+      ],
+      "audio": {
+        "bpm": 96,
+        "instruments": [
+          "pad",
+          "钟声"
+        ],
+        "chords": [
+          "Fmaj7",
+          "Am7"
+        ]
+      },
+      "plan": [
+        "色团 = 3 个 radial-gradient 圆，blur 60–120，各自不同速度漂移",
+        "玻璃卡 = rgba(255,255,255,.10) + blur 18 + 1px rgba(255,255,255,.28) 边",
+        "数字用等宽 + 计数动画"
+      ],
+      "promptTail": "弥散渐变，Aurora 光晕，玻璃拟态卡片，深紫",
+      "forbid": [
+        "硬边",
+        "高对比纯色",
+        "超过 3 个色团"
+      ],
+      "source": "源提示词「八连闪 · 弥散渐变玻璃卡」"
+    },
+    {
+      "id": "white-cutout-mv",
+      "no": "20",
+      "name": "纯白抠图景深 MV",
+      "en": "White Cutout MV",
+      "aliases": [
+        "抠图MV",
+        "纯白",
+        "白底",
+        "景深大字",
+        "cutout-mv",
+        "white-cutout"
+      ],
+      "useFor": "节奏明快的纯白舞台：RGBA 抠图主体置前 + 巨型紧字距标题穿插在主体背后形成 Z 景深。",
+      "palette": {
+        "bg": "#FFFFFF",
+        "surface": "#F7F7F7",
+        "ink": "#111111",
+        "muted": "#666666",
+        "accent": "#FF3B30",
+        "accent2": "#111111",
+        "accent3": "#E5E5E5"
+      },
+      "type": {
+        "heading": "Inter",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 160,
+        "keywordPx": 220,
+        "weight": 900,
+        "tracking": "-0.04em"
+      },
+      "layout": {
+        "density": 0.42,
+        "focus": "中央 RGBA 抠图主体 + 轻微投影，超大字穿插在主体层之后 (behindSubject)",
+        "safeArea": "上 80 / 下 120 / 左右 90"
+      },
+      "motion": {
+        "in": "60fps 干脆弹出（outExpo 100–140ms，零回弹）",
+        "enter": "大字与抠图反向视差错峰入场",
+        "camera": "微推 1.0 → 1.04，保持纯白干净景深",
+        "motifs": [
+          "RGBA 抠图道具",
+          "主体后巨字",
+          "柔和接触阴影"
+        ]
+      },
+      "post": {
+        "bloom": 0,
+        "grain": 0.01,
+        "vignette": 0,
+        "chroma": 0
+      },
+      "transitions": [
+        "B",
+        "K",
+        "L"
+      ],
+      "audio": {
+        "bpm": 128,
+        "instruments": [
+          "pluck",
+          "claps",
+          "808"
+        ],
+        "chords": [
+          "Cmaj7",
+          "Am7"
+        ]
+      },
+      "plan": [
+        "背景严格纯白 #FFFFFF / #F7F7F7，杜绝脏灰渐变",
+        "抠图主体加柔和投影 (rgba(0,0,0,0.14), blur 24px, y+14px)",
+        "超大标题层置于主体后方，并保持 >= 65% 字形可见度 (behindSubject)"
+      ],
+      "promptTail": "纯白舞台，RGBA 抠图道具，主体后大字景深，60fps 干脆弹出，零回弹",
+      "forbid": [
+        "重暗角",
+        "过度发光",
+        "文字被遮挡超过 35%"
+      ],
+      "source": "Round 2 · AI Reference Video Distillation (cutout-in-3D)"
+    },
+    {
+      "id": "acid-gothic-editorial",
+      "no": "21",
+      "name": "酸性哥特杂志风",
+      "en": "Acid Gothic Editorial",
+      "aliases": [
+        "酸性",
+        "哥特",
+        "编辑风",
+        "acid",
+        "gothic",
+        "hud"
+      ],
+      "useFor": "先锋时尚 / 科技发布：黑曜石底、去饱和 3D/实景道具、白色发光剪影与单一电光强调色。",
+      "palette": {
+        "bg": "#090B0E",
+        "surface": "#12161C",
+        "ink": "#F4F6F8",
+        "muted": "#7C8594",
+        "accent": "#C6FF00",
+        "accent2": "#2F5BFF",
+        "accent3": "#FFFFFF"
+      },
+      "type": {
+        "heading": "Inter",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 84,
+        "keywordPx": 136,
+        "weight": 800,
+        "tracking": "-0.02em"
+      },
+      "layout": {
+        "density": 0.45,
+        "focus": "中心去饱和主体 + 发光白色轮廓线 + 轨道线框环 + 四角微型 HUD 元数据",
+        "safeArea": "上 90 / 下 110 / 左右 90"
+      },
+      "motion": {
+        "in": "轨道线框持续慢旋 + 画幅比例切换 (aspect-shift framing)",
+        "enter": "轮廓描边先亮起，再显露主体与 HUD 角标",
+        "camera": "冷静平滑 Z 推拉 + 极轻微水平漂移",
+        "motifs": [
+          "轨道线框环",
+          "白色发光剪影",
+          "四角微 HUD",
+          "画幅切换"
+        ]
+      },
+      "post": {
+        "bloom": 0.25,
+        "grain": 0.04,
+        "vignette": 0.22,
+        "chroma": 0.08
+      },
+      "transitions": [
+        "I",
+        "L",
+        "M"
+      ],
+      "audio": {
+        "bpm": 124,
+        "instruments": [
+          "supersaw",
+          "sub-bass",
+          "metallic-perc"
+        ],
+        "chords": [
+          "Em",
+          "C",
+          "Am"
+        ]
+      },
+      "plan": [
+        "主背景锁死黑曜石 #090B0E，道具大幅去饱和",
+        "单镜头仅锁定一种强调色（电光酸绿 #C6FF00 或钴蓝 #2F5BFF）",
+        "支持 aspect-shift 画幅裁切过渡（如 16:9 ↔ 2.39:1 ↔ 4:5）"
+      ],
+      "promptTail": "黑曜石底，去饱和 3D 道具，轨道线框，角落 HUD 元数据，单一电光强调色",
+      "forbid": [
+        "多色彩虹霓虹",
+        "土味金色浮雕",
+        "杂乱满屏装饰"
+      ],
+      "source": "Round 2 · AI Reference Video Distillation"
+    },
+    {
+      "id": "frame-portal-museum",
+      "no": "22",
+      "name": "画框传送美术馆",
+      "en": "Frame Portal Museum",
+      "aliases": [
+        "画框",
+        "美术馆",
+        "博物馆",
+        "深红墙",
+        "gallery",
+        "museum",
+        "portal"
+      ],
+      "useFor": "叙事 / 作品集 / 历史回顾：深邃哑光展墙上的 2.5D 嵌套斜面画框，单轴缓慢推进。",
+      "palette": {
+        "bg": "#5C1010",
+        "surface": "#3D0A0A",
+        "ink": "#F6F1E7",
+        "muted": "#C9B9A6",
+        "accent": "#E8D5B5",
+        "accent2": "#1D1E22",
+        "accent3": "#8C1D1D"
+      },
+      "type": {
+        "heading": "Playfair Display",
+        "body": "Noto Serif CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 68,
+        "keywordPx": 96,
+        "weight": 600,
+        "tracking": "0.14em"
+      },
+      "layout": {
+        "density": 0.28,
+        "focus": "嵌套 2.5D 斜面画框居中，底部宽字距衬线展签",
+        "safeArea": "上 110 / 下 150 / 左右 140"
+      },
+      "motion": {
+        "in": "缓慢单轴 Z 推进，穿越多层嵌套画框",
+        "enter": "展签 420ms 淡入并微上浮",
+        "camera": "恒速或缓入缓出 Z push-in（无横向晃动）",
+        "motifs": [
+          "嵌套斜面画框",
+          "哑光深红/炭灰展墙",
+          "衬线展签牌"
+        ]
+      },
+      "post": {
+        "bloom": 0.12,
+        "grain": 0.03,
+        "vignette": 0.28,
+        "chroma": 0
+      },
+      "transitions": [
+        "C",
+        "E",
+        "K"
+      ],
+      "audio": {
+        "bpm": 78,
+        "instruments": [
+          "strings",
+          "piano",
+          "room-ambience"
+        ],
+        "chords": [
+          "Dm9",
+          "Bbmaj7",
+          "A7"
+        ]
+      },
+      "plan": [
+        "展墙使用深红 #5C1010 或炭灰哑光纹理",
+        "嵌套画框至少 2 层，外框带斜面阴影增强 2.5D 纵深",
+        "展签采用宽字距衬线体，克制留白"
+      ],
+      "promptTail": "美术馆深红哑光展墙，2.5D 嵌套斜面画框，单轴缓慢 Z 推进，宽字距衬线展签",
+      "forbid": [
+        "高频闪烁",
+        "高饱和荧光色",
+        "无序旋转"
+      ],
+      "source": "Round 2 · AI Reference Video Distillation"
+    },
+    {
+      "id": "cyber-astrolabe-gothic",
+      "no": "23",
+      "name": "赛博星盘哥特",
+      "en": "Cyber Astrolabe Gothic",
+      "aliases": [
+        "星盘",
+        "玫瑰窗",
+        "时钟",
+        "哥特赛博",
+        "astrolabe",
+        "rose-window"
+      ],
+      "useFor": "史诗感 / 技术美学 / 高潮段落：中央径向星盘刻度表盘 + 高反差黑白拼贴 + 单一锁定辅色。",
+      "palette": {
+        "bg": "#0A0A0D",
+        "surface": "#16161B",
+        "ink": "#F5F5F7",
+        "muted": "#8A8A96",
+        "accent": "#2B6CFF",
+        "accent2": "#C81420",
+        "accent3": "#FFFFFF"
+      },
+      "type": {
+        "heading": "Inter",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 80,
+        "keywordPx": 130,
+        "weight": 800,
+        "tracking": "0.08em"
+      },
+      "layout": {
+        "density": 0.48,
+        "focus": "中央径向表盘（星盘 / 齿轮 / 玫瑰窗）锁定画面几何中心",
+        "safeArea": "上 90 / 下 120 / 左右 90"
+      },
+      "motion": {
+        "in": "外环与内环反向差速旋转，节点按拍点对齐",
+        "enter": "径向指针扫过触发高反差黑白拼贴显露",
+        "camera": "围绕表盘中心做轻微极坐标缩放与对齐旋转",
+        "motifs": [
+          "径向星盘表盘",
+          "高反差黑白拼贴",
+          "单色锁定光弧"
+        ]
+      },
+      "post": {
+        "bloom": 0.22,
+        "grain": 0.03,
+        "vignette": 0.25,
+        "chroma": 0.05
+      },
+      "transitions": [
+        "I",
+        "K",
+        "L"
+      ],
+      "audio": {
+        "bpm": 116,
+        "instruments": [
+          "bell",
+          "brass",
+          "tick-perc"
+        ],
+        "chords": [
+          "Cm",
+          "Abmaj7",
+          "G7"
+        ]
+      },
+      "plan": [
+        "中央星盘/表盘占据核心视觉焦点并锁定屏幕中心锚点",
+        "黑白拼贴保持高反差，全片只锁定一种辅色（#2B6CFF 或 #C81420）",
+        "转场优先通过表盘指针或锚点角度衔接 (aeAnchorMatchCut)"
+      ],
+      "promptTail": "中央径向星盘玫瑰窗，高反差黑白拼贴，单一锁定钴蓝或绯红辅色，精密齿轮旋转",
+      "forbid": [
+        "双强调色同时抢镜",
+        "低对比发灰",
+        "偏离中心锚点"
+      ],
+      "source": "Round 2 · AI Reference Video Distillation"
+    },
+    {
+      "id": "pastel-scrapbook-amv",
+      "no": "24",
+      "name": "粉彩手账拼贴 AMV",
+      "en": "Pastel Scrapbook AMV",
+      "aliases": [
+        "手账",
+        "拼贴",
+        "撕纸",
+        "马卡龙",
+        "scrapbook",
+        "amv",
+        "那道光芒"
+      ],
+      "useFor": "轻快叙事 / 角色应援 / 青春混剪：天蓝+万寿菊暖橙撞色、方格底纸、撕纸条遮罩与双语胶囊标签。",
+      "palette": {
+        "bg": "#F9FBFF",
+        "surface": "#EEF4FF",
+        "ink": "#1C2434",
+        "muted": "#6B7A90",
+        "accent": "#6EA8FF",
+        "accent2": "#F49D37",
+        "accent3": "#FFFFFF"
+      },
+      "type": {
+        "heading": "Inter",
+        "body": "Noto Sans CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 86,
+        "keywordPx": 132,
+        "weight": 800,
+        "tracking": "-0.01em"
+      },
+      "layout": {
+        "density": 0.46,
+        "focus": "方格底纸 + 撕纸条蒙版 + 环绕 RGBA 抠图角色的双语胶囊标签",
+        "safeArea": "上 80 / 下 120 / 左右 80"
+      },
+      "motion": {
+        "in": "撕纸胶带水平贴入 + 胶囊标签轻盈轨道环绕",
+        "enter": "重复壁纸贴片平铺漂移，角色弹入",
+        "camera": "微摇轻推，明快手账节奏",
+        "motifs": [
+          "方格底纸",
+          "撕纸条遮罩",
+          "重复壁纸贴片",
+          "双语胶囊标签"
+        ]
+      },
+      "post": {
+        "bloom": 0.08,
+        "grain": 0.02,
+        "vignette": 0,
+        "chroma": 0
+      },
+      "transitions": [
+        "B",
+        "L",
+        "K"
+      ],
+      "audio": {
+        "bpm": 128,
+        "instruments": [
+          "bell",
+          "pluck",
+          "acoustic-guitar"
+        ],
+        "chords": [
+          "Gmaj7",
+          "Em7",
+          "Cmaj7"
+        ]
+      },
+      "plan": [
+        "底纸为 #F9FBFF 细方格纸，主撞色锁定天蓝 #6EA8FF + 万寿菊 #F49D37",
+        "使用撕纸锯齿 strip mask 承接歌词条或副视觉片段",
+        "双语胶囊标签围绕 RGBA 抠图角色排列并保持清晰边距"
+      ],
+      "promptTail": "粉彩手账方格纸，天蓝与万寿菊暖橙，撕纸条蒙版，双语胶囊标签环绕抠图角色",
+      "forbid": [
+        "重黑暗角",
+        "霓虹紫青",
+        "粗糙未抠边白框"
+      ],
+      "source": "Round 3 · Drive Reference Video (05 那道光芒)"
+    },
+    {
+      "id": "noir-magenta-lyric",
+      "no": "25",
+      "name": "暗黑洋红狭缝歌词",
+      "en": "Noir Magenta Lyric",
+      "aliases": [
+        "暗黑洋红",
+        "狭缝",
+        "明朝体",
+        "24fps",
+        "noir-magenta",
+        "is-this-lovely"
+      ],
+      "useFor": "情绪歌词 PV / 艺术短片：哑光黑曜石暗场、明朝衬线字、洋红花卉/抠图点缀与狭缝竖窗揭示。",
+      "fps": 24,
+      "supportedFps": [
+        24,
+        30,
+        60
+      ],
+      "palette": {
+        "bg": "#070609",
+        "surface": "#120E16",
+        "ink": "#F6F2F4",
+        "muted": "#8A7D86",
+        "accent": "#D80D58",
+        "accent2": "#FFFFFF",
+        "accent3": "#26101B"
+      },
+      "type": {
+        "heading": "Shippori Mincho",
+        "body": "Noto Serif CJK SC",
+        "mono": "JetBrains Mono",
+        "headingPx": 78,
+        "keywordPx": 116,
+        "weight": 600,
+        "tracking": "0.12em"
+      },
+      "layout": {
+        "density": 0.3,
+        "focus": "大面积负空间 + 狭缝竖窗揭示 + 洋红高反差花卉/抠图主体",
+        "safeArea": "上 100 / 下 140 / 左右 120"
+      },
+      "motion": {
+        "in": "24fps 胶片节奏，竖向狭缝遮罩缓开揭示画面",
+        "enter": "明朝体歌词克制淡入并保留呼吸负空间",
+        "camera": "极慢稳健推进，拒绝高频晃动",
+        "motifs": [
+          "狭缝竖窗揭示",
+          "洋红花卉/抠图",
+          "明朝衬线歌词",
+          "大面积负空间"
+        ]
+      },
+      "post": {
+        "bloom": 0.16,
+        "grain": 0.04,
+        "vignette": 0.28,
+        "chroma": 0.03
+      },
+      "transitions": [
+        "C",
+        "E",
+        "L"
+      ],
+      "audio": {
+        "bpm": 92,
+        "instruments": [
+          "piano",
+          "strings",
+          "vinyl-noise"
+        ],
+        "chords": [
+          "Fm9",
+          "Dbmaj7",
+          "C7"
+        ]
+      },
+      "plan": [
+        "默认采用 24fps 电影帧率 cadence",
+        "主背景锁死 #070609 哑光黑曜石，单色强调洋红 #D80D58",
+        "歌词与狭缝竖窗边缘、标注胶囊保持严格负空间安全距离"
+      ],
+      "promptTail": "24fps 哑光黑曜石暗场，明朝衬线歌词，洋红花卉点缀，狭缝竖窗揭示，极简负空间",
+      "forbid": [
+        "高密度满屏元素",
+        "刺眼白闪",
+        "歌词贴边裁切"
+      ],
+      "source": "Round 3 · Drive Reference Video (08 Is this lovely_)"
+    }
+  ]
+}

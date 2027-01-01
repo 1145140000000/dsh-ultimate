@@ -184,7 +184,22 @@ export function createPanelExecutionAdapter({ effectcraftJobs, computeExecutor, 
     },
     executeCompute,
     async describePanel(panelId) {
-      if (WIRED_PANELS[panelId]) return { ok: true, panelId, backend: 'effectcraft', operation: 'render', category: WIRED_PANELS[panelId].category }
+      if (WIRED_PANELS[panelId]) {
+        return {
+          ok: true,
+          panelId,
+          backend: 'effectcraft',
+          operation: 'render',
+          category: WIRED_PANELS[panelId].category,
+          capability: {
+            status: 'available',
+            reason: null,
+            module: null,
+            entry: null,
+          },
+        }
+      }
+    
       return compute.describe(panelId)
     },
     /** Round 79: schema-driven form model for a panel. */

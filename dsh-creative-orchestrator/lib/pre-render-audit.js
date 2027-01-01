@@ -691,7 +691,7 @@ export function evaluateTextReadabilityAndClipping(textItems = [], { minFontPx =
 
 /**
  * Self-contained 4px/8px spatial-scale & safe-area layout audit for video cards.
- * Aligned with dsh-svg-motion/design-system.js SPACING_TOKENS_PX (Carbon/Atlassian).
+ * Aligned with modules/svg-motion/design-system.js SPACING_TOKENS_PX (Carbon/Atlassian).
  */
 export function evaluateSpacingTokenAudit(elements = [], {
   width = 1920,

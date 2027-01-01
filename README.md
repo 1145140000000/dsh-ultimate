@@ -4,7 +4,7 @@
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](https://nodejs.org/)
 [![CI](https://github.com/1145140000000/dsh-ultimate/actions/workflows/ci.yml/badge.svg)](https://github.com/1145140000000/dsh-ultimate/actions/workflows/ci.yml)
 
-DSH Ultimate 是面向 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/dsh) 的插件套件，为宿主中的模型提供代码驱动的动效、视频与音频编排工具。纯 Node.js ESM，无强制构建步骤。
+DSH Ultimate 3.0.0 是面向 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/dsh) 的**单包插件**（`dsh-ultimate-creative-orchestrator`），为宿主中的模型提供代码驱动的动效、视频与音频编排工具。参考视频蒸馏（atomstudy）与动效技能/预设（svg-motion）是包内内置模块（`dsh-creative-orchestrator/modules/{atomstudy,svg-motion}`），由主包 `apply` 统一装配，**不要单独安装**。纯 Node.js ESM，无强制构建步骤。
 
 ## 部署
 
@@ -21,24 +21,38 @@ git clone https://github.com/1145140000000/dsh-ultimate.git
 cd dsh-ultimate
 
 REPO="$PWD"
+# 只装这一个包（atomstudy / svg-motion 已内置，不要再装旧独立包）
 dsh plugin --profile web add "file:$REPO/dsh-creative-orchestrator"
-dsh plugin --profile web add "file:$REPO/dsh-svg-motion"
-dsh plugin --profile web add "file:$REPO/dsh-atomstudy"
 # 可选：音频引擎独立包
 dsh plugin --profile web add "file:$REPO/engine/dsh-audio-engine"
 ```
 
-也可以在 DSH Web UI 的插件管理器中按本地目录依次安装上述包。
+也可以在 DSH Web UI 的插件管理器中按本地目录安装 `dsh-creative-orchestrator` 这一个包。
 
 ### 配置
 
-检查 profile 的 `cordis.patch.yml` 是否已合并三个插件的 `- insert:` 条目。若未合并，将以下文件中的 `- insert:` 段复制到 profile 的 `cordis.patch.yml`（不要覆盖已有配置）：
+检查 profile 的 `cordis.patch.yml` 是否已有本插件的一条 `- insert:` 条目（`id: dsh-creative-orchestrator`）。若没有，将 `dsh-creative-orchestrator/cordis.patch.yml` 中的 `- insert:` 段复制到 profile 的 `cordis.patch.yml`（不要覆盖已有配置）。profile 里只应有这一行，不要再加 `dsh-atomstudy` / `dsh-svg-motion` 行。
 
-- `dsh-creative-orchestrator/cordis.patch.yml`
-- `dsh-svg-motion/cordis.patch.yml`
-- `dsh-atomstudy/cordis.patch.yml`
+本包（含内置模块）通过 `peerDependencies` 依赖宿主的 `@deepseek-ai/schemastery`（`>=3.19.0 <4.0.0`）。若激活时报找不到该模块，将宿主自带的包链接到 profile，方法见 [docs/INSTALL.md](./docs/INSTALL.md)。
 
-`dsh-svg-motion` 与 `dsh-atomstudy` 通过 `peerDependencies` 依赖宿主的 `@deepseek-ai/schemastery`（`>=3.19.0 <4.0.0`）。若激活时报找不到该模块，将宿主自带的包链接到 profile，方法见 [docs/INSTALL.md](./docs/INSTALL.md)。
+### 环境变量
+
+可选环境变量（在进程环境中设置，不要把 token 值写进仓库）：
+
+| 变量 | 用途 |
+| --- | --- |
+| `SEE_THROUGH_DIR` | See Through 桥接的外部仓库目录 |
+| `SEE_THROUGH_PYTHON` | See Through 桥接使用的 Python 可执行文件 |
+| `GH_TOKEN` | GitHub 更新检查/下载使用的 token（也认 `DSH_ULTIMATE_GITHUB_TOKEN`、`GITHUB_TOKEN`） |
+
+### 从旧三包布局升级（实机）
+
+旧版本装过 `dsh-ultimate-atomstudy` / `dsh-ultimate-svg-motion` 独立包的，按顺序处理：
+
+1. 卸载旧独立包：`dsh plugin --profile web remove dsh-ultimate-atomstudy`、`dsh plugin --profile web remove dsh-ultimate-svg-motion`（或在 Web UI 插件管理器中移除）。
+2. 编辑 profile 的 `cordis.patch.yml`，删掉 `id: dsh-atomstudy` 与 `id: dsh-svg-motion` 两条 `- insert:` 条目，只留 `id: dsh-creative-orchestrator` 一条。
+3. 安装/刷新单包：`dsh plugin --profile web add "file:$REPO/dsh-creative-orchestrator"`。
+4. 重启宿主后验证（见下）：`--dump-config` 里只剩一行 `dsh-ultimate-creative-orchestrator`；工具面 studio/full 共 303 个（主包 279 + atomstudy 9 + svg-motion 15）。
 
 ### 重启与验证
 
@@ -62,10 +76,10 @@ node examples/quickstart-check.mjs
 
 ### 工具模式
 
-主包注册 279 个工具，分两种暴露模式：
+单包注册 303 个工具（主包 279 + 内置 atomstudy 模块 9 + 内置 svg-motion 模块 15，含蒸馏 3 个），分两种暴露模式：
 
-- `guided`（默认）：只暴露 9 个入口，质量门禁 fail-closed，适合直接让模型执行任务。
-- `studio`：暴露全部 279 个工具，适合需要细粒度控制的场景，上下文占用更高。
+- `guided`（默认）：注册 11 个（主包核心 8 + atomstudy 1 + svg-motion 2），质量门禁 fail-closed，适合直接让模型执行任务。
+- `studio`：暴露全部 303 个工具，适合需要细粒度控制的场景，上下文占用更高。
 
 渲染后端包括 Canvas2D、SVG、Three.js、Chromium 逐帧截取、Blender；Linux 上可接 [EffectCraft](https://github.com/storytold/effectcraft) 作为 AE 风格效果的后端。音频工具覆盖节拍分析、响度标准化（两遍 EBU R128）与程序化合成。验收环节对成片做全时长像素审计（黑场、冻结帧、素材来源、抠图检查），不通过则打回。
 
@@ -83,6 +97,12 @@ node dsh-creative-orchestrator/bin/dsh-studio.mjs render --html scene.html --out
 ```
 
 完整子命令：`capabilities`、`doctor`、`bootstrap`、`plan`、`compose`、`audit`、`audit-reel`、`audit-stage`、`pace-review`、`rehearse-script`、`verify-manifest`、`recover-jobs`、`export-capture-plan`、`capture-stage`、`produce-reel`、`scaffold-stage`、`report-run`、`render`、`quick-mv`、`workflow`、`inspect-frame`。
+
+### 场景模板与部署布局
+
+场景组件库内置 26 个场景模板（可复用的构图与制作结构）与 4 个 master 模板。26 是场景模板数量，不是视觉风格数量；选模板作起点，再按制作需要配置内容与视觉处理。
+
+部署布局支持 `installed-package`（按插件包结构安装，运行时、lib 与 UI 资源保持在预期路径）。`doctor` 报告 `threeBundled=false`：Three.js 不随包离线内置，需要时经 bootstrap 拉取到 `assets/libs` 或安装 npm 包 `three`。
 
 ### 工作台
 
@@ -102,11 +122,11 @@ npm test
 
 ## 包结构
 
-| 包 | 说明 |
+| 包 / 模块 | 说明 |
 | --- | --- |
-| `dsh-creative-orchestrator` | 主包：279 个工具（分镜、时间线、渲染、音频、质检）、工作台、`dsh-studio` CLI |
-| `dsh-svg-motion` | 动效技能注入、风格/转场/节奏预设 |
-| `dsh-atomstudy` | 参考视频拆解：抽帧、节奏与色板分析、风格蒸馏 |
+| `dsh-creative-orchestrator`（唯一安装包） | 303 个工具（分镜、时间线、渲染、音频、质检）、工作台（含 Creative Studio 设置页）、`dsh-studio` CLI |
+| `dsh-creative-orchestrator/modules/svg-motion`（内置模块） | 动效技能注入、风格/转场/节奏预设，15 个工具 |
+| `dsh-creative-orchestrator/modules/atomstudy`（内置模块） | 参考视频拆解：抽帧、节奏与色板分析、风格蒸馏，10 个工具 |
 | `engine/dsh-audio-engine` | 音频节拍与特征分析（独立包，可选） |
 
 ## 文档

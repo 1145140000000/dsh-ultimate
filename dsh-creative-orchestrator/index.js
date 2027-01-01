@@ -97,6 +97,8 @@ import { fetchPublicAssetToMediaRoot } from './lib/asset-fetcher.js'
 import { registerCreationToolchainTools } from './lib/creation-toolchain-tool.js'
 import { planAssetAcquisition, acquireAsset, deriveAssetLayers, searchFreeStock, buildGeminiImageRequest, parseGeminiImageResponse } from './lib/asset-generation-pipeline.js'
 import { guardedFetchAdapter } from './lib/egress-guard.js'
+import { apply as applyAtomstudyModule } from './modules/atomstudy/index.js'
+import { apply as applySvgMotionModule } from './modules/svg-motion/index.js'
 const DEFAULT_ASSET_FETCH = guardedFetchAdapter({ purpose: 'creative-asset-acquire', timeoutMs: 30000, maxBodyBytes: 25 * 1024 * 1024 })
 import { createMediaSourceRegistry, validateAudioSourcePlugin, extractAudioWithYtDlp } from './lib/media-sources.js'
 import { buildColabEntryManifest } from './lib/colab-entry.js'
@@ -817,6 +819,13 @@ export function apply(ctx, config={}) {
       lifecycle.addDisposer(() => { for (const d of disposers) d() })
     })
   }
+  // 内置模块：atomstudy / svg-motion 已并入创意工作坊，单包单入口统一装配。
+  const moduleLifecycles = []
+  for (const [label, applyModule, sub] of [['atomstudy', applyAtomstudyModule, activeConfig.atomstudy], ['svg-motion', applySvgMotionModule, activeConfig.svgMotion]]) {
+    try { moduleLifecycles.push(applyModule(ctx, { pipelineMode, ...(sub && typeof sub === 'object' ? sub : {}) })) }
+    catch (err) { ctx.logger?.error?.(`[creative-orchestrator] builtin module ${label} failed: ${err?.message || err}`) }
+  }
+  lifecycle.addDisposer(() => { for (const m of moduleLifecycles) { try { m?.dispose?.() } catch {} } })
   ctx.logger?.info?.(`[creative-orchestrator] ready (${toolsToRegister.length} tools; surface=${toolSurface}); dataRoot=${root}`)
   const api = { registered: true, integrity, store, tools: publicTools, config: activeConfig, dynamicConfig, lifecycle, ready, webUiReady, getWebUiStatus, getToolRegistrationReport, buildToolIdentityTable: () => registrationTracker.buildToolIdentityTable(), setSessionVisibility: (obs) => registrationTracker.setSessionVisibility(obs), registerRenderer, registerRenderResource, renderScheduler, rendererRegistry, registerToolAdapter, dispatcher, externalProviders, registerExternalSecretProvider, createWorker, createDashboardBridge, panelExecution: panelExec, updater, getWorkersStatus: () => [...workers.values()].map(worker => worker.status), dispose: () => lifecycle.dispose() }
   if (ctx && typeof ctx === "object") {
