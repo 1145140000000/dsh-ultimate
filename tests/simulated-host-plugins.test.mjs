@@ -160,7 +160,7 @@ test('Simulated Host: dsh-aipj-preset hot-updates prompt orders/flags, tools, an
 })
 
 test('Simulated Host: dsh-atomstudy hot-updates masterEnabled, skillOrder, tool configs, and WebUI routes', async () => {
-  const { apply } = await import('../dsh-atomstudy/index.js')
+  const { apply } = await import('../dsh-creative-orchestrator/modules/atomstudy/index.js')
   const ctx = createSimHostCtx()
 
   const masterEnabled = volatileCell(true)
@@ -185,7 +185,6 @@ test('Simulated Host: dsh-atomstudy hot-updates masterEnabled, skillOrder, tool 
     'atomstudy_skill_pack',
     'atomstudy_review',
     'atomstudy_tunnel',
-    'atomstudy_credentials',
     'atomstudy_open',
     'atomstudy_moodreel_distill',
     'atomstudy_moodreel_compare',
@@ -223,7 +222,7 @@ test('Simulated Host: dsh-atomstudy hot-updates masterEnabled, skillOrder, tool 
 })
 
 test('Simulated Host: dsh-svg-motion hot-updates canvas, stylePreset, skillOrder, and tool toggles', async () => {
-  const { apply } = await import('../dsh-svg-motion/index.js')
+  const { apply } = await import('../dsh-creative-orchestrator/modules/svg-motion/index.js')
   const ctx = createSimHostCtx()
 
   const masterEnabled = volatileCell(true)

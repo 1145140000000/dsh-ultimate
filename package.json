@@ -28,11 +28,11 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --loader ./tests/helpers/mock-schemastery-loader.mjs --test tests/*.test.mjs && npm --prefix dsh-creative-orchestrator test && npm --prefix dsh-svg-motion test && npm --prefix dsh-atomstudy test && if [ -f dsh-aipj-preset/package.json ]; then npm --prefix dsh-aipj-preset test; else echo \"[skip] optional dsh-aipj-preset not present\"; fi",
+    "test": "node scripts/run-test-suites.mjs",
     "test:host-sim": "node --loader ./tests/helpers/mock-schemastery-loader.mjs --test tests/*.test.mjs",
-    "test:orchestrator": "npm --prefix dsh-creative-orchestrator test",
+    "test:orchestrator": "node dsh-creative-orchestrator/scripts/run-test-shards.mjs",
     "test:eval": "if [ -f dsh-aipj-preset/package.json ]; then npm --prefix dsh-aipj-preset run test:eval; else echo \"[skip] optional dsh-aipj-preset not present\"; fi",
-    "check": "node scripts/verify-release.mjs --check-only",
-    "package:verify": "node scripts/verify-release.mjs"
+    "check": "node --experimental-vm-modules scripts/verify-release.mjs --check-only",
+    "package:verify": "node --experimental-vm-modules scripts/verify-release.mjs"
   }
 }
