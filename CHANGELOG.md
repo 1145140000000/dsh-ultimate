@@ -2,6 +2,13 @@
 
 本项目的格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased] - 两模块合并与 ae1-ae22 / GPT r1-r68（2027-01-01）
+
+- atomstudy、svg-motion 并入 dsh-creative-orchestrator/modules/，删除独立包与独立入口，单包 303 唯一工具（279+9+15），各模块独立配置分区与配置 UI；微信/QQ/Discord/iMessage 聊天变体改社交软件界面。
+- 前端 ae1-ae22：AE 动效机制真用上主界面与 8 页、dashboard 拆分（主文件约 304KB、首屏关键资源约 1.16MB）、聊天六变体差异化、降动效三源一致；build 20270101-ae22。
+- 后端 GPT r1-r68：静态白名单 22 件、verify 提速与四阶段、3282 测试迁移新真源、reporter 终态口径、全量 3769 文件全绿（INCOMPLETE=0）、panel catalog total 3388 与 capability 真判定、route 静态缓存（热 p50 248ms）。
+- 攒批推送 GitHub 19 批 3652 文本文件 + 删除旧两包 115 文件；ci.yml 未推（手动贴新版），aipj 0。遗留：atomstudy 两张图片待网页上传到 modules/atomstudy/assets/ 后删旧 assets，release.yml 待手动同步。
+
 ## [Unreleased] - 后端三门禁（GPT 后端循环 2026-12-30）
 
 - Round 113 后端能力方向（2026-12-31，topology summary 接 dashboard 证据面板+缓存统计接 history 导出+loud 余量接 CSV 导出列）：panel-execution-adapter 新增 topologyDifferentialSummary(parties)（与 evidence-gate portable_topology_differential_summary 同一 summarizeTopologyDifferential，coordinator/portable/oracle verifier report 或预投影字段，非对象 loud），WebUI 新增 action=topology-differential-summary，dashboard 新增「Topology 差分证据」面板（#topologyEvidencePanel，三方 JSON 输入+差分摘要按钮，纯 DOM textContent 深色变量双镜像字节一致，缺席不读作 clean、无多数投票文案明示）；historyExport 载荷新增 thumbnailCache 统计（size/maxEntries/totalBytes/hits/misses/hitRate/evictions/clears/jobIds，导出时刻点读）与逐 job thumbnailCached 标记，JSON 字符串同带；formatQuotaAlertReadReceiptExport CSV 追加 rolling loud 余量列（rollingLoudThreshold/rollingLoudThresholdTier/rollingMinLoudHeadroom/rollingTrailingOverThreshold/rollingWindowsToThresholdAlert/rollingThresholdAlert，每行同趋势值，无滚动趋势/线关闭时列在值空诚实，旧列保持前导顺序），顺更新 v2300 CSV 表头断言。定向 v2689 新增 4 项全过（+v2688/v2687/v2300 同跑过）；全套 concurrency=2 5583/5592，9 败为既有 8（R17-4 index 体积、素材管线出口清单 v395/11.5/R14、v494/v503/v964/v965 前端面板顺序）+v2300 表头断言（已更新单独复跑 7/7，日志 dsh-refs/v2689-full.log）；清单 3720 文件 digest d140e972…；备份 dsh-round113-evidence-panel-export-cache-csv-headroom-20261231.zip goals/files 单份，aipj 0。偏差：GPT 通道未用本地同规格；证据面板需手动粘贴三方 report JSON（未自动拉取 verifier 结果）；缓存统计为导出时刻点读、不证明预览仍可分发（门禁仍实扫）；CSV 余量列为趋势级汇总、非逐回执值。未推送攒批、ci.yml 未碰。下一段 Round 114：证据面板自动拉取最近 verifier topology 摘要（一键填充三方）+history 导出缓存统计接 CSV/清单文件，loud 余量列接 dashboard 回执表同列展示。
