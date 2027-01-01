@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import vm from 'node:vm'
+import { readCssSource, extractOrderedCssRange, locateCssMarkersAcrossFiles, loadDataShardRuntime, getDataShardFunction, loadCoreModuleRuntime, panelTemplateOrder } from './helpers/source-adapters.mjs'
 import { fileURLToPath } from 'node:url'
 
 import {
@@ -17,6 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
 const dashA = path.join(rootDir, 'dsh-creative-orchestrator/ui/production-dashboard.html')
 const dashB = path.join(rootDir, 'ui/production-dashboard.html')
+const orchRoot = path.join(rootDir, 'dsh-creative-orchestrator')
 
 function createMockElement(tag, id = '') {
   return {
@@ -87,34 +88,27 @@ function run() {
     const htmlA = fs.readFileSync(dashA, 'utf8')
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB)
-    const cssIdx = htmlA.indexOf('/* v3.0.891 ')
-    const prevCssIdx = htmlA.indexOf('/* v3.0.890 ')
-    assert.ok(cssIdx !== -1 && prevCssIdx !== -1 && cssIdx < prevCssIdx, 'CSS marker order')
-    const css = htmlA.slice(cssIdx, prevCssIdx)
+    const cssSource = readCssSource('ui/dsh-styles-panels.css', { root: orchRoot })
+    const css = extractOrderedCssRange(cssSource, { startMarker: '/* v3.0.891 ', endMarker: '/* v3.0.890 ', label: 'v1265-dit-workflow-plan.test.mjs CSS' })
     assert.ok(css.includes('var(--surface-solid)') && css.includes('var(--ink)') && css.includes('var(--ink2)') && !css.includes('#ffffff'))
     assert.ok(!css.includes('linear-gradient'))
-    const p = htmlA.indexOf('id="ditWorkflowPlanPanel"')
-    const prev = htmlA.indexOf('id="dataManagementPlanPanel"')
-    assert.ok(p !== -1 && prev !== -1 && p < prev, 'panel order')
-    const anchor = htmlA.indexOf("document.getElementById('ditWorkflowPlanPanel')")
-    assert.ok(anchor !== -1)
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const body = htmlA.slice(scriptStart, scriptEnd)
+    const panelPosition = panelTemplateOrder('ditWorkflowPlanPanel', { uiDir: path.join(orchRoot, 'ui') })
+    const previousPosition = panelTemplateOrder('dataManagementPlanPanel', { uiDir: path.join(orchRoot, 'ui') })
+    assert.ok(panelPosition < previousPosition, 'panel order')
+    const shardSource = fs.readFileSync(path.join(orchRoot, 'ui/dsh-data-shard-1.js'), 'utf8')
+    const registrationStart = shardSource.indexOf('reg("ditWorkflowPlanPanel"')
+    assert.notEqual(registrationStart, -1, 'panel registration missing')
+    const nextRegistration = shardSource.indexOf('\n  reg(', registrationStart + 1)
+    const body = shardSource.slice(registrationStart, nextRegistration === -1 ? shardSource.length : nextRegistration)
     assert.ok(!body.includes('innerHTML'))
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.)/.test(body))
   })
 
   t('mock DOM smoke test', () => {
-    const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('ditWorkflowPlanPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadDataShardRuntime({ shardId: 1, shardPath: 'ui/dsh-data-shard-1.js', root: orchRoot, createSandbox: () => ({ document: mockDoc, window: {} }), filename: 'dsh-data-shard-1.js' })
+    const renderFn = getDataShardFunction(runtime, { panelId: 'ditWorkflowPlanPanel', functionName: 'renderDitWorkflowPlanPanel' })
+    const sandbox = { window: { renderDitWorkflowPlanPanel: renderFn } }
     assert.equal(typeof sandbox.window.renderDitWorkflowPlanPanel, 'function')
     const snap = buildDitWorkflowPlanSnapshot({ coverageRatio: 0.1, errorRatio: 0.9 })
     const res = sandbox.window.renderDitWorkflowPlanPanel(snap)

@@ -8,6 +8,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r93-'))
@@ -106,7 +107,7 @@ await t('adapter + webui + dashboard wiring, dual mirror', async () => {
     'data-render-history-backup-quota-view',
     'data-render-history-backup-usage-trend-export-',
     'history-backup-quota-view', 'history-backup-usage-trend-export',
-    '隔离不参与自动配额清理']) assert.ok(html.includes(needle), needle)
+    '隔离不参与自动配额清理']) assert.ok(core.includes(needle), needle)
   assert.equal(html, htmlB)
 })
 

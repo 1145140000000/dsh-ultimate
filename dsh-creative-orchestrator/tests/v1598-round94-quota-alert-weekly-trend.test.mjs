@@ -9,6 +9,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 
@@ -121,7 +122,7 @@ await t('webui + dashboard wiring, dual mirror', async () => {
   for (const needle of ['配额告警', '导出周趋势 CSV', '导出周趋势 JSON',
     "granularity === 'week' ? '-weekly' : ''",
     "trendExportBtn('csv', '导出周趋势 CSV', 'week')",
-    "granularity: granularity || 'day'"]) assert.ok(html.includes(needle), needle)
+    "granularity: granularity || 'day'"]) assert.ok(core.includes(needle), needle)
   assert.equal(html, htmlB)
 })
 
