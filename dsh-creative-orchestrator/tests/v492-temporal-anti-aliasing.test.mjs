@@ -13,6 +13,7 @@ import {
   validateTemporalAntiAliasing,
   buildTaaSnapshot,
 } from '../lib/temporal-anti-aliasing.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -184,26 +185,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c169 = htmlA.indexOf('/* v3.0.169 temporal-anti-aliasing */')
-    const c168 = htmlA.indexOf('/* v3.0.168 lod-hlod-impostor */')
-    assert.ok(c169 !== -1 && c168 !== -1 && c169 < c168, 'v169 CSS marker must precede v168')
-    const cssSlice = htmlA.slice(c169, c168)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.169 temporal-anti-aliasing */',
+      '/* v3.0.168 lod-hlod-impostor */',
+      { root: path.resolve(__dirname, '..'), label: 'v492-temporal-anti-aliasing.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v169 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p169 = htmlA.indexOf('id="taaPanel"')
-    const p168 = htmlA.indexOf('id="lodHlodPanel"')
-    assert.ok(p169 !== -1 && p168 !== -1 && p169 < p168, '#taaPanel must precede #lodHlodPanel')
+    const p169 = panelTemplateOrder('taaPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p168 = panelTemplateOrder('lodHlodPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p169 < p168, '#taaPanel must precede #lodHlodPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('taaPanel')")
-    assert.ok(anchor !== -1, 'script must reference #taaPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'taaPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('taaPanel')"), 'missing taaPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -211,15 +209,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderTaaPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('taaPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'taaPanel'))
+    assert.ok(code.includes("document.getElementById('taaPanel')"), 'missing taaPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'taaPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderTaaPanel, 'function')
 
     const snap = buildTaaSnapshot({

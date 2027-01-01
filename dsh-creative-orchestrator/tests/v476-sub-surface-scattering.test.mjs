@@ -13,6 +13,7 @@ import {
   validateSubSurfaceScattering,
   buildSubSurfaceSnapshot,
 } from '../lib/sub-surface-scattering.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -171,39 +172,30 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c153 = htmlA.indexOf('/* v3.0.153 sub-surface-scattering */')
-    const c135 = htmlA.indexOf('/* v3.0.135 skeleton-lock-redraw-pipeline */')
-    assert.ok(c153 !== -1 && c135 !== -1 && c153 < c135, 'v153 CSS marker must precede v135')
-    const cssSlice = htmlA.slice(c153, c135)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.153 sub-surface-scattering */',
+      '/* v3.0.135 skeleton-lock-redraw-pipeline */',
+      { root: path.resolve(__dirname, '..'), label: 'v476-sub-surface-scattering.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v153 CSS must not use gradients')
 
-    const p153 = htmlA.indexOf('id="subSurfacePanel"')
-    const p135 = htmlA.indexOf('id="skeletonRedrawPanel"')
-    assert.ok(p153 !== -1 && p135 !== -1 && p153 < p135, '#subSurfacePanel must precede #skeletonRedrawPanel')
+    const p153 = panelTemplateOrder('subSurfacePanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p135 = panelTemplateOrder('skeletonRedrawPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p153 < p135, '#subSurfacePanel must precede #skeletonRedrawPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('subSurfacePanel')")
-    assert.ok(anchor !== -1, 'script must reference #subSurfacePanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'subSurfacePanel'))
+    assert.ok(scriptBody.includes("document.getElementById('subSurfacePanel')"), 'script must reference #subSurfacePanel')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
   })
 
   t('mock DOM smoke test for window.renderSubSurfacePanel', () => {
-    const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('subSurfacePanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
-
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'subSurfacePanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderSubSurfacePanel, 'function')
 
     const snap = buildSubSurfaceSnapshot({ preset: 'skin1', weight: 0.5, inwardNormals: true })

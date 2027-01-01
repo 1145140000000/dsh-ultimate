@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -62,7 +63,7 @@ test('v384: SFX library, M1/M2/M3 anchors, gain cap, and validation rules', asyn
   assert.equal(validateSfxEntry({ id: 'bad3', syncPointSec: 0.01, durationSec: 0.2, useWhen: ['x'], avoidWhen: [], recipe: { gain: 1.5 } }).ok, false)
 })
 
-test('v384: Karplus-Strong synthesis stays bounded, deterministic, and scale/chord helpers work', () => {
+test('v384: Karplus-Strong synthesis stays bounded, deterministic, and scale/chord helpers work', async () => {
   const maj = getScaleFrequencies(261.63, 'major')
   assert.equal(maj.length, 7)
   assert.ok(maj[0] < maj[4] && maj[4] < maj[6])
@@ -83,7 +84,7 @@ test('v384: Karplus-Strong synthesis stays bounded, deterministic, and scale/cho
   assert.equal(fb.reason, 'audio-context-unavailable')
 })
 
-test('v384: loudness gate reports pass / fail / not_evaluated honestly', () => {
+test('v384: loudness gate reports pass / fail / not_evaluated honestly', async () => {
   assert.equal(LOUDNESS_TARGETS.integratedLufs, -14)
   assert.equal(LOUDNESS_TARGETS.truePeakDbtp, -1)
 
@@ -103,7 +104,7 @@ test('v384: loudness gate reports pass / fail / not_evaluated honestly', () => {
   assert.equal(fail.violations.length, 2)
 })
 
-test('v384: upscale engine license gate, shard plan caps, bad-shard rerender, and param sanitization', () => {
+test('v384: upscale engine license gate, shard plan caps, bad-shard rerender, and param sanitization', async () => {
   assert.equal(validateUpscaleEngine({ id: 'e1', kind: 'upscale', licenseStatus: 'unknown' }).ok, false)
   assert.equal(validateUpscaleEngine({ id: 'e2', kind: 'upscale' }).ok, false)
   assert.equal(validateUpscaleEngine({ id: 'e3', kind: 'both', licenseStatus: 'mit' }).ok, true)
@@ -139,10 +140,10 @@ test('v384: dashboard mirrors stay byte-identical, include #soundStudioPanel, an
   const a = await readFile(join(PLUGIN_ROOT, 'ui', 'production-dashboard.html'), 'utf8')
   const b = await readFile(join(REPO_ROOT, 'ui', 'production-dashboard.html'), 'utf8')
   assert.equal(a, b)
-  assert.ok(a.includes('id="soundStudioPanel"'))
-  assert.ok(a.includes('id="soundSfxGrid"'))
-  assert.ok(a.includes('id="ksPreviewBtn"'))
-  assert.ok(a.includes('id="upscalePlanBox"'))
+  const panelTpl = await assertPanelTemplate('soundStudioPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  assert.ok(panelTpl.includes('id="soundSfxGrid"'))
+  assert.ok(panelTpl.includes('id="ksPreviewBtn"'))
+  assert.ok(panelTpl.includes('id="upscalePlanBox"'))
   assert.ok(a.includes('not_evaluated'))
   assert.ok(!/https?:\/\/(?:cdn\.|unpkg\.com|fonts\.googleapis\.com|cdnjs\.)/i.test(a))
 })

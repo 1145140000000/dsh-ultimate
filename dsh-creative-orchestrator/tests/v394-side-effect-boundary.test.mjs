@@ -32,6 +32,7 @@ const DELETE_CLASSIFICATION = {
   'durability-qualification.js': 'tmp-cleanup: own throwaway probe subdir only, never production state',
   'linear-dof-postprocess.js': 'tmp-cleanup: own postprocess tmp dir',
   'linux-enhance-bridge.js': 'tmp-cleanup: own bridge work dir',
+  'module-config-store.js': 'tmp-cleanup: removes only its own atomic-write temporary files, backup temporary files, and module-config lock directories during release or stale-lock recovery',
   'media-toolkit.js': 'tmp-cleanup: transform temp outputs',
   'motion-canvas-adapter.js': 'tmp-cleanup: own render work dir',
   'pro-video-pipeline.js': 'tmp-cleanup: own pipeline work dir',

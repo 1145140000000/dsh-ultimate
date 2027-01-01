@@ -10,6 +10,7 @@ import {
   evaluateColorContinuityDeep,
   buildAmbienceColorCheckSnapshot,
 } from '../lib/ambience-color-check.js'
+import { extractOrderedCssRangeFromSources, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASH_PATH = path.resolve(__dirname, '../ui/production-dashboard.html')
@@ -91,32 +92,24 @@ test('v414 evaluateColorContinuityDeep checks EV<=0.3, K<=300, saturation<=0.15,
   assert.equal(snap.networkUsed, false)
 })
 
-test('v414 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', () => {
+test('v414 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', async () => {
   const html = fs.readFileSync(DASH_PATH, 'utf8')
   const rootHtml = fs.readFileSync(ROOT_DASH_PATH, 'utf8')
   assert.equal(html, rootHtml, 'dual HTML mirrors must be byte-identical')
 
-  const idx110 = html.indexOf('/* v3.0.110 ambience-color-check */')
-  const idx109 = html.indexOf('/* v3.0.109 action-match-phase */')
-  assert.ok(idx110 > -1, 'missing v3.0.110 CSS marker')
-  assert.ok(idx109 > -1, 'missing v3.0.109 CSS marker')
-  assert.ok(idx110 < idx109, 'v3.0.110 CSS must appear strictly before v3.0.109 CSS')
-
-  const cssSlice = html.slice(idx110, idx109)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.110 ambience-color-check */',
+    '/* v3.0.109 action-match-phase */',
+    { root: path.resolve(__dirname, '..'), label: 'v414-ambience-color-check.test.mjs CSS' },
+  )
   assert.equal(/linear-gradient|radial-gradient|conic-gradient/i.test(cssSlice), false)
 
-  const panelStart = html.indexOf('id="ambienceColorCheckPanel"')
-  const panelEnd = html.indexOf('</details>', panelStart)
-  const panelSlice = html.slice(panelStart, panelEnd)
+  const panelSlice = await assertDecodedPanelTemplate('ambienceColorCheckPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.equal(/https?:\/\//i.test(panelSlice), false, 'panel must have zero external CDN references')
 
-  const panelMarker = "document.getElementById('ambienceColorCheckPanel')"
-  const markerIdx = html.indexOf(panelMarker)
-  assert.ok(markerIdx > -1, 'missing ambienceColorCheckPanel script anchor')
-  const scriptStart = html.lastIndexOf('<script>', markerIdx)
-  const scriptEnd = html.indexOf('</script>', markerIdx)
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart)
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'ambienceColorCheckPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('ambienceColorCheckPanel')"), 'missing ambienceColorCheckPanel script anchor')
   assert.equal(scriptCode.includes('</body>'), false)
   assert.equal(scriptCode.includes('innerHTML'), false)
   assert.equal(/https?:\/\//i.test(scriptCode), false)
@@ -139,11 +132,15 @@ test('v414 dashboard panel CSS ordering, zero gradients, mirror parity, zero ext
     return nodes.get(id)
   }
 
-  vm.runInNewContext(scriptCode, {
+  loadCorePanelRuntime({
+    coreSource,
+    panelId: 'ambienceColorCheckPanel',
+    createSandbox: () => ({
     document: {
       getElementById: getEl,
       createElement: () => makeNode('el'),
     },
+    }),
   })
 
   assert.ok(getEl('accAmbienceList').children.length >= 4)

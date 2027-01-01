@@ -11,6 +11,7 @@ import {
   validateRigidbodyCcdSleep,
   buildRigidbodyCcdSnapshot,
 } from '../lib/rigidbody-ccd-sleep.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -194,26 +195,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c164 = htmlA.indexOf('/* v3.0.164 rigidbody-ccd-sleep */')
-    const c163 = htmlA.indexOf('/* v3.0.163 pyro-smoke-simulation */')
-    assert.ok(c164 !== -1 && c163 !== -1 && c164 < c163, 'v164 CSS marker must precede v163')
-    const cssSlice = htmlA.slice(c164, c163)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.164 rigidbody-ccd-sleep */',
+      '/* v3.0.163 pyro-smoke-simulation */',
+      { root: path.resolve(__dirname, '..'), label: 'v487-rigidbody-ccd-sleep.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v164 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p164 = htmlA.indexOf('id="rigidbodyCcdPanel"')
-    const p163 = htmlA.indexOf('id="pyroSmokePanel"')
-    assert.ok(p164 !== -1 && p163 !== -1 && p164 < p163, '#rigidbodyCcdPanel must precede #pyroSmokePanel')
+    const p164 = panelTemplateOrder('rigidbodyCcdPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p163 = panelTemplateOrder('pyroSmokePanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p164 < p163, '#rigidbodyCcdPanel must precede #pyroSmokePanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('rigidbodyCcdPanel')")
-    assert.ok(anchor !== -1, 'script must reference #rigidbodyCcdPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'rigidbodyCcdPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('rigidbodyCcdPanel')"), 'missing rigidbodyCcdPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -221,15 +219,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderRigidbodyCcdPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('rigidbodyCcdPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'rigidbodyCcdPanel'))
+    assert.ok(code.includes("document.getElementById('rigidbodyCcdPanel')"), 'missing rigidbodyCcdPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'rigidbodyCcdPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderRigidbodyCcdPanel, 'function')
 
     const snap = buildRigidbodyCcdSnapshot({

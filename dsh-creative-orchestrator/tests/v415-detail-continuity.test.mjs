@@ -11,6 +11,7 @@ import {
   rankContinuityFixes,
   buildDetailContinuitySnapshot,
 } from '../lib/detail-continuity.js'
+import { extractOrderedCssRangeFromSources, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASH_PATH = path.resolve(__dirname, '../ui/production-dashboard.html')
@@ -88,32 +89,24 @@ test('v415 rankContinuityFixes strictly enforces REPAIR_PRIORITY order', () => {
   assert.equal(snap.networkUsed, false)
 })
 
-test('v415 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', () => {
+test('v415 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', async () => {
   const html = fs.readFileSync(DASH_PATH, 'utf8')
   const rootHtml = fs.readFileSync(ROOT_DASH_PATH, 'utf8')
   assert.equal(html, rootHtml, 'dual HTML mirrors must be byte-identical')
 
-  const idx111 = html.indexOf('/* v3.0.111 detail-continuity */')
-  const idx110 = html.indexOf('/* v3.0.110 ambience-color-check */')
-  assert.ok(idx111 > -1, 'missing v3.0.111 CSS marker')
-  assert.ok(idx110 > -1, 'missing v3.0.110 CSS marker')
-  assert.ok(idx111 < idx110, 'v3.0.111 CSS must appear strictly before v3.0.110 CSS')
-
-  const cssSlice = html.slice(idx111, idx110)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.111 detail-continuity */',
+    '/* v3.0.110 ambience-color-check */',
+    { root: path.resolve(__dirname, '..'), label: 'v415-detail-continuity.test.mjs CSS' },
+  )
   assert.equal(/linear-gradient|radial-gradient|conic-gradient/i.test(cssSlice), false)
 
-  const panelStart = html.indexOf('id="detailContinuityPanel"')
-  const panelEnd = html.indexOf('</details>', panelStart)
-  const panelSlice = html.slice(panelStart, panelEnd)
+  const panelSlice = await assertDecodedPanelTemplate('detailContinuityPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.equal(/https?:\/\//i.test(panelSlice), false, 'panel must have zero external CDN references')
 
-  const panelMarker = "document.getElementById('detailContinuityPanel')"
-  const markerIdx = html.indexOf(panelMarker)
-  assert.ok(markerIdx > -1, 'missing detailContinuityPanel script anchor')
-  const scriptStart = html.lastIndexOf('<script>', markerIdx)
-  const scriptEnd = html.indexOf('</script>', markerIdx)
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart)
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'detailContinuityPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('detailContinuityPanel')"), 'missing detailContinuityPanel script anchor')
   assert.equal(scriptCode.includes('</body>'), false)
   assert.equal(scriptCode.includes('innerHTML'), false)
   assert.equal(/https?:\/\//i.test(scriptCode), false)
@@ -136,11 +129,15 @@ test('v415 dashboard panel CSS ordering, zero gradients, mirror parity, zero ext
     return nodes.get(id)
   }
 
-  vm.runInNewContext(scriptCode, {
+  loadCorePanelRuntime({
+    coreSource,
+    panelId: 'detailContinuityPanel',
+    createSandbox: () => ({
     document: {
       getElementById: getEl,
       createElement: () => makeNode('el'),
     },
+    }),
   })
 
   assert.ok(getEl('dcPropList').children.length >= 2)

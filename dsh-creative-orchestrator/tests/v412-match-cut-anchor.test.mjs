@@ -11,6 +11,7 @@ import {
   evaluateMotionMatchCut,
   buildMatchCutAnchorSnapshot,
 } from '../lib/match-cut-anchor.js'
+import { extractOrderedCssRangeFromSources, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASH_PATH = path.resolve(__dirname, '../ui/production-dashboard.html')
@@ -98,32 +99,24 @@ test('v412 evaluateMotionMatchCut checks cosine direction, speed ratio, beat tol
   assert.equal(snap.networkUsed, false)
 })
 
-test('v412 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', () => {
+test('v412 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', async () => {
   const html = fs.readFileSync(DASH_PATH, 'utf8')
   const rootHtml = fs.readFileSync(ROOT_DASH_PATH, 'utf8')
   assert.equal(html, rootHtml, 'dual HTML mirrors must be byte-identical')
 
-  const idx108 = html.indexOf('/* v3.0.108 match-cut-anchor */')
-  const idx107 = html.indexOf('/* v3.0.107 shot-scale-motion */')
-  assert.ok(idx108 > -1, 'missing v3.0.108 CSS marker')
-  assert.ok(idx107 > -1, 'missing v3.0.107 CSS marker')
-  assert.ok(idx108 < idx107, 'v3.0.108 CSS must appear strictly before v3.0.107 CSS')
-
-  const cssSlice = html.slice(idx108, idx107)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.108 match-cut-anchor */',
+    '/* v3.0.107 shot-scale-motion */',
+    { root: path.resolve(__dirname, '..'), label: 'v412-match-cut-anchor.test.mjs CSS' },
+  )
   assert.equal(/linear-gradient|radial-gradient|conic-gradient/i.test(cssSlice), false)
 
-  const panelStart = html.indexOf('id="matchCutAnchorPanel"')
-  const panelEnd = html.indexOf('</details>', panelStart)
-  const panelSlice = html.slice(panelStart, panelEnd)
+  const panelSlice = await assertDecodedPanelTemplate('matchCutAnchorPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.equal(/https?:\/\//i.test(panelSlice), false, 'panel must have zero external CDN references')
 
-  const panelMarker = "document.getElementById('matchCutAnchorPanel')"
-  const markerIdx = html.indexOf(panelMarker)
-  assert.ok(markerIdx > -1, 'missing matchCutAnchorPanel script anchor')
-  const scriptStart = html.lastIndexOf('<script>', markerIdx)
-  const scriptEnd = html.indexOf('</script>', markerIdx)
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart)
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'matchCutAnchorPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('matchCutAnchorPanel')"), 'missing matchCutAnchorPanel script anchor')
   assert.equal(scriptCode.includes('</body>'), false)
   assert.equal(scriptCode.includes('innerHTML'), false)
   assert.equal(/https?:\/\//i.test(scriptCode), false)
@@ -146,11 +139,15 @@ test('v412 dashboard panel CSS ordering, zero gradients, mirror parity, zero ext
     return nodes.get(id)
   }
 
-  vm.runInNewContext(scriptCode, {
+  loadCorePanelRuntime({
+    coreSource,
+    panelId: 'matchCutAnchorPanel',
+    createSandbox: () => ({
     document: {
       getElementById: getEl,
       createElement: () => makeNode('el'),
     },
+    }),
   })
 
   assert.ok(getEl('mcaGraphicList').children.length >= 4)

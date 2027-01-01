@@ -16,6 +16,7 @@ import {
   evaluateHookTiming,
   buildHookTimingSnapshot,
 } from '../lib/hook-timing.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..')
@@ -133,26 +134,20 @@ test('v426 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
   assert.ok(pkgBuf.equals(rootBuf), 'Dual dashboard mirrors must be byte-identical')
 
   const html = pkgBuf.toString('utf8')
-  const v119CssIdx = html.indexOf('/* v3.0.119 hook-timing */')
-  const v118CssIdx = html.indexOf('/* v3.0.118 cover-typography */')
-  assert.ok(v119CssIdx > -1 && v118CssIdx > -1 && v119CssIdx < v118CssIdx)
-
-  const cssSlice = html.slice(v119CssIdx, v118CssIdx)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.119 hook-timing */',
+    '/* v3.0.118 cover-typography */',
+    { root: path.resolve(__dirname, '..'), label: 'v426-hook-timing.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'New CSS must not use gradients')
 
-  const v119PanelIdx = html.indexOf('id="hookTimingPanel"')
-  const v118PanelIdx = html.indexOf('id="coverTypographyPanel"')
-  assert.ok(v119PanelIdx > -1 && v118PanelIdx > -1 && v119PanelIdx < v118PanelIdx)
+  const v119PanelIdx = panelTemplateOrder('hookTimingPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const v118PanelIdx = panelTemplateOrder('coverTypographyPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(v119PanelIdx < v118PanelIdx)
 
-  const scriptNeedle = "document.getElementById('hookTimingPanel')"
-  const needleIdx = html.indexOf(scriptNeedle)
-  assert.ok(needleIdx > -1)
-  const scriptStart = html.lastIndexOf('<script>', needleIdx)
-  const scriptEnd = html.indexOf('</script>', needleIdx)
-  const lastBodyIdx = html.lastIndexOf('</body>')
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart && scriptEnd < lastBodyIdx)
-
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'hookTimingPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('hookTimingPanel')"), 'missing hookTimingPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'))
   assert.ok(!scriptCode.includes('innerHTML'))
   assert.ok(!/https?:\/\//i.test(scriptCode))
@@ -166,7 +161,7 @@ test('v426 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
       createElement: (tag) => createMockElement(tag),
     },
   }
-  vm.runInNewContext(scriptCode, sandbox)
+  loadCorePanelRuntime({ coreSource, panelId: 'hookTimingPanel', createSandbox: () => (sandbox) })
   assert.equal(map.get('hktOverviewGrid').children.length, 4)
 
   const snap = buildHookTimingSnapshot({

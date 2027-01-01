@@ -16,6 +16,7 @@ import {
   evaluateCoverThumbnailAcceptance,
   buildCoverSafezoneSnapshot,
 } from '../lib/cover-safezone.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..')
@@ -169,26 +170,20 @@ test('v424 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
   assert.ok(pkgBuf.equals(rootBuf), 'Dual dashboard mirrors must be byte-identical')
 
   const html = pkgBuf.toString('utf8')
-  const v117CssIdx = html.indexOf('/* v3.0.117 cover-safezone */')
-  const v116CssIdx = html.indexOf('/* v3.0.116 subtitle-layout */')
-  assert.ok(v117CssIdx > -1 && v116CssIdx > -1 && v117CssIdx < v116CssIdx)
-
-  const cssSlice = html.slice(v117CssIdx, v116CssIdx)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.117 cover-safezone */',
+    '/* v3.0.116 subtitle-layout */',
+    { root: path.resolve(__dirname, '..'), label: 'v424-cover-safezone.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'New CSS must not use gradients')
 
-  const v117PanelIdx = html.indexOf('id="coverSafezonePanel"')
-  const v116PanelIdx = html.indexOf('id="subtitleLayoutPanel"')
-  assert.ok(v117PanelIdx > -1 && v116PanelIdx > -1 && v117PanelIdx < v116PanelIdx)
+  const v117PanelIdx = panelTemplateOrder('coverSafezonePanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const v116PanelIdx = panelTemplateOrder('subtitleLayoutPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(v117PanelIdx < v116PanelIdx)
 
-  const scriptNeedle = "document.getElementById('coverSafezonePanel')"
-  const needleIdx = html.indexOf(scriptNeedle)
-  assert.ok(needleIdx > -1)
-  const scriptStart = html.lastIndexOf('<script>', needleIdx)
-  const scriptEnd = html.indexOf('</script>', needleIdx)
-  const lastBodyIdx = html.lastIndexOf('</body>')
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart && scriptEnd < lastBodyIdx)
-
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'coverSafezonePanel'))
+  assert.ok(scriptCode.includes("document.getElementById('coverSafezonePanel')"), 'missing coverSafezonePanel script anchor')
   assert.ok(!scriptCode.includes('</body>'))
   assert.ok(!scriptCode.includes('innerHTML'))
   assert.ok(!/https?:\/\//i.test(scriptCode))
@@ -202,7 +197,7 @@ test('v424 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
       createElement: (tag) => createMockElement(tag),
     },
   }
-  vm.runInNewContext(scriptCode, sandbox)
+  loadCorePanelRuntime({ coreSource, panelId: 'coverSafezonePanel', createSandbox: () => (sandbox) })
   assert.equal(map.get('cszOverviewGrid').children.length, 5)
 
   const snap = buildCoverSafezoneSnapshot({

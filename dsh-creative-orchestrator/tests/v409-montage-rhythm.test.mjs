@@ -12,6 +12,7 @@ import {
   compareAslToGenreReference,
   buildMontageRhythmSnapshot,
 } from '../lib/montage-rhythm.js'
+import { extractOrderedCssRangeFromSources, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASH_PATH = path.resolve(__dirname, '../ui/production-dashboard.html')
@@ -100,32 +101,24 @@ test('v409 compareAslToGenreReference is advisory-only and marks missing not_eva
   assert.equal(snap.networkUsed, false)
 })
 
-test('v409 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', () => {
+test('v409 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', async () => {
   const html = fs.readFileSync(DASH_PATH, 'utf8')
   const rootHtml = fs.readFileSync(ROOT_DASH_PATH, 'utf8')
   assert.equal(html, rootHtml, 'dual HTML mirrors must be byte-identical')
 
-  const idx105 = html.indexOf('/* v3.0.105 montage-rhythm */')
-  const idx104 = html.indexOf('/* v3.0.104 audio-bridge-color */')
-  assert.ok(idx105 > -1, 'missing v3.0.105 CSS marker')
-  assert.ok(idx104 > -1, 'missing v3.0.104 CSS marker')
-  assert.ok(idx105 < idx104, 'v3.0.105 CSS must appear strictly before v3.0.104 CSS')
-
-  const cssSlice = html.slice(idx105, idx104)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.105 montage-rhythm */',
+    '/* v3.0.104 audio-bridge-color */',
+    { root: path.resolve(__dirname, '..'), label: 'v409-montage-rhythm.test.mjs CSS' },
+  )
   assert.equal(/linear-gradient|radial-gradient|conic-gradient/i.test(cssSlice), false)
 
-  const panelStart = html.indexOf('id="montageRhythmPanel"')
-  const panelEnd = html.indexOf('</details>', panelStart)
-  const panelSlice = html.slice(panelStart, panelEnd)
+  const panelSlice = await assertDecodedPanelTemplate('montageRhythmPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.equal(/https?:\/\//i.test(panelSlice), false, 'panel must have zero external CDN references')
 
-  const panelMarker = "document.getElementById('montageRhythmPanel')"
-  const markerIdx = html.indexOf(panelMarker)
-  assert.ok(markerIdx > -1, 'missing montageRhythmPanel script anchor')
-  const scriptStart = html.lastIndexOf('<script>', markerIdx)
-  const scriptEnd = html.indexOf('</script>', markerIdx)
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart)
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'montageRhythmPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('montageRhythmPanel')"), 'missing montageRhythmPanel script anchor')
   assert.equal(scriptCode.includes('</body>'), false)
   assert.equal(scriptCode.includes('innerHTML'), false)
   assert.equal(/https?:\/\//i.test(scriptCode), false)
@@ -148,11 +141,15 @@ test('v409 dashboard panel CSS ordering, zero gradients, mirror parity, zero ext
     return nodes.get(id)
   }
 
-  vm.runInNewContext(scriptCode, {
+  loadCorePanelRuntime({
+    coreSource,
+    panelId: 'montageRhythmPanel',
+    createSandbox: () => ({
     document: {
       getElementById: getEl,
       createElement: () => makeNode('el'),
     },
+    }),
   })
 
   assert.ok(getEl('mrDistList').children.length >= 4)

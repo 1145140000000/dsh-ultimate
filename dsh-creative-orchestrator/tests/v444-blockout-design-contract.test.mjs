@@ -16,6 +16,7 @@ import {
   evaluateLowResMotionPrecheck,
   buildBlockoutDesignSnapshot,
 } from '../lib/blockout-design-contract.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -205,37 +206,34 @@ test('v444 evaluateLowResMotionPrecheck & buildBlockoutDesignSnapshot', () => {
   assert.equal(snap.hardBlock, false)
 })
 
-test('v444 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', () => {
+test('v444 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', async () => {
   const htmlA = fs.readFileSync(DASH_A, 'utf8')
   const htmlB = fs.readFileSync(DASH_B, 'utf8')
   assert.equal(htmlA, htmlB, 'Dual HTML mirrors must be byte-identical')
 
-  const cssStart = htmlA.indexOf('/* v3.0.126 blockout-design-contract */')
-  const cssEnd = htmlA.indexOf('/* v3.0.125 tvc-category-presets */')
-  assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'CSS marker must precede v3.0.125')
-  const cssSlice = htmlA.slice(cssStart, cssEnd)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.126 blockout-design-contract */',
+    '/* v3.0.125 tvc-category-presets */',
+    { root: path.resolve(__dirname, '..'), label: 'v444-blockout-design-contract.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'No gradients allowed in v3.0.126 CSS')
 
-  const p126 = htmlA.indexOf('id="blockoutDesignPanel"')
-  const p125 = htmlA.indexOf('id="tvcPresetPanel"')
-  assert.ok(p126 !== -1 && p125 !== -1 && p126 < p125, 'blockoutDesignPanel must precede tvcPresetPanel')
+  const p126 = panelTemplateOrder('blockoutDesignPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const p125 = panelTemplateOrder('tvcPresetPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(p126 < p125, 'blockoutDesignPanel must precede tvcPresetPanel')
 
-  const scriptAnchor = htmlA.indexOf("document.getElementById('blockoutDesignPanel')")
-  assert.ok(scriptAnchor !== -1, 'Missing script anchor for blockoutDesignPanel')
-  const scriptStart = htmlA.lastIndexOf('<script>', scriptAnchor)
-  const scriptEnd = htmlA.indexOf('</script>', scriptAnchor)
-  assert.ok(scriptStart !== -1 && scriptEnd > scriptStart)
-  const scriptCode = htmlA.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'blockoutDesignPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('blockoutDesignPanel')"), 'missing blockoutDesignPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'), 'Script must not contain </body>')
   assert.ok(!scriptCode.includes('innerHTML'), 'Script must not use innerHTML')
-  assert.ok(scriptEnd < htmlA.lastIndexOf('</body>'), 'Script must appear before last </body>')
 
-  const panelSlice = htmlA.slice(p126, p125)
+  const panelSlice = await assertDecodedPanelTemplate('blockoutDesignPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.ok(!/https?:\/\//i.test(panelSlice + scriptCode), 'Zero external CDN URLs in panel or script')
 
-  const document = makeMockDoc(htmlA)
+  const document = makeMockDoc(panelSlice)
   const windowObj = {}
-  vm.runInNewContext(scriptCode, { document, window: windowObj })
+  loadCorePanelRuntime({ coreSource, panelId: 'blockoutDesignPanel', createSandbox: () => ({ document, window: windowObj }) })
   assert.equal(typeof windowObj.renderBlockoutDesignPanel, 'function')
 
   const snap = buildBlockoutDesignSnapshot({

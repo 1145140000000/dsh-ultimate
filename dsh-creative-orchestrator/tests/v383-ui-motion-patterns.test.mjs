@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -57,7 +58,7 @@ test('v383: 11 motion patterns, shared MOTION_TOKENS, snippets, fallbacks, and c
   assert.equal(listMotionPatterns({ category: 'distilled-type' }).length, 2)
 })
 
-test('v383: validatePatternGate accepts compliant configs and blocks every rule violation', () => {
+test('v383: validatePatternGate accepts compliant configs and blocks every rule violation', async () => {
   const ok = validatePatternGate('white-void-collage', {
     triColorRatio: 0.96,
     keywordPx: 72,
@@ -97,7 +98,7 @@ test('v383: validatePatternGate accepts compliant configs and blocks every rule 
   assert.equal(DEFAULT_GATE_META.bottomSafeMinPx, 170)
 })
 
-test('v383: buildPatternCss sanitizes inputs, includes reduced-motion guard, and avoids injection', () => {
+test('v383: buildPatternCss sanitizes inputs, includes reduced-motion guard, and avoids injection', async () => {
   const css = buildPatternCss('spring-personality', {
     personality: 'crisp; } body { background: url(javascript:alert(1)) }',
     durationSec: '0.3; color:red',
@@ -118,7 +119,7 @@ test('v383: dashboard mirrors stay byte-identical, include #motionPatternsPanel,
   const a = await readFile(join(PLUGIN_ROOT, 'ui', 'production-dashboard.html'), 'utf8')
   const b = await readFile(join(REPO_ROOT, 'ui', 'production-dashboard.html'), 'utf8')
   assert.equal(a, b)
-  assert.ok(a.includes('id="motionPatternsPanel"'))
-  assert.ok(a.includes('id="motionPatternsGrid"'))
+  const panelTpl = await assertPanelTemplate('motionPatternsPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  assert.ok(panelTpl.includes('id="motionPatternsGrid"'))
   assert.ok(!/https?:\/\/(?:cdn\.|unpkg\.com|fonts\.googleapis\.com|cdnjs\.)/i.test(a))
 })

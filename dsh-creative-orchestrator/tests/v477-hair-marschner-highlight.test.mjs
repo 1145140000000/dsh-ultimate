@@ -13,6 +13,7 @@ import {
   validateHairMarschnerHighlight,
   buildHairMarschnerSnapshot,
 } from '../lib/hair-marschner-highlight.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -187,26 +188,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c154 = htmlA.indexOf('/* v3.0.154 hair-marschner-highlight */')
-    const c153 = htmlA.indexOf('/* v3.0.153 sub-surface-scattering */')
-    assert.ok(c154 !== -1 && c153 !== -1 && c154 < c153, 'v154 CSS marker must precede v153')
-    const cssSlice = htmlA.slice(c154, c153)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.154 hair-marschner-highlight */',
+      '/* v3.0.153 sub-surface-scattering */',
+      { root: path.resolve(__dirname, '..'), label: 'v477-hair-marschner-highlight.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v154 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p154 = htmlA.indexOf('id="hairHighlightPanel"')
-    const p153 = htmlA.indexOf('id="subSurfacePanel"')
-    assert.ok(p154 !== -1 && p153 !== -1 && p154 < p153, '#hairHighlightPanel must precede #subSurfacePanel')
+    const p154 = panelTemplateOrder('hairHighlightPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p153 = panelTemplateOrder('subSurfacePanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p154 < p153, '#hairHighlightPanel must precede #subSurfacePanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('hairHighlightPanel')")
-    assert.ok(anchor !== -1, 'script must reference #hairHighlightPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'hairHighlightPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('hairHighlightPanel')"), 'missing hairHighlightPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -214,15 +212,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderHairHighlightPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('hairHighlightPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'hairHighlightPanel'))
+    assert.ok(code.includes("document.getElementById('hairHighlightPanel')"), 'missing hairHighlightPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'hairHighlightPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderHairHighlightPanel, 'function')
 
     const snap = buildHairMarschnerSnapshot({ alphaDeg: 3, strandShiftJitter: 0 })

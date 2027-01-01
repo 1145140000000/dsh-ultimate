@@ -11,6 +11,7 @@ import {
   validatePyroSmokeSimulation,
   buildPyroSmokeSnapshot,
 } from '../lib/pyro-smoke-simulation.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -184,26 +185,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c163 = htmlA.indexOf('/* v3.0.163 pyro-smoke-simulation */')
-    const c162 = htmlA.indexOf('/* v3.0.162 flip-apic-fluid */')
-    assert.ok(c163 !== -1 && c162 !== -1 && c163 < c162, 'v163 CSS marker must precede v162')
-    const cssSlice = htmlA.slice(c163, c162)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.163 pyro-smoke-simulation */',
+      '/* v3.0.162 flip-apic-fluid */',
+      { root: path.resolve(__dirname, '..'), label: 'v486-pyro-smoke-simulation.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v163 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p163 = htmlA.indexOf('id="pyroSmokePanel"')
-    const p162 = htmlA.indexOf('id="flipFluidPanel"')
-    assert.ok(p163 !== -1 && p162 !== -1 && p163 < p162, '#pyroSmokePanel must precede #flipFluidPanel')
+    const p163 = panelTemplateOrder('pyroSmokePanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p162 = panelTemplateOrder('flipFluidPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p163 < p162, '#pyroSmokePanel must precede #flipFluidPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('pyroSmokePanel')")
-    assert.ok(anchor !== -1, 'script must reference #pyroSmokePanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'pyroSmokePanel'))
+    assert.ok(scriptBody.includes("document.getElementById('pyroSmokePanel')"), 'missing pyroSmokePanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -211,15 +209,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderPyroSmokePanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('pyroSmokePanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'pyroSmokePanel'))
+    assert.ok(code.includes("document.getElementById('pyroSmokePanel')"), 'missing pyroSmokePanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'pyroSmokePanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderPyroSmokePanel, 'function')
 
     const snap = buildPyroSmokeSnapshot({

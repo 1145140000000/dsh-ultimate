@@ -14,6 +14,7 @@ import {
   recommendVfxDowngradeLadder,
   buildWebgpuVfxSnapshot,
 } from '../lib/webgpu-vfx-params.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -145,37 +146,34 @@ test('v451 recommendVfxDowngradeLadder & buildWebgpuVfxSnapshot', () => {
   assert.equal(snap.hardBlock, false)
 })
 
-test('v451 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', () => {
+test('v451 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', async () => {
   const htmlA = fs.readFileSync(DASH_A, 'utf8')
   const htmlB = fs.readFileSync(DASH_B, 'utf8')
   assert.equal(htmlA, htmlB, 'Dual HTML mirrors must be byte-identical')
 
-  const cssStart = htmlA.indexOf('/* v3.0.131 webgpu-vfx-params */')
-  const cssEnd = htmlA.indexOf('/* v3.0.130 camera-move-lexicon */')
-  assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'CSS marker must precede v3.0.130')
-  const cssSlice = htmlA.slice(cssStart, cssEnd)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.131 webgpu-vfx-params */',
+    '/* v3.0.130 camera-move-lexicon */',
+    { root: path.resolve(__dirname, '..'), label: 'v451-webgpu-vfx-params.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'No gradients allowed in v3.0.131 CSS')
 
-  const p131 = htmlA.indexOf('id="webgpuVfxPanel"')
-  const p130 = htmlA.indexOf('id="cameraMovePanel"')
-  assert.ok(p131 !== -1 && p130 !== -1 && p131 < p130, 'webgpuVfxPanel must precede cameraMovePanel')
+  const p131 = panelTemplateOrder('webgpuVfxPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const p130 = panelTemplateOrder('cameraMovePanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(p131 < p130, 'webgpuVfxPanel must precede cameraMovePanel')
 
-  const scriptAnchor = htmlA.indexOf("document.getElementById('webgpuVfxPanel')")
-  assert.ok(scriptAnchor !== -1, 'Missing script anchor for webgpuVfxPanel')
-  const scriptStart = htmlA.lastIndexOf('<script>', scriptAnchor)
-  const scriptEnd = htmlA.indexOf('</script>', scriptAnchor)
-  assert.ok(scriptStart !== -1 && scriptEnd > scriptStart)
-  const scriptCode = htmlA.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'webgpuVfxPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('webgpuVfxPanel')"), 'missing webgpuVfxPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'), 'Script must not contain </body>')
   assert.ok(!scriptCode.includes('innerHTML'), 'Script must not use innerHTML')
-  assert.ok(scriptEnd < htmlA.lastIndexOf('</body>'), 'Script must appear before last </body>')
 
-  const panelSlice = htmlA.slice(p131, p130)
+  const panelSlice = await assertDecodedPanelTemplate('webgpuVfxPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.ok(!/https?:\/\//i.test(panelSlice + scriptCode), 'Zero external CDN URLs in panel or script')
 
-  const document = makeMockDoc(htmlA)
+  const document = makeMockDoc(panelSlice)
   const windowObj = {}
-  vm.runInNewContext(scriptCode, { document, window: windowObj })
+  loadCorePanelRuntime({ coreSource, panelId: 'webgpuVfxPanel', createSandbox: () => ({ document, window: windowObj }) })
   assert.equal(typeof windowObj.renderWebgpuVfxPanel, 'function')
 
   const snap = buildWebgpuVfxSnapshot({

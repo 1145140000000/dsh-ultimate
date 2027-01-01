@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -25,7 +26,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ORCH_ROOT = path.resolve(__dirname, '..')
 const REPO_ROOT = path.resolve(ORCH_ROOT, '..')
 
-test('v3.0.88 header notice, offline safety & param sanitization', () => {
+test('v3.0.88 header notice, offline safety & param sanitization', async () => {
   const src = fs.readFileSync(path.join(ORCH_ROOT, 'lib/render-progress.js'), 'utf8')
   assert.match(src, /Third-party Reference Notice/)
   assert.match(src, /2026-12-29/)
@@ -35,7 +36,7 @@ test('v3.0.88 header notice, offline safety & param sanitization', () => {
   assert.equal(sanitizeProgressParam('a<b>;javascript:c\0'), 'abc')
 })
 
-test('v3.0.88 render stage state machine & monotonic progress checks', () => {
+test('v3.0.88 render stage state machine & monotonic progress checks', async () => {
   assert.equal(RENDER_STAGES[0], 'queued')
   assert.equal(RENDER_STAGES[RENDER_STAGES.length - 1], 'done')
   for (let i = 0; i < RENDER_STAGES.length - 1; i++) {
@@ -59,7 +60,7 @@ test('v3.0.88 render stage state machine & monotonic progress checks', () => {
   assert.ok(reg.violations.some((v) => /regression/i.test(v)))
 })
 
-test('v3.0.88 ETA estimation, stall detection & whole-reel constraint', () => {
+test('v3.0.88 ETA estimation, stall detection & whole-reel constraint', async () => {
   assert.equal(estimateEtaSec([]), 'not_evaluated')
   assert.equal(estimateEtaSec([{ tMs: 0, progress01: 0.2 }]), 'not_evaluated')
   assert.equal(estimateEtaSec([{ tMs: 0, progress01: 0.5 }, { tMs: 1000, progress01: 0.5 }]), 'not_evaluated')
@@ -89,7 +90,7 @@ test('v3.0.88 ETA estimation, stall detection & whole-reel constraint', () => {
   assert.equal(validateWholeReelConstraint({ outputFormat: 'mp4', outputCount: 2 }).ok, false)
 })
 
-test('v3.0.88 frame/shard aggregation & bad-frame-only rerender plan', () => {
+test('v3.0.88 frame/shard aggregation & bad-frame-only rerender plan', async () => {
   const agg = aggregateFrameProgress({
     totalFrames: 100,
     completedFrames: 97,
@@ -108,7 +109,7 @@ test('v3.0.88 frame/shard aggregation & bad-frame-only rerender plan', () => {
   assert.equal(plan.count, 3)
 })
 
-test('v3.0.88 five-category config health summary & credential masking', () => {
+test('v3.0.88 five-category config health summary & credential masking', async () => {
   assert.equal(CONFIG_HEALTH_CATEGORIES.length, 5)
   assert.equal(maskConfigCredential('env:COLAB_TOKEN').masked, 'env:COLAB_TOKEN')
   assert.equal(maskConfigCredential('sk-1234567890abcdef').rejectedPlaintext, true)
@@ -137,25 +138,25 @@ test('v3.0.88 five-category config health summary & credential masking', () => {
   assert.equal(failed.items.find((i) => i.id === 'colab').credentialRef, '[REJECTED_PLAINTEXT]')
 })
 
-test('v3.0.88 dashboard panel, mirror sync, script placement (no closing body inside script) & mock-DOM smoke', () => {
+test('v3.0.88 dashboard panel, mirror sync, script placement (no closing body inside script) & mock-DOM smoke', async () => {
   const dash = fs.readFileSync(path.join(ORCH_ROOT, 'ui/production-dashboard.html'), 'utf8')
   const mirror = fs.readFileSync(path.join(REPO_ROOT, 'ui/production-dashboard.html'), 'utf8')
   assert.equal(Buffer.compare(Buffer.from(dash), Buffer.from(mirror)), 0)
-  assert.match(dash, /id="renderProgressPanel"/)
-  assert.match(dash, /id="rpStageBar"/)
-  assert.match(dash, /id="rpConfigGrid"/)
+  const panelTpl = await assertPanelTemplate('renderProgressPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  const coreSrc = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-core.js', import.meta.url)), 'utf8')
+  const panelsCss = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-styles-panels.css', import.meta.url)), 'utf8')
+  assert.match(panelTpl, /id="rpStageBar"/)
+  assert.match(panelTpl, /id="rpConfigGrid"/)
   assert.doesNotMatch(dash, /https?:\/\/(?:cdn|unpkg|jsdelivr|fonts\.googleapis|cdnjs)/i)
 
   const scriptMarker = '// v3.0.88 Render Progress & Config Health Overview'
-  const idxScript = dash.indexOf(scriptMarker)
+  const idxScript = coreSrc.indexOf(scriptMarker)
   const lastBody = dash.lastIndexOf('</body>')
   assert.ok(idxScript > 0 && idxScript < lastBody)
   assert.ok(lastBody > dash.length - 30)
-  assert.ok(dash.indexOf("fitScript + '</body>'") < idxScript)
+  assert.ok(coreSrc.indexOf("fitScript + '</body>'") < idxScript)
 
-  const openTag = dash.lastIndexOf('<script>', idxScript)
-  const closeTag = dash.indexOf('</script>', idxScript)
-  const code = dash.slice(openTag + '<script>'.length, closeTag)
+  const code = coreSrc
   assert.equal(code.includes('</body>'), false, 'injected script must not contain closing body tag')
 
   const els = new Map()

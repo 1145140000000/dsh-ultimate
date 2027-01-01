@@ -14,6 +14,7 @@ import {
   recommendShotReallocation,
   buildShotAllocationSnapshot,
 } from '../lib/short-video-shot-allocation.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -191,23 +192,20 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c134 = htmlA.indexOf('/* v3.0.134 short-video-shot-allocation */')
-    const c133 = htmlA.indexOf('/* v3.0.133 avatar-single-image-pipeline */')
-    assert.ok(c134 !== -1 && c133 !== -1 && c134 < c133, 'v134 CSS marker must precede v133')
-    const cssSlice = htmlA.slice(c134, c133)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.134 short-video-shot-allocation */',
+      '/* v3.0.133 avatar-single-image-pipeline */',
+      { root: path.resolve(__dirname, '..'), label: 'v454-short-video-shot-allocation.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v134 CSS must not use gradients')
 
-    const p134 = htmlA.indexOf('id="shotAllocationPanel"')
-    const p133 = htmlA.indexOf('id="avatarPipelinePanel"')
-    assert.ok(p134 !== -1 && p133 !== -1 && p134 < p133, '#shotAllocationPanel must precede #avatarPipelinePanel')
+    const p134 = panelTemplateOrder('shotAllocationPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p133 = panelTemplateOrder('avatarPipelinePanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p134 < p133, '#shotAllocationPanel must precede #avatarPipelinePanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('shotAllocationPanel')")
-    assert.ok(anchor !== -1, 'script must reference #shotAllocationPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'shotAllocationPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('shotAllocationPanel')"), 'missing shotAllocationPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -215,15 +213,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderShotAllocationPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('shotAllocationPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'shotAllocationPanel'))
+    assert.ok(code.includes("document.getElementById('shotAllocationPanel')"), 'missing shotAllocationPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'shotAllocationPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderShotAllocationPanel, 'function')
 
     const res = sandbox.window.renderShotAllocationPanel(

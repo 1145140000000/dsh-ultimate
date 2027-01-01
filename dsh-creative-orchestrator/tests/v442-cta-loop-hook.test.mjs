@@ -15,6 +15,7 @@ import {
   validateHook3C,
   buildCtaLoopHookSnapshot,
 } from '../lib/cta-loop-hook.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -198,37 +199,34 @@ test('v442 buildCtaLoopHookSnapshot aggregates all three modules', () => {
   assert.equal(snap.evaluation.hook3C.status, 'ok')
 })
 
-test('v442 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', () => {
+test('v442 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', async () => {
   const htmlA = fs.readFileSync(DASH_A, 'utf8')
   const htmlB = fs.readFileSync(DASH_B, 'utf8')
   assert.equal(htmlA, htmlB, 'Dual HTML mirrors must be byte-identical')
 
-  const cssStart = htmlA.indexOf('/* v3.0.124 cta-loop-hook */')
-  const cssEnd = htmlA.indexOf('/* v3.0.123 sfx-beat-ducking */')
-  assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'CSS marker must precede v3.0.123')
-  const cssSlice = htmlA.slice(cssStart, cssEnd)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.124 cta-loop-hook */',
+    '/* v3.0.123 sfx-beat-ducking */',
+    { root: path.resolve(__dirname, '..'), label: 'v442-cta-loop-hook.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'No gradients allowed in v3.0.124 CSS')
 
-  const p124 = htmlA.indexOf('id="ctaLoopHookPanel"')
-  const p123 = htmlA.indexOf('id="sfxBeatDuckingPanel"')
-  assert.ok(p124 !== -1 && p123 !== -1 && p124 < p123, 'ctaLoopHookPanel must precede sfxBeatDuckingPanel')
+  const p124 = panelTemplateOrder('ctaLoopHookPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const p123 = panelTemplateOrder('sfxBeatDuckingPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(p124 < p123, 'ctaLoopHookPanel must precede sfxBeatDuckingPanel')
 
-  const scriptAnchor = htmlA.indexOf("document.getElementById('ctaLoopHookPanel')")
-  assert.ok(scriptAnchor !== -1, 'Missing script anchor for ctaLoopHookPanel')
-  const scriptStart = htmlA.lastIndexOf('<script>', scriptAnchor)
-  const scriptEnd = htmlA.indexOf('</script>', scriptAnchor)
-  assert.ok(scriptStart !== -1 && scriptEnd > scriptStart)
-  const scriptCode = htmlA.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'ctaLoopHookPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('ctaLoopHookPanel')"), 'missing ctaLoopHookPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'), 'Script must not contain </body>')
   assert.ok(!scriptCode.includes('innerHTML'), 'Script must not use innerHTML')
-  assert.ok(scriptEnd < htmlA.lastIndexOf('</body>'), 'Script must appear before last </body>')
 
-  const panelSlice = htmlA.slice(p124, p123)
+  const panelSlice = await assertDecodedPanelTemplate('ctaLoopHookPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.ok(!/https?:\/\//i.test(panelSlice + scriptCode), 'Zero external CDN URLs in panel or script')
 
-  const document = makeMockDoc(htmlA)
+  const document = makeMockDoc(panelSlice)
   const windowObj = {}
-  vm.runInNewContext(scriptCode, { document, window: windowObj })
+  loadCorePanelRuntime({ coreSource, panelId: 'ctaLoopHookPanel', createSandbox: () => ({ document, window: windowObj }) })
   assert.equal(typeof windowObj.renderCtaLoopHookPanel, 'function')
 
   const snap = buildCtaLoopHookSnapshot({

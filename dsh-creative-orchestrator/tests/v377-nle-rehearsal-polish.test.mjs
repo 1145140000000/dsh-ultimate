@@ -113,8 +113,9 @@ test('v3.0.77 NLE rehearsal HTML includes timeline ticks, heatmap seek, word fil
 
 test('v3.0.77 dashboard includes pure-CSS pace heatmap micro-motion and reduced-motion rule', () => {
   const dash = readFileSync(join(PKG_ROOT, 'ui', 'production-dashboard.html'), 'utf8')
-  assert.match(dash, /\.dsh-pace-bar/)
-  assert.match(dash, /\.dsh-pace-seg:hover/)
+  const coreStyles = readFileSync(join(PKG_ROOT, 'ui', 'dsh-styles-core.css'), 'utf8')
+  assert.match(coreStyles, /\.dsh-pace-bar/)
+  assert.match(coreStyles, /\.dsh-pace-seg:hover/)
   assert.match(dash, /prefers-reduced-motion:\s*reduce/)
 })
 

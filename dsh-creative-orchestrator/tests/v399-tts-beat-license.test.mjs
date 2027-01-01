@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -21,7 +22,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..')
 
-test('v3.0.99 clean-room notice & sanitizeTtsBeatParam', () => {
+test('v3.0.99 clean-room notice & sanitizeTtsBeatParam', async () => {
   const src = fs.readFileSync(
     path.join(ROOT, 'dsh-creative-orchestrator/lib/tts-beat-license.js'),
     'utf8',
@@ -32,7 +33,7 @@ test('v3.0.99 clean-room notice & sanitizeTtsBeatParam', () => {
   assert.equal(sanitizeTtsBeatParam('f'.repeat(200), 12).length, 12)
 })
 
-test('v3.0.99 TTS voice unknown license / unconsented clone rejection, rate/pitch & not_evaluated', () => {
+test('v3.0.99 TTS voice unknown license / unconsented clone rejection, rate/pitch & not_evaluated', async () => {
   assert.equal(validateTtsVoice(DEFAULT_TTS_VOICE).valid, true)
 
   const badLic = validateTtsVoice({ ...DEFAULT_TTS_VOICE, license: 'unknown' })
@@ -70,7 +71,7 @@ test('v3.0.99 TTS voice unknown license / unconsented clone rejection, rate/pitc
   assert.equal(noRate.lines[0].estDurSec, null)
 })
 
-test('v3.0.99 beat grid, cut snapping, 0.03-0.1s lead check, onset filtering & not_evaluated', () => {
+test('v3.0.99 beat grid, cut snapping, 0.03-0.1s lead check, onset filtering & not_evaluated', async () => {
   const grid = buildBeatGrid({ bpm: 120, durationSec: 2.0 })
   assert.equal(grid.status, 'evaluated')
   assert.equal(grid.intervalSec, 0.5)
@@ -107,7 +108,7 @@ test('v3.0.99 beat grid, cut snapping, 0.03-0.1s lead check, onset filtering & n
   assert.equal(filterOnsets(null).status, 'not_evaluated')
 })
 
-test('v3.0.99 media license grading, CC-BY attribution, font embedding & manifest generation', () => {
+test('v3.0.99 media license grading, CC-BY attribution, font embedding & manifest generation', async () => {
   const manifest = buildAttributionManifest(DEFAULT_MEDIA_ENTRIES)
   assert.equal(manifest.valid, true)
   assert.equal(manifest.rejectedCount, 0)
@@ -145,32 +146,37 @@ test('v3.0.99 media license grading, CC-BY attribution, font embedding & manifes
   assert.ok(unknownLic.violations.some((v) => v.reason === 'unknown_or_unsupported_license'))
 })
 
-test('v3.0.99 dashboard panel, solid CSS slice (no gradients, before v98), mirrors, script placement & mock-DOM smoke', () => {
+test('v3.0.99 dashboard panel, solid CSS slice (no gradients, before v98), mirrors, script placement & mock-DOM smoke', async () => {
   const dashPath = path.join(ROOT, 'dsh-creative-orchestrator/ui/production-dashboard.html')
   const mirrorPath = path.join(ROOT, 'ui/production-dashboard.html')
   const html = fs.readFileSync(dashPath, 'utf8')
   const mirror = fs.readFileSync(mirrorPath, 'utf8')
 
   assert.equal(html, mirror, 'dual production-dashboard.html mirrors must be byte-identical')
-  assert.ok(html.includes('id="ttsBeatLicensePanel"'))
-
-  const cssStart = html.indexOf('/* v3.0.99 tts-beat-license */')
-  const cssEnd = html.indexOf('/* v3.0.98 procedural-scene-sandbox */')
+  const panelTpl = await assertPanelTemplate('ttsBeatLicensePanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  const coreSrc = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-core.js', import.meta.url)), 'utf8')
+  const panelsCss = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-styles-panels.css', import.meta.url)), 'utf8')
+  const cssStart = panelsCss.indexOf('/* v3.0.99 tts-beat-license */')
+  const cssEnd = panelsCss.indexOf('/* v3.0.98 procedural-scene-sandbox */')
   assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'v3.0.99 CSS must strictly precede v3.0.98 marker')
-  const cssSlice = html.slice(cssStart, cssEnd)
+  const cssSlice = panelsCss.slice(cssStart, cssEnd)
   assert.doesNotMatch(cssSlice, /linear-gradient|radial-gradient|conic-gradient/i, 'v3.0.99 CSS must not use gradients')
 
   assert.doesNotMatch(html, /https?:\/\/(cdn\.|unpkg\.com|fonts\.googleapis\.com)/i, 'no external CDN')
 
   const lastBodyClose = html.lastIndexOf('</body>')
-  const idxScript = html.indexOf("document.getElementById('ttsBeatLicensePanel')")
-  assert.ok(idxScript !== -1 && idxScript < lastBodyClose)
-  const scriptStart = html.lastIndexOf('<script>', idxScript)
-  const scriptEnd = html.indexOf('</script>', scriptStart)
-  assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBodyClose)
-  const scriptBody = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  // GPT r32: slice by Core module boundary, not next version marker (none after v93; old slice ran to EOF)
+  const moduleMarker = '/* --- Core module #19 ('
+  const moduleStart = coreSrc.indexOf(moduleMarker)
+  assert.notEqual(moduleStart, -1, 'missing Core module #19 marker')
+  const nextModule = /\/\* --- Core module #\d+ \(/g
+  nextModule.lastIndex = moduleStart + moduleMarker.length
+  const nextModuleMatch = nextModule.exec(coreSrc)
+  const scriptBody = coreSrc.slice(moduleStart, nextModuleMatch ? nextModuleMatch.index : coreSrc.length)
+  assert.ok(scriptBody.includes("document.getElementById('ttsBeatLicensePanel')"), 'module #19 must resolve ttsBeatLicensePanel')
   assert.ok(!scriptBody.includes('</body>'), 'injected script must not contain </body>')
-  assert.ok(!scriptBody.includes('innerHTML'), 'v3.0.99 script must use pure DOM textContent')
+  assert.doesNotMatch(scriptBody, /\.innerHTML\b/, 'v3.0.99 script must use pure DOM textContent')
+  assert.match(scriptBody, /\.textContent\s*=/, 'v3.0.99 script must assign text through textContent')
 
   // Mock-DOM smoke test
   const elements = new Map()
@@ -221,6 +227,7 @@ test('v3.0.99 dashboard panel, solid CSS slice (no gradients, before v98), mirro
   }
 
   const sandbox = {
+    __dshRun: (moduleNumber, fn) => fn(),
     document: {
       getElementById: (id) => elements.get(id) || null,
       createElement: (tag) => makeEl('', tag),

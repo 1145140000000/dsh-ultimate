@@ -15,6 +15,7 @@ import {
   recommendOrigamiDowngradeLadder,
   buildOrigamiFoldSnapshot,
 } from '../lib/origami-fold-transition.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -152,37 +153,34 @@ test('v455 recommendOrigamiDowngradeLadder & buildOrigamiFoldSnapshot', () => {
   assert.equal(snap.hardBlock, false)
 })
 
-test('v455 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', () => {
+test('v455 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', async () => {
   const htmlA = fs.readFileSync(DASH_A, 'utf8')
   const htmlB = fs.readFileSync(DASH_B, 'utf8')
   assert.equal(htmlA, htmlB, 'Dual HTML mirrors must be byte-identical')
 
-  const cssStart = htmlA.indexOf('/* v3.0.132 origami-fold-transition */')
-  const cssEnd = htmlA.indexOf('/* v3.0.131 webgpu-vfx-params */')
-  assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'CSS marker must precede v3.0.131')
-  const cssSlice = htmlA.slice(cssStart, cssEnd)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.132 origami-fold-transition */',
+    '/* v3.0.131 webgpu-vfx-params */',
+    { root: path.resolve(__dirname, '..'), label: 'v455-origami-fold-transition.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'No gradients allowed in v3.0.132 CSS')
 
-  const p132 = htmlA.indexOf('id="origamiFoldPanel"')
-  const p131 = htmlA.indexOf('id="webgpuVfxPanel"')
-  assert.ok(p132 !== -1 && p131 !== -1 && p132 < p131, 'origamiFoldPanel must precede webgpuVfxPanel')
+  const p132 = panelTemplateOrder('origamiFoldPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const p131 = panelTemplateOrder('webgpuVfxPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(p132 < p131, 'origamiFoldPanel must precede webgpuVfxPanel')
 
-  const scriptAnchor = htmlA.indexOf("document.getElementById('origamiFoldPanel')")
-  assert.ok(scriptAnchor !== -1, 'Missing script anchor for origamiFoldPanel')
-  const scriptStart = htmlA.lastIndexOf('<script>', scriptAnchor)
-  const scriptEnd = htmlA.indexOf('</script>', scriptAnchor)
-  assert.ok(scriptStart !== -1 && scriptEnd > scriptStart)
-  const scriptCode = htmlA.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'origamiFoldPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('origamiFoldPanel')"), 'missing origamiFoldPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'), 'Script must not contain </body>')
   assert.ok(!scriptCode.includes('innerHTML'), 'Script must not use innerHTML')
-  assert.ok(scriptEnd < htmlA.lastIndexOf('</body>'), 'Script must appear before last </body>')
 
-  const panelSlice = htmlA.slice(p132, p131)
+  const panelSlice = await assertDecodedPanelTemplate('origamiFoldPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.ok(!/https?:\/\//i.test(panelSlice + scriptCode), 'Zero external CDN URLs in panel or script')
 
-  const document = makeMockDoc(htmlA)
+  const document = makeMockDoc(panelSlice)
   const windowObj = {}
-  vm.runInNewContext(scriptCode, { document, window: windowObj })
+  loadCorePanelRuntime({ coreSource, panelId: 'origamiFoldPanel', createSandbox: () => ({ document, window: windowObj }) })
   assert.equal(typeof windowObj.renderOrigamiFoldPanel, 'function')
 
   const snap = buildOrigamiFoldSnapshot({

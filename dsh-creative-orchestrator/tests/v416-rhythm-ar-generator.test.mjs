@@ -11,6 +11,7 @@ import {
   evaluateRhythmAr,
   buildRhythmArSnapshot,
 } from '../lib/rhythm-ar-generator.js'
+import { extractOrderedCssRangeFromSources, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASH_PATH = path.resolve(__dirname, '../ui/production-dashboard.html')
@@ -67,32 +68,24 @@ test('v416 evaluateRhythmAr flags pure random low-autocorrelation sequences advi
   assert.equal(snap.networkUsed, false)
 })
 
-test('v416 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', () => {
+test('v416 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', async () => {
   const html = fs.readFileSync(DASH_PATH, 'utf8')
   const rootHtml = fs.readFileSync(ROOT_DASH_PATH, 'utf8')
   assert.equal(html, rootHtml, 'dual HTML mirrors must be byte-identical')
 
-  const idx112 = html.indexOf('/* v3.0.112 rhythm-ar-generator */')
-  const idx111 = html.indexOf('/* v3.0.111 detail-continuity */')
-  assert.ok(idx112 > -1, 'missing v3.0.112 CSS marker')
-  assert.ok(idx111 > -1, 'missing v3.0.111 CSS marker')
-  assert.ok(idx112 < idx111, 'v3.0.112 CSS must appear strictly before v3.0.111 CSS')
-
-  const cssSlice = html.slice(idx112, idx111)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.112 rhythm-ar-generator */',
+    '/* v3.0.111 detail-continuity */',
+    { root: path.resolve(__dirname, '..'), label: 'v416-rhythm-ar-generator.test.mjs CSS' },
+  )
   assert.equal(/linear-gradient|radial-gradient|conic-gradient/i.test(cssSlice), false)
 
-  const panelStart = html.indexOf('id="rhythmArGeneratorPanel"')
-  const panelEnd = html.indexOf('</details>', panelStart)
-  const panelSlice = html.slice(panelStart, panelEnd)
+  const panelSlice = await assertDecodedPanelTemplate('rhythmArGeneratorPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.equal(/https?:\/\//i.test(panelSlice), false, 'panel must have zero external CDN references')
 
-  const panelMarker = "document.getElementById('rhythmArGeneratorPanel')"
-  const markerIdx = html.indexOf(panelMarker)
-  assert.ok(markerIdx > -1, 'missing rhythmArGeneratorPanel script anchor')
-  const scriptStart = html.lastIndexOf('<script>', markerIdx)
-  const scriptEnd = html.indexOf('</script>', markerIdx)
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart)
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'rhythmArGeneratorPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('rhythmArGeneratorPanel')"), 'missing rhythmArGeneratorPanel script anchor')
   assert.equal(scriptCode.includes('</body>'), false)
   assert.equal(scriptCode.includes('innerHTML'), false)
   assert.equal(/https?:\/\//i.test(scriptCode), false)
@@ -115,11 +108,15 @@ test('v416 dashboard panel CSS ordering, zero gradients, mirror parity, zero ext
     return nodes.get(id)
   }
 
-  vm.runInNewContext(scriptCode, {
+  loadCorePanelRuntime({
+    coreSource,
+    panelId: 'rhythmArGeneratorPanel',
+    createSandbox: () => ({
     document: {
       getElementById: getEl,
       createElement: () => makeNode('el'),
     },
+    }),
   })
 
   assert.ok(getEl('rarParamList').children.length >= 4)

@@ -12,6 +12,7 @@ import {
   validateScreenSpaceReflection,
   buildSsrReflectionSnapshot,
 } from '../lib/screen-space-reflection.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -185,26 +186,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c157 = htmlA.indexOf('/* v3.0.157 screen-space-reflection */')
-    const c156 = htmlA.indexOf('/* v3.0.156 sky-atmospheric-scattering */')
-    assert.ok(c157 !== -1 && c156 !== -1 && c157 < c156, 'v157 CSS marker must precede v156')
-    const cssSlice = htmlA.slice(c157, c156)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.157 screen-space-reflection */',
+      '/* v3.0.156 sky-atmospheric-scattering */',
+      { root: path.resolve(__dirname, '..'), label: 'v480-screen-space-reflection.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v157 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p157 = htmlA.indexOf('id="ssrReflectionPanel"')
-    const p156 = htmlA.indexOf('id="skyScatteringPanel"')
-    assert.ok(p157 !== -1 && p156 !== -1 && p157 < p156, '#ssrReflectionPanel must precede #skyScatteringPanel')
+    const p157 = panelTemplateOrder('ssrReflectionPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p156 = panelTemplateOrder('skyScatteringPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p157 < p156, '#ssrReflectionPanel must precede #skyScatteringPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('ssrReflectionPanel')")
-    assert.ok(anchor !== -1, 'script must reference #ssrReflectionPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'ssrReflectionPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('ssrReflectionPanel')"), 'missing ssrReflectionPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -212,15 +210,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderSsrReflectionPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('ssrReflectionPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'ssrReflectionPanel'))
+    assert.ok(code.includes("document.getElementById('ssrReflectionPanel')"), 'missing ssrReflectionPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'ssrReflectionPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderSsrReflectionPanel, 'function')
 
     const snap = buildSsrReflectionSnapshot({ offScreenMissing: true, hasFallback: false })

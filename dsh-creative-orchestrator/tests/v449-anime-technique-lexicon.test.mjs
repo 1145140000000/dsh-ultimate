@@ -14,6 +14,7 @@ import {
   composeAnimeTechniquePrompts,
   buildAnimeTechniqueSnapshot,
 } from '../lib/anime-technique-lexicon.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -146,37 +147,34 @@ test('v449 composeAnimeTechniquePrompts & buildAnimeTechniqueSnapshot', () => {
   assert.equal(snap.hardBlock, false)
 })
 
-test('v449 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', () => {
+test('v449 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', async () => {
   const htmlA = fs.readFileSync(DASH_A, 'utf8')
   const htmlB = fs.readFileSync(DASH_B, 'utf8')
   assert.equal(htmlA, htmlB, 'Dual HTML mirrors must be byte-identical')
 
-  const cssStart = htmlA.indexOf('/* v3.0.129 anime-technique-lexicon */')
-  const cssEnd = htmlA.indexOf('/* v3.0.128 skeletal-motion-prompt */')
-  assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'CSS marker must precede v3.0.128')
-  const cssSlice = htmlA.slice(cssStart, cssEnd)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.129 anime-technique-lexicon */',
+    '/* v3.0.128 skeletal-motion-prompt */',
+    { root: path.resolve(__dirname, '..'), label: 'v449-anime-technique-lexicon.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'No gradients allowed in v3.0.129 CSS')
 
-  const p129 = htmlA.indexOf('id="animeTechniquePanel"')
-  const p128 = htmlA.indexOf('id="skeletalMotionPanel"')
-  assert.ok(p129 !== -1 && p128 !== -1 && p129 < p128, 'animeTechniquePanel must precede skeletalMotionPanel')
+  const p129 = panelTemplateOrder('animeTechniquePanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const p128 = panelTemplateOrder('skeletalMotionPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(p129 < p128, 'animeTechniquePanel must precede skeletalMotionPanel')
 
-  const scriptAnchor = htmlA.indexOf("document.getElementById('animeTechniquePanel')")
-  assert.ok(scriptAnchor !== -1, 'Missing script anchor for animeTechniquePanel')
-  const scriptStart = htmlA.lastIndexOf('<script>', scriptAnchor)
-  const scriptEnd = htmlA.indexOf('</script>', scriptAnchor)
-  assert.ok(scriptStart !== -1 && scriptEnd > scriptStart)
-  const scriptCode = htmlA.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'animeTechniquePanel'))
+  assert.ok(scriptCode.includes("document.getElementById('animeTechniquePanel')"), 'missing animeTechniquePanel script anchor')
   assert.ok(!scriptCode.includes('</body>'), 'Script must not contain </body>')
   assert.ok(!scriptCode.includes('innerHTML'), 'Script must not use innerHTML')
-  assert.ok(scriptEnd < htmlA.lastIndexOf('</body>'), 'Script must appear before last </body>')
 
-  const panelSlice = htmlA.slice(p129, p128)
+  const panelSlice = await assertDecodedPanelTemplate('animeTechniquePanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.ok(!/https?:\/\//i.test(panelSlice + scriptCode), 'Zero external CDN URLs in panel or script')
 
-  const document = makeMockDoc(htmlA)
+  const document = makeMockDoc(panelSlice)
   const windowObj = {}
-  vm.runInNewContext(scriptCode, { document, window: windowObj })
+  loadCorePanelRuntime({ coreSource, panelId: 'animeTechniquePanel', createSandbox: () => ({ document, window: windowObj }) })
   assert.equal(typeof windowObj.renderAnimeTechniquePanel, 'function')
 
   const snap = buildAnimeTechniqueSnapshot({

@@ -17,6 +17,7 @@ import {
   evaluateRehookCadence,
   buildRehookCadenceSnapshot,
 } from '../lib/rehook-cadence.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..')
@@ -147,26 +148,20 @@ test('v428 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
   assert.ok(pkgBuf.equals(rootBuf), 'Dual dashboard mirrors must be byte-identical')
 
   const html = pkgBuf.toString('utf8')
-  const v121CssIdx = html.indexOf('/* v3.0.121 rehook-cadence */')
-  const v120CssIdx = html.indexOf('/* v3.0.120 title-card-timing */')
-  assert.ok(v121CssIdx > -1 && v120CssIdx > -1 && v121CssIdx < v120CssIdx)
-
-  const cssSlice = html.slice(v121CssIdx, v120CssIdx)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.121 rehook-cadence */',
+    '/* v3.0.120 title-card-timing */',
+    { root: path.resolve(__dirname, '..'), label: 'v428-rehook-cadence.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'New CSS must not use gradients')
 
-  const v121PanelIdx = html.indexOf('id="rehookCadencePanel"')
-  const v120PanelIdx = html.indexOf('id="titleCardTimingPanel"')
-  assert.ok(v121PanelIdx > -1 && v120PanelIdx > -1 && v121PanelIdx < v120PanelIdx)
+  const v121PanelIdx = panelTemplateOrder('rehookCadencePanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const v120PanelIdx = panelTemplateOrder('titleCardTimingPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(v121PanelIdx < v120PanelIdx)
 
-  const scriptNeedle = "document.getElementById('rehookCadencePanel')"
-  const needleIdx = html.indexOf(scriptNeedle)
-  assert.ok(needleIdx > -1)
-  const scriptStart = html.lastIndexOf('<script>', needleIdx)
-  const scriptEnd = html.indexOf('</script>', needleIdx)
-  const lastBodyIdx = html.lastIndexOf('</body>')
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart && scriptEnd < lastBodyIdx)
-
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'rehookCadencePanel'))
+  assert.ok(scriptCode.includes("document.getElementById('rehookCadencePanel')"), 'missing rehookCadencePanel script anchor')
   assert.ok(!scriptCode.includes('</body>'))
   assert.ok(!scriptCode.includes('innerHTML'))
   assert.ok(!/https?:\/\//i.test(scriptCode))
@@ -180,7 +175,7 @@ test('v428 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
       createElement: (tag) => createMockElement(tag),
     },
   }
-  vm.runInNewContext(scriptCode, sandbox)
+  loadCorePanelRuntime({ coreSource, panelId: 'rehookCadencePanel', createSandbox: () => (sandbox) })
   assert.equal(map.get('rhkOverviewGrid').children.length, 4)
 
   const snap = buildRehookCadenceSnapshot({

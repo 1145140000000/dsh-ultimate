@@ -11,6 +11,7 @@ import {
   validateGiLightmapProbes,
   buildGiLightmapSnapshot,
 } from '../lib/gi-lightmap-probes.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -186,26 +187,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c158 = htmlA.indexOf('/* v3.0.158 gi-lightmap-probes */')
-    const c157 = htmlA.indexOf('/* v3.0.157 screen-space-reflection */')
-    assert.ok(c158 !== -1 && c157 !== -1 && c158 < c157, 'v158 CSS marker must precede v157')
-    const cssSlice = htmlA.slice(c158, c157)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.158 gi-lightmap-probes */',
+      '/* v3.0.157 screen-space-reflection */',
+      { root: path.resolve(__dirname, '..'), label: 'v481-gi-lightmap-probes.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v158 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p158 = htmlA.indexOf('id="giLightmapPanel"')
-    const p157 = htmlA.indexOf('id="ssrReflectionPanel"')
-    assert.ok(p158 !== -1 && p157 !== -1 && p158 < p157, '#giLightmapPanel must precede #ssrReflectionPanel')
+    const p158 = panelTemplateOrder('giLightmapPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p157 = panelTemplateOrder('ssrReflectionPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p158 < p157, '#giLightmapPanel must precede #ssrReflectionPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('giLightmapPanel')")
-    assert.ok(anchor !== -1, 'script must reference #giLightmapPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'giLightmapPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('giLightmapPanel')"), 'missing giLightmapPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -213,15 +211,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderGiLightmapPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('giLightmapPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'giLightmapPanel'))
+    assert.ok(code.includes("document.getElementById('giLightmapPanel')"), 'missing giLightmapPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'giLightmapPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderGiLightmapPanel, 'function')
 
     const snap = buildGiLightmapSnapshot({ uv2OverlapDetected: true, shCoefficients: [1, 2, 3] })

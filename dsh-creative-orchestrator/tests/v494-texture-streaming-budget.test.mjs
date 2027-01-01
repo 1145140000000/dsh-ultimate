@@ -5,12 +5,13 @@ import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
 
 import {
-  TEXTURE_STREAMING_DEFAULTS,
+  TEXTURE_STREAMING_BUDGET_DEFAULTS,
   computeMipLevelFromDeriv,
-  sanitizeTextureStreamingParam,
+  sanitizeTextureStreamingBudgetParam,
   validateTextureStreamingBudget,
-  buildTextureStreamingSnapshot,
+  buildTextureStreamingBudgetSnapshot,
 } from '../lib/texture-streaming-budget.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -72,11 +73,11 @@ function run() {
   }
 
   t('defaults match VT 128px page table, LRU eviction & dwell threshold', () => {
-    assert.equal(TEXTURE_STREAMING_DEFAULTS.vtPageSizePx, 128)
-    assert.equal(TEXTURE_STREAMING_DEFAULTS.vtIndirectionEnabled, true)
-    assert.equal(TEXTURE_STREAMING_DEFAULTS.evictionPolicy, 'LRU')
-    assert.equal(TEXTURE_STREAMING_DEFAULTS.maxBlurryMipDwellSec, 0.5)
-    assert.equal(TEXTURE_STREAMING_DEFAULTS.sourceTier, 'prior')
+    assert.equal(TEXTURE_STREAMING_BUDGET_DEFAULTS.vtPageSizePx, 128)
+    assert.equal(TEXTURE_STREAMING_BUDGET_DEFAULTS.vtIndirectionEnabled, true)
+    assert.equal(TEXTURE_STREAMING_BUDGET_DEFAULTS.evictionPolicy, 'LRU')
+    assert.equal(TEXTURE_STREAMING_BUDGET_DEFAULTS.maxBlurryMipDwellSec, 0.5)
+    assert.equal(TEXTURE_STREAMING_BUDGET_DEFAULTS.sourceTier, 'prior')
   })
 
   t('computeMipLevelFromDeriv computes log2(maxDeriv) + mipBias with guards', () => {
@@ -84,6 +85,9 @@ function run() {
     assert.equal(computeMipLevelFromDeriv(8, -0.5), 2.5)
     assert.equal(computeMipLevelFromDeriv(0, 0), null)
     assert.equal(computeMipLevelFromDeriv(-2, 0), null)
+    assert.equal(computeMipLevelFromDeriv(NaN, 0), null)
+    assert.equal(computeMipLevelFromDeriv(Infinity, 0), null)
+    assert.equal(computeMipLevelFromDeriv(4, NaN), null)
   })
 
   t('missing data honestly reports not_evaluated with advisoryOnly=true hardBlock=false', () => {
@@ -163,7 +167,7 @@ function run() {
   })
 
   t('declaredIntent exemption leaves trace & parameter sanitization', () => {
-    const p = sanitizeTextureStreamingParam({
+    const p = sanitizeTextureStreamingBudgetParam({
       mipBias: 9,
       vtPageSizePx: -128,
       declaredIntent: ['<b>VRAM_BUDGET_EXCEEDED</b>'],
@@ -187,26 +191,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c171 = htmlA.indexOf('/* v3.0.171 texture-streaming-budget */')
-    const c170 = htmlA.indexOf('/* v3.0.170 qem-mesh-decimation */')
-    assert.ok(c171 !== -1 && c170 !== -1 && c171 < c170, 'v171 CSS marker must precede v170')
-    const cssSlice = htmlA.slice(c171, c170)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.171 texture-streaming-budget */',
+      '/* v3.0.170 qem-mesh-decimation */',
+      { root: path.resolve(__dirname, '..'), label: 'v494-texture-streaming-budget.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v171 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p171 = htmlA.indexOf('id="textureStreamingPanel"')
-    const p170 = htmlA.indexOf('id="qemDecimationPanel"')
-    assert.ok(p171 !== -1 && p170 !== -1 && p171 < p170, '#textureStreamingPanel must precede #qemDecimationPanel')
+    const p171 = panelTemplateOrder('textureStreamingPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p170 = panelTemplateOrder('qemDecimationPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p171 < p170, '#textureStreamingPanel must precede #qemDecimationPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('textureStreamingPanel')")
-    assert.ok(anchor !== -1, 'script must reference #textureStreamingPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'textureStreamingPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('textureStreamingPanel')"), 'missing textureStreamingPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -214,18 +215,16 @@ function run() {
 
   t('mock DOM smoke test for window.renderTextureStreamingPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('textureStreamingPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'textureStreamingPanel'))
+    assert.ok(code.includes("document.getElementById('textureStreamingPanel')"), 'missing textureStreamingPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'textureStreamingPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderTextureStreamingPanel, 'function')
 
-    const snap = buildTextureStreamingSnapshot({
+    const snap = buildTextureStreamingBudgetSnapshot({
       vtPageSizePx: 64,
       vramBudgetMB: 512,
       vramUsedMB: 900,

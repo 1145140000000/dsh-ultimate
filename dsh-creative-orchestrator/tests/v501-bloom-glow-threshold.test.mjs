@@ -11,6 +11,7 @@ import {
   validateBloomGlowThreshold,
   buildBloomGlowSnapshot,
 } from '../lib/bloom-glow-threshold.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -161,26 +162,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c178 = htmlA.indexOf('/* v3.0.178 bloom-glow-threshold */')
-    const c177 = htmlA.indexOf('/* v3.0.177 gtao-ambient-occlusion */')
-    assert.ok(c178 !== -1 && c177 !== -1 && c178 < c177, 'v178 CSS marker must precede v177')
-    const cssSlice = htmlA.slice(c178, c177)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.178 bloom-glow-threshold */',
+      '/* v3.0.177 gtao-ambient-occlusion */',
+      { root: path.resolve(__dirname, '..'), label: 'v501-bloom-glow-threshold.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v178 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p178 = htmlA.indexOf('id="bloomGlowPanel"')
-    const p177 = htmlA.indexOf('id="gtaoPanel"')
-    assert.ok(p178 !== -1 && p177 !== -1 && p178 < p177, '#bloomGlowPanel must precede #gtaoPanel')
+    const p178 = panelTemplateOrder('bloomGlowPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p177 = panelTemplateOrder('gtaoPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p178 < p177, '#bloomGlowPanel must precede #gtaoPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('bloomGlowPanel')")
-    assert.ok(anchor !== -1, 'script must reference #bloomGlowPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'bloomGlowPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('bloomGlowPanel')"), 'missing bloomGlowPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -188,15 +186,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderBloomGlowPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('bloomGlowPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'bloomGlowPanel'))
+    assert.ok(code.includes("document.getElementById('bloomGlowPanel')"), 'missing bloomGlowPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'bloomGlowPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderBloomGlowPanel, 'function')
 
     const snap = buildBloomGlowSnapshot({

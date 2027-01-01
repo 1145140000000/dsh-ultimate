@@ -13,6 +13,7 @@ import {
   buildDuckingEnvelope,
   buildSfxBeatDuckingSnapshot,
 } from '../lib/sfx-beat-ducking.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -205,43 +206,39 @@ test('v441 buildSfxBeatDuckingSnapshot reports version, extends & advisoryOnly d
   assert.equal(snap.evaluation.envelope.status, 'ok')
 })
 
-test('v441 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', () => {
+test('v441 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', async () => {
   const htmlA = fs.readFileSync(DASH_A, 'utf8')
   const htmlB = fs.readFileSync(DASH_B, 'utf8')
   assert.equal(htmlA, htmlB, 'Dual HTML mirrors must be byte-identical')
 
   // CSS order and zero gradients
-  const cssStart = htmlA.indexOf('/* v3.0.123 sfx-beat-ducking */')
-  const cssEnd = htmlA.indexOf('/* v3.0.122 sfx-kit-metadata */')
-  assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'CSS marker must precede v3.0.122')
-  const cssSlice = htmlA.slice(cssStart, cssEnd)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.123 sfx-beat-ducking */',
+    '/* v3.0.122 sfx-kit-metadata */',
+    { root: path.resolve(__dirname, '..'), label: 'v441-sfx-beat-ducking.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'No gradients allowed in v3.0.123 CSS')
 
   // Panel order
-  const p123 = htmlA.indexOf('id="sfxBeatDuckingPanel"')
-  const p122 = htmlA.indexOf('id="sfxKitPanel"')
-  assert.ok(p123 !== -1 && p122 !== -1 && p123 < p122, 'sfxBeatDuckingPanel must precede sfxKitPanel')
+  const p123 = panelTemplateOrder('sfxBeatDuckingPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const p122 = panelTemplateOrder('sfxKitPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(p123 < p122, 'sfxBeatDuckingPanel must precede sfxKitPanel')
 
   // Script isolation by panel ID
-  const scriptAnchor = htmlA.indexOf("document.getElementById('sfxBeatDuckingPanel')")
-  assert.ok(scriptAnchor !== -1, 'Missing script anchor for sfxBeatDuckingPanel')
-  const scriptStart = htmlA.lastIndexOf('<script>', scriptAnchor)
-  const scriptEnd = htmlA.indexOf('</script>', scriptAnchor)
-  assert.ok(scriptStart !== -1 && scriptEnd > scriptStart, 'Valid script tags around sfxBeatDuckingPanel')
-  const scriptCode = htmlA.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'sfxBeatDuckingPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('sfxBeatDuckingPanel')"), 'Missing script anchor for sfxBeatDuckingPanel')
   assert.ok(!scriptCode.includes('</body>'), 'Script must not contain </body>')
   assert.ok(!scriptCode.includes('innerHTML'), 'Script must not use innerHTML')
-  assert.ok(scriptEnd < htmlA.lastIndexOf('</body>'), 'Script must appear before last </body>')
 
   // Zero external CDN in panel/script
-  const panelSlice = htmlA.slice(p123, p122)
+  const panelSlice = await assertDecodedPanelTemplate('sfxBeatDuckingPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.ok(!/https?:\/\//i.test(panelSlice + scriptCode), 'Zero external URLs in panel or script')
 
   // Mock DOM smoke test
-  const document = makeMockDoc(htmlA)
+  const document = makeMockDoc(panelSlice)
   const windowObj = {}
-  const context = { document, window: windowObj }
-  vm.runInNewContext(scriptCode, context)
+  loadCorePanelRuntime({ coreSource, panelId: 'sfxBeatDuckingPanel', createSandbox: () => ({ document, window: windowObj }) })
   assert.equal(typeof windowObj.renderSfxBeatDuckingPanel, 'function')
 
   const snap = buildSfxBeatDuckingSnapshot({

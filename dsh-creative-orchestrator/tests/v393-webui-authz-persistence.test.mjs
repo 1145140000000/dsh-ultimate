@@ -27,6 +27,7 @@ test('v393 webui route coverage: every route literal classified, capabilities pi
   // produce-reel keeps render forced off over HTTP.
   for (const route of RENDER_CAPABLE_ROUTES) assert.ok(src.includes('authorizeWebuiRoute'), route)
   assert.match(src, /dryRun: true,\s*\n\s*render: false/)
+  assert.equal(classifyWebuiRoute('/api/studio/skills'), 'read-only')
   assert.equal(classifyWebuiRoute('/api/studio/produce-reel'), 'render-dry-run')
   assert.equal(classifyWebuiRoute('/api/studio/segment-rerender'), 'preview-only')
   assert.equal(classifyWebuiRoute('/nope'), null)

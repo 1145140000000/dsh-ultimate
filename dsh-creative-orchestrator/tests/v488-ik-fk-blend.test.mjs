@@ -11,6 +11,7 @@ import {
   validateIkFkBlend,
   buildIkFkBlendSnapshot,
 } from '../lib/ik-fk-blend.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -179,26 +180,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c165 = htmlA.indexOf('/* v3.0.165 ik-fk-blend */')
-    const c164 = htmlA.indexOf('/* v3.0.164 rigidbody-ccd-sleep */')
-    assert.ok(c165 !== -1 && c164 !== -1 && c165 < c164, 'v165 CSS marker must precede v164')
-    const cssSlice = htmlA.slice(c165, c164)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.165 ik-fk-blend */',
+      '/* v3.0.164 rigidbody-ccd-sleep */',
+      { root: path.resolve(__dirname, '..'), label: 'v488-ik-fk-blend.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v165 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p165 = htmlA.indexOf('id="ikFkBlendPanel"')
-    const p164 = htmlA.indexOf('id="rigidbodyCcdPanel"')
-    assert.ok(p165 !== -1 && p164 !== -1 && p165 < p164, '#ikFkBlendPanel must precede #rigidbodyCcdPanel')
+    const p165 = panelTemplateOrder('ikFkBlendPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p164 = panelTemplateOrder('rigidbodyCcdPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p165 < p164, '#ikFkBlendPanel must precede #rigidbodyCcdPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('ikFkBlendPanel')")
-    assert.ok(anchor !== -1, 'script must reference #ikFkBlendPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'ikFkBlendPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('ikFkBlendPanel')"), 'missing ikFkBlendPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -206,15 +204,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderIkFkBlendPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('ikFkBlendPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'ikFkBlendPanel'))
+    assert.ok(code.includes("document.getElementById('ikFkBlendPanel')"), 'missing ikFkBlendPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'ikFkBlendPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderIkFkBlendPanel, 'function')
 
     const snap = buildIkFkBlendSnapshot({

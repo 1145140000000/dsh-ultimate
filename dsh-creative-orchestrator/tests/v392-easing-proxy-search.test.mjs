@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -23,7 +24,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ORCH_ROOT = path.resolve(__dirname, '..')
 const REPO_ROOT = path.resolve(ORCH_ROOT, '..')
 
-test('v3.0.92 header notice, offline safety & param sanitization', () => {
+test('v3.0.92 header notice, offline safety & param sanitization', async () => {
   const src = fs.readFileSync(path.join(ORCH_ROOT, 'lib/easing-proxy-search.js'), 'utf8')
   assert.match(src, /Third-party Reference Notice/)
   assert.match(src, /2026-12-29/)
@@ -33,7 +34,7 @@ test('v3.0.92 header notice, offline safety & param sanitization', () => {
   assert.equal(sanitizeEasingParam('a<b>;javascript:c\0'), 'abc')
 })
 
-test('v3.0.92 spring/response round-trip, metrics, presets & cubic-bezier', () => {
+test('v3.0.92 spring/response round-trip, metrics, presets & cubic-bezier', async () => {
   const sp = springFromResponse({ responseSec: 0.4, dampingRatio: 0.75, mass: 1 })
   const back = responseFromSpring(sp)
   assert.ok(Math.abs(back.responseSec - 0.4) < 0.002)
@@ -58,7 +59,7 @@ test('v3.0.92 spring/response round-trip, metrics, presets & cubic-bezier', () =
   assert.equal(validateCubicBezier([0.2, 0, 0.5]).ok, false)
 })
 
-test('v3.0.92 four-tier proxy preview fallback, explicit downgrade & hysteresis', () => {
+test('v3.0.92 four-tier proxy preview fallback, explicit downgrade & hysteresis', async () => {
   assert.deepEqual(PREVIEW_TIERS.map((t) => t.id), ['full', 'proxy720', 'proxy360', 'poster'])
 
   const full = selectPreviewTier({ bandwidthMbps: 20, deviceTier: 'desktop', currentTier: 'full' })
@@ -78,7 +79,7 @@ test('v3.0.92 four-tier proxy preview fallback, explicit downgrade & hysteresis'
   assert.equal(up.tier, 'full')
 })
 
-test('v3.0.92 local media index search, license/dim gates, provenance & cosine similarity', () => {
+test('v3.0.92 local media index search, license/dim gates, provenance & cosine similarity', async () => {
   assert.equal(cosineSimilarity([1, 0], [1, 0]), 1)
   assert.equal(cosineSimilarity([1, 0], [0, 1]), 0)
   assert.throws(() => cosineSimilarity([1, 0], [1, 0, 0]))
@@ -99,32 +100,42 @@ test('v3.0.92 local media index search, license/dim gates, provenance & cosine s
   assert.equal(res.excluded.length, 3)
 })
 
-test('v3.0.92 dashboard panel, solid CSS slice (no gradients), mirrors, script placement & mock-DOM smoke', () => {
+test('v3.0.92 dashboard panel, solid CSS slice (no gradients), mirrors, script placement & mock-DOM smoke', async () => {
   const dash = fs.readFileSync(path.join(ORCH_ROOT, 'ui/production-dashboard.html'), 'utf8')
   const mirror = fs.readFileSync(path.join(REPO_ROOT, 'ui/production-dashboard.html'), 'utf8')
   assert.equal(Buffer.compare(Buffer.from(dash), Buffer.from(mirror)), 0)
-  assert.match(dash, /id="easingProxySearchPanel"/)
-  assert.match(dash, /id="epsResponseSlider"/)
-  assert.match(dash, /id="epsDampingSlider"/)
-  assert.match(dash, /id="epsCardGrid"/)
+  const panelTpl = await assertPanelTemplate('easingProxySearchPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  const coreSrc = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-core.js', import.meta.url)), 'utf8')
+  const coreCss = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-styles-core.css', import.meta.url)), 'utf8') // GPT r32: v89-v92 rules live in core.css
+  assert.match(panelTpl, /id="epsResponseSlider"/)
+  assert.match(panelTpl, /id="epsDampingSlider"/)
+  assert.match(panelTpl, /id="epsCardGrid"/)
   assert.doesNotMatch(dash, /https?:\/\/(?:cdn|unpkg|jsdelivr|fonts\.googleapis|cdnjs)/i)
 
-  const cssStart = dash.indexOf('/* v3.0.92 easing-proxy-search */')
-  const cssEnd = dash.indexOf('/* v3.0.91 encode-provenance-resume */', cssStart)
-  assert.ok(cssStart > 0 && cssEnd > cssStart, 'v3.0.92 CSS marker must appear before v3.0.91 marker')
-  const newCss = dash.slice(cssStart, cssEnd)
+  // GPT r32: ordered range in core.css; end marker searched after start (markers repeat)
+  const cssStart = coreCss.indexOf('/* v3.0.92 easing-proxy-search */')
+  const cssEnd = cssStart === -1 ? -1 : coreCss.indexOf('/* v3.0.91 encode-provenance-resume */', cssStart)
+  assert.ok(cssStart !== -1 && cssEnd > cssStart, 'v3.0.92 CSS marker boundary must exist in core.css')
+  const newCss = coreCss.slice(cssStart, cssEnd)
+  assert.match(newCss, /\.dsh-eps-/)
   assert.doesNotMatch(newCss, /(?:linear|radial|conic)-gradient\s*\(/i)
 
   const scriptMarker = '// v3.0.92 Easing Lab / Proxy Preview / Local Media Search'
-  const idxScript = dash.indexOf(scriptMarker)
+  const idxScript = coreSrc.indexOf(scriptMarker)
   const lastBody = dash.lastIndexOf('</body>')
-  assert.ok(idxScript > 0 && idxScript < lastBody)
+  assert.ok(idxScript > 0)
   assert.ok(lastBody > dash.length - 30)
-  assert.ok(dash.indexOf("fitScript + '</body>'") < idxScript)
+  assert.ok(coreSrc.indexOf("fitScript + '</body>'") < idxScript)
 
-  const openTag = dash.lastIndexOf('<script>', idxScript)
-  const closeTag = dash.indexOf('</script>', idxScript)
-  const code = dash.slice(openTag + '<script>'.length, closeTag)
+  // GPT r32 module-boundary slice (marker slice included trailing __dshRun close)
+  const moduleMarker = '/* --- Core module #12 ('
+  const moduleStart = coreSrc.indexOf(moduleMarker)
+  assert.notEqual(moduleStart, -1, 'missing Core module #12 marker')
+  assert.ok(moduleStart < idxScript)
+  const nextModule = /\/\* --- Core module #\d+ \(/g
+  nextModule.lastIndex = moduleStart + moduleMarker.length
+  const nextModuleMatch = nextModule.exec(coreSrc)
+  const code = coreSrc.slice(moduleStart, nextModuleMatch ? nextModuleMatch.index : coreSrc.length)
   assert.equal(code.includes('</body>'), false)
 
   const els = new Map()
@@ -144,6 +155,7 @@ test('v3.0.92 dashboard panel, solid CSS slice (no gradients), mirrors, script p
   }
   const win = {}
   vm.runInNewContext(code, {
+    __dshRun: (moduleNumber, fn) => fn(),
     window: win,
     document: { getElementById: (id) => els.get(id) || null, createElement: () => makeEl() },
     setTimeout: () => 0,

@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,7 +19,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..')
 
-test('v3.0.100 clean-room notice & sanitizeKaraokeParam', () => {
+test('v3.0.100 clean-room notice & sanitizeKaraokeParam', async () => {
   const src = fs.readFileSync(
     path.join(ROOT, 'dsh-creative-orchestrator/lib/karaoke-color-search.js'),
     'utf8',
@@ -29,7 +30,7 @@ test('v3.0.100 clean-room notice & sanitizeKaraokeParam', () => {
   assert.equal(sanitizeKaraokeParam('g'.repeat(200), 14).length, 14)
 })
 
-test('v3.0.100 ASS karaoke monotonic timing, \\k centiseconds, max 2 lines, 170px safe margin & not_evaluated', () => {
+test('v3.0.100 ASS karaoke monotonic timing, \\k centiseconds, max 2 lines, 170px safe margin & not_evaluated', async () => {
   const ok = buildKaraokeAssPlan(DEFAULT_KARAOKE_SPEC)
   assert.equal(ok.valid, true)
   assert.equal(ok.alignmentStatus, 'aligned')
@@ -65,7 +66,7 @@ test('v3.0.100 ASS karaoke monotonic timing, \\k centiseconds, max 2 lines, 170p
   assert.ok(fields.includes('shadowPx'))
 })
 
-test('v3.0.100 OCIO/ACES transform chain order, LUT/OCIO mutual exclusion & calibration not_evaluated', () => {
+test('v3.0.100 OCIO/ACES transform chain order, LUT/OCIO mutual exclusion & calibration not_evaluated', async () => {
   const ok = validateOcioAcesPlan(DEFAULT_OCIO_PLAN)
   assert.equal(ok.valid, true)
   assert.equal(ok.calibrationStatus, 'not_evaluated')
@@ -86,7 +87,7 @@ test('v3.0.100 OCIO/ACES transform chain order, LUT/OCIO mutual exclusion & cali
   assert.ok(reasons.includes('unsupported_color_space'))
 })
 
-test('v3.0.100 local vector uniform dim, topK/threshold, unknown license, budget & networkAccess: false', () => {
+test('v3.0.100 local vector uniform dim, topK/threshold, unknown license, budget & networkAccess: false', async () => {
   const ok = validateLocalVectorPlan(DEFAULT_VECTOR_PLAN)
   assert.equal(ok.valid, true)
   assert.equal(ok.networkAccess, false)
@@ -112,32 +113,37 @@ test('v3.0.100 local vector uniform dim, topK/threshold, unknown license, budget
   assert.ok(reasons.includes('must_be_in_0_to_2048'))
 })
 
-test('v3.0.100 dashboard panel, solid CSS slice (no gradients, before v99), mirrors, script placement & mock-DOM smoke', () => {
+test('v3.0.100 dashboard panel, solid CSS slice (no gradients, before v99), mirrors, script placement & mock-DOM smoke', async () => {
   const dashPath = path.join(ROOT, 'dsh-creative-orchestrator/ui/production-dashboard.html')
   const mirrorPath = path.join(ROOT, 'ui/production-dashboard.html')
   const html = fs.readFileSync(dashPath, 'utf8')
   const mirror = fs.readFileSync(mirrorPath, 'utf8')
 
   assert.equal(html, mirror, 'dual production-dashboard.html mirrors must be byte-identical')
-  assert.ok(html.includes('id="karaokeColorSearchPanel"'))
-
-  const cssStart = html.indexOf('/* v3.0.100 karaoke-color-search */')
-  const cssEnd = html.indexOf('/* v3.0.99 tts-beat-license */')
+  const panelTpl = await assertPanelTemplate('karaokeColorSearchPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  const coreSrc = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-core.js', import.meta.url)), 'utf8')
+  const panelsCss = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-styles-panels.css', import.meta.url)), 'utf8')
+  const cssStart = panelsCss.indexOf('/* v3.0.100 karaoke-color-search */')
+  const cssEnd = panelsCss.indexOf('/* v3.0.99 tts-beat-license */')
   assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'v3.0.100 CSS must strictly precede v3.0.99 marker')
-  const cssSlice = html.slice(cssStart, cssEnd)
+  const cssSlice = panelsCss.slice(cssStart, cssEnd)
   assert.doesNotMatch(cssSlice, /linear-gradient|radial-gradient|conic-gradient/i, 'v3.0.100 CSS must not use gradients')
 
   assert.doesNotMatch(html, /https?:\/\/(cdn\.|unpkg\.com|fonts\.googleapis\.com)/i, 'no external CDN')
 
   const lastBodyClose = html.lastIndexOf('</body>')
-  const idxScript = html.indexOf("document.getElementById('karaokeColorSearchPanel')")
-  assert.ok(idxScript !== -1 && idxScript < lastBodyClose)
-  const scriptStart = html.lastIndexOf('<script>', idxScript)
-  const scriptEnd = html.indexOf('</script>', scriptStart)
-  assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBodyClose)
-  const scriptBody = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  // GPT r32: slice by Core module boundary, not next version marker (none after v93; old slice ran to EOF)
+  const moduleMarker = '/* --- Core module #20 ('
+  const moduleStart = coreSrc.indexOf(moduleMarker)
+  assert.notEqual(moduleStart, -1, 'missing Core module #20 marker')
+  const nextModule = /\/\* --- Core module #\d+ \(/g
+  nextModule.lastIndex = moduleStart + moduleMarker.length
+  const nextModuleMatch = nextModule.exec(coreSrc)
+  const scriptBody = coreSrc.slice(moduleStart, nextModuleMatch ? nextModuleMatch.index : coreSrc.length)
+  assert.ok(scriptBody.includes("document.getElementById('karaokeColorSearchPanel')"), 'module #20 must resolve karaokeColorSearchPanel')
   assert.ok(!scriptBody.includes('</body>'), 'injected script must not contain </body>')
-  assert.ok(!scriptBody.includes('innerHTML'), 'v3.0.100 script must use pure DOM textContent')
+  assert.doesNotMatch(scriptBody, /\.innerHTML\b/, 'v3.0.100 script must use pure DOM textContent')
+  assert.match(scriptBody, /\.textContent\s*=/, 'v3.0.100 script must assign text through textContent')
 
   // Mock-DOM smoke test
   const elements = new Map()
@@ -187,6 +193,7 @@ test('v3.0.100 dashboard panel, solid CSS slice (no gradients, before v99), mirr
   }
 
   const sandbox = {
+    __dshRun: (moduleNumber, fn) => fn(),
     document: {
       getElementById: (id) => elements.get(id) || null,
       createElement: (tag) => makeEl('', tag),

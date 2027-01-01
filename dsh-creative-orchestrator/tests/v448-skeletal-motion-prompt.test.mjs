@@ -15,6 +15,7 @@ import {
   composeSkeletalMotionPromptFragments,
   buildSkeletalMotionSnapshot,
 } from '../lib/skeletal-motion-prompt.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -155,37 +156,34 @@ test('v448 self-check list, parameterized prompt fragments & snapshot', () => {
   assert.equal(snap.hardBlock, false)
 })
 
-test('v448 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', () => {
+test('v448 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', async () => {
   const htmlA = fs.readFileSync(DASH_A, 'utf8')
   const htmlB = fs.readFileSync(DASH_B, 'utf8')
   assert.equal(htmlA, htmlB, 'Dual HTML mirrors must be byte-identical')
 
-  const cssStart = htmlA.indexOf('/* v3.0.128 skeletal-motion-prompt */')
-  const cssEnd = htmlA.indexOf('/* v3.0.127 opencv-3d-acceptance */')
-  assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'CSS marker must precede v3.0.127')
-  const cssSlice = htmlA.slice(cssStart, cssEnd)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.128 skeletal-motion-prompt */',
+    '/* v3.0.127 opencv-3d-acceptance */',
+    { root: path.resolve(__dirname, '..'), label: 'v448-skeletal-motion-prompt.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'No gradients allowed in v3.0.128 CSS')
 
-  const p128 = htmlA.indexOf('id="skeletalMotionPanel"')
-  const p127 = htmlA.indexOf('id="opencv3dAcceptancePanel"')
-  assert.ok(p128 !== -1 && p127 !== -1 && p128 < p127, 'skeletalMotionPanel must precede opencv3dAcceptancePanel')
+  const p128 = panelTemplateOrder('skeletalMotionPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const p127 = panelTemplateOrder('opencv3dAcceptancePanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(p128 < p127, 'skeletalMotionPanel must precede opencv3dAcceptancePanel')
 
-  const scriptAnchor = htmlA.indexOf("document.getElementById('skeletalMotionPanel')")
-  assert.ok(scriptAnchor !== -1, 'Missing script anchor for skeletalMotionPanel')
-  const scriptStart = htmlA.lastIndexOf('<script>', scriptAnchor)
-  const scriptEnd = htmlA.indexOf('</script>', scriptAnchor)
-  assert.ok(scriptStart !== -1 && scriptEnd > scriptStart)
-  const scriptCode = htmlA.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'skeletalMotionPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('skeletalMotionPanel')"), 'missing skeletalMotionPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'), 'Script must not contain </body>')
   assert.ok(!scriptCode.includes('innerHTML'), 'Script must not use innerHTML')
-  assert.ok(scriptEnd < htmlA.lastIndexOf('</body>'), 'Script must appear before last </body>')
 
-  const panelSlice = htmlA.slice(p128, p127)
+  const panelSlice = await assertDecodedPanelTemplate('skeletalMotionPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.ok(!/https?:\/\//i.test(panelSlice + scriptCode), 'Zero external CDN URLs in panel or script')
 
-  const document = makeMockDoc(htmlA)
+  const document = makeMockDoc(panelSlice)
   const windowObj = {}
-  vm.runInNewContext(scriptCode, { document, window: windowObj })
+  loadCorePanelRuntime({ coreSource, panelId: 'skeletalMotionPanel', createSandbox: () => ({ document, window: windowObj }) })
   assert.equal(typeof windowObj.renderSkeletalMotionPanel, 'function')
 
   const snap = buildSkeletalMotionSnapshot({

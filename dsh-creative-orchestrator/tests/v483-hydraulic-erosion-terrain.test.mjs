@@ -11,6 +11,7 @@ import {
   validateHydraulicErosion,
   buildHydraulicErosionSnapshot,
 } from '../lib/hydraulic-erosion-terrain.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -201,26 +202,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c160 = htmlA.indexOf('/* v3.0.160 hydraulic-erosion-terrain */')
-    const c159 = htmlA.indexOf('/* v3.0.159 motion-retarget-footlock */')
-    assert.ok(c160 !== -1 && c159 !== -1 && c160 < c159, 'v160 CSS marker must precede v159')
-    const cssSlice = htmlA.slice(c160, c159)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.160 hydraulic-erosion-terrain */',
+      '/* v3.0.159 motion-retarget-footlock */',
+      { root: path.resolve(__dirname, '..'), label: 'v483-hydraulic-erosion-terrain.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v160 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p160 = htmlA.indexOf('id="hydraulicErosionPanel"')
-    const p159 = htmlA.indexOf('id="retargetFootlockPanel"')
-    assert.ok(p160 !== -1 && p159 !== -1 && p160 < p159, '#hydraulicErosionPanel must precede #retargetFootlockPanel')
+    const p160 = panelTemplateOrder('hydraulicErosionPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p159 = panelTemplateOrder('retargetFootlockPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p160 < p159, '#hydraulicErosionPanel must precede #retargetFootlockPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('hydraulicErosionPanel')")
-    assert.ok(anchor !== -1, 'script must reference #hydraulicErosionPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'hydraulicErosionPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('hydraulicErosionPanel')"), 'missing hydraulicErosionPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -228,15 +226,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderHydraulicErosionPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('hydraulicErosionPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'hydraulicErosionPanel'))
+    assert.ok(code.includes("document.getElementById('hydraulicErosionPanel')"), 'missing hydraulicErosionPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'hydraulicErosionPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderHydraulicErosionPanel, 'function')
 
     const snap = buildHydraulicErosionSnapshot({

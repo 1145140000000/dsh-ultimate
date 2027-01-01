@@ -11,6 +11,7 @@ import {
   computeShotDurationMetrics,
   buildMusicBeatAlignmentSnapshot,
 } from '../lib/music-beat-alignment.js'
+import { extractOrderedCssRangeFromSources, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASH_PATH = path.resolve(__dirname, '../ui/production-dashboard.html')
@@ -90,32 +91,24 @@ test('v410 computeShotDurationMetrics computes ASL, MSL, CV, p10, p90, cutsPerMi
   assert.equal(snap.networkUsed, false)
 })
 
-test('v410 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', () => {
+test('v410 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', async () => {
   const html = fs.readFileSync(DASH_PATH, 'utf8')
   const rootHtml = fs.readFileSync(ROOT_DASH_PATH, 'utf8')
   assert.equal(html, rootHtml, 'dual HTML mirrors must be byte-identical')
 
-  const idx106 = html.indexOf('/* v3.0.106 music-beat-alignment */')
-  const idx105 = html.indexOf('/* v3.0.105 montage-rhythm */')
-  assert.ok(idx106 > -1, 'missing v3.0.106 CSS marker')
-  assert.ok(idx105 > -1, 'missing v3.0.105 CSS marker')
-  assert.ok(idx106 < idx105, 'v3.0.106 CSS must appear strictly before v3.0.105 CSS')
-
-  const cssSlice = html.slice(idx106, idx105)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.106 music-beat-alignment */',
+    '/* v3.0.105 montage-rhythm */',
+    { root: path.resolve(__dirname, '..'), label: 'v410-music-beat-alignment.test.mjs CSS' },
+  )
   assert.equal(/linear-gradient|radial-gradient|conic-gradient/i.test(cssSlice), false)
 
-  const panelStart = html.indexOf('id="musicBeatAlignmentPanel"')
-  const panelEnd = html.indexOf('</details>', panelStart)
-  const panelSlice = html.slice(panelStart, panelEnd)
+  const panelSlice = await assertDecodedPanelTemplate('musicBeatAlignmentPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.equal(/https?:\/\//i.test(panelSlice), false, 'panel must have zero external CDN references')
 
-  const panelMarker = "document.getElementById('musicBeatAlignmentPanel')"
-  const markerIdx = html.indexOf(panelMarker)
-  assert.ok(markerIdx > -1, 'missing musicBeatAlignmentPanel script anchor')
-  const scriptStart = html.lastIndexOf('<script>', markerIdx)
-  const scriptEnd = html.indexOf('</script>', markerIdx)
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart)
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'musicBeatAlignmentPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('musicBeatAlignmentPanel')"), 'missing musicBeatAlignmentPanel script anchor')
   assert.equal(scriptCode.includes('</body>'), false)
   assert.equal(scriptCode.includes('innerHTML'), false)
   assert.equal(/https?:\/\//i.test(scriptCode), false)
@@ -138,11 +131,15 @@ test('v410 dashboard panel CSS ordering, zero gradients, mirror parity, zero ext
     return nodes.get(id)
   }
 
-  vm.runInNewContext(scriptCode, {
+  loadCorePanelRuntime({
+    coreSource,
+    panelId: 'musicBeatAlignmentPanel',
+    createSandbox: () => ({
     document: {
       getElementById: getEl,
       createElement: () => makeNode('el'),
     },
+    }),
   })
 
   assert.ok(getEl('mbaAlignList').children.length >= 4)

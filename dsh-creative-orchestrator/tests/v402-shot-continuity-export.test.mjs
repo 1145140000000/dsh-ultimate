@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,7 +19,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..')
 
-test('v3.0.102 clean-room notice & sanitizeContinuityParam', () => {
+test('v3.0.102 clean-room notice & sanitizeContinuityParam', async () => {
   const src = fs.readFileSync(
     path.join(ROOT, 'dsh-creative-orchestrator/lib/shot-continuity-export.js'),
     'utf8',
@@ -29,7 +30,7 @@ test('v3.0.102 clean-room notice & sanitizeContinuityParam', () => {
   assert.equal(sanitizeContinuityParam('k'.repeat(200), 12).length, 12)
 })
 
-test('v3.0.102 shot continuity axis/cutaway, eyeline, action phase, jump cut & not_evaluated', () => {
+test('v3.0.102 shot continuity axis/cutaway, eyeline, action phase, jump cut & not_evaluated', async () => {
   const ok = evaluateShotContinuity(
     { cameraSide: 'left', eyelineDir: 'right', eyelineHeight: 0.5, actionPhase: 0.4, motionDir: 'lr', shotSize: 'MS', angleDeg: 10 },
     { cameraSide: 'left', eyelineDir: 'left', eyelineHeight: 0.55, actionPhase: 0.45, motionDir: 'lr', shotSize: 'CU', angleDeg: 50 },
@@ -61,7 +62,7 @@ test('v3.0.102 shot continuity axis/cutaway, eyeline, action phase, jump cut & n
   assert.equal(missing.valid, false)
 })
 
-test('v3.0.102 four-platform export specs, GOP=fps/2, loudness, unknown platform & observed label', () => {
+test('v3.0.102 four-platform export specs, GOP=fps/2, loudness, unknown platform & observed label', async () => {
   assert.deepEqual(Object.keys(PLATFORM_CONTINUITY_EXPORT_SPECS).sort(), ['bilibili', 'douyin', 'xiaohongshu', 'youtube'])
 
   const ok = validatePlatformExportSpec(DEFAULT_EXPORT_PLAN_YOUTUBE)
@@ -87,7 +88,7 @@ test('v3.0.102 four-platform export specs, GOP=fps/2, loudness, unknown platform
   assert.equal(unknown.sourceKind, 'unknown')
 })
 
-test('v3.0.102 cover title safe area, overlap, readability score & not_evaluated', () => {
+test('v3.0.102 cover title safe area, overlap, readability score & not_evaluated', async () => {
   const ok = validateCoverTitleSafeArea(DEFAULT_COVER_SAFE_SPEC)
   assert.equal(ok.status, 'pass')
   assert.equal(ok.valid, true)
@@ -113,32 +114,37 @@ test('v3.0.102 cover title safe area, overlap, readability score & not_evaluated
   assert.equal(missing.readabilityScore, null)
 })
 
-test('v3.0.102 dashboard panel, solid CSS slice (no gradients, before v101), mirrors, script placement & mock-DOM smoke', () => {
+test('v3.0.102 dashboard panel, solid CSS slice (no gradients, before v101), mirrors, script placement & mock-DOM smoke', async () => {
   const dashPath = path.join(ROOT, 'dsh-creative-orchestrator/ui/production-dashboard.html')
   const mirrorPath = path.join(ROOT, 'ui/production-dashboard.html')
   const html = fs.readFileSync(dashPath, 'utf8')
   const mirror = fs.readFileSync(mirrorPath, 'utf8')
 
   assert.equal(html, mirror, 'dual production-dashboard.html mirrors must be byte-identical')
-  assert.ok(html.includes('id="shotContinuityExportPanel"'))
-
-  const cssStart = html.indexOf('/* v3.0.102 shot-continuity-export */')
-  const cssEnd = html.indexOf('/* v3.0.101 av-sync-consistency */')
+  const panelTpl = await assertPanelTemplate('shotContinuityExportPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  const coreSrc = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-core.js', import.meta.url)), 'utf8')
+  const panelsCss = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-styles-panels.css', import.meta.url)), 'utf8')
+  const cssStart = panelsCss.indexOf('/* v3.0.102 shot-continuity-export */')
+  const cssEnd = panelsCss.indexOf('/* v3.0.101 av-sync-consistency */')
   assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'v3.0.102 CSS must strictly precede v3.0.101 marker')
-  const cssSlice = html.slice(cssStart, cssEnd)
+  const cssSlice = panelsCss.slice(cssStart, cssEnd)
   assert.doesNotMatch(cssSlice, /linear-gradient|radial-gradient|conic-gradient/i, 'v3.0.102 CSS must not use gradients')
 
   assert.doesNotMatch(html, /https?:\/\/(cdn\.|unpkg\.com|fonts\.googleapis\.com)/i, 'no external CDN')
 
   const lastBodyClose = html.lastIndexOf('</body>')
-  const idxScript = html.indexOf("document.getElementById('shotContinuityExportPanel')")
-  assert.ok(idxScript !== -1 && idxScript < lastBodyClose)
-  const scriptStart = html.lastIndexOf('<script>', idxScript)
-  const scriptEnd = html.indexOf('</script>', scriptStart)
-  assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBodyClose)
-  const scriptBody = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  // GPT r32: slice by Core module boundary, not next version marker (none after v93; old slice ran to EOF)
+  const moduleMarker = '/* --- Core module #22 ('
+  const moduleStart = coreSrc.indexOf(moduleMarker)
+  assert.notEqual(moduleStart, -1, 'missing Core module #22 marker')
+  const nextModule = /\/\* --- Core module #\d+ \(/g
+  nextModule.lastIndex = moduleStart + moduleMarker.length
+  const nextModuleMatch = nextModule.exec(coreSrc)
+  const scriptBody = coreSrc.slice(moduleStart, nextModuleMatch ? nextModuleMatch.index : coreSrc.length)
+  assert.ok(scriptBody.includes("document.getElementById('shotContinuityExportPanel')"), 'module #22 must resolve shotContinuityExportPanel')
   assert.ok(!scriptBody.includes('</body>'), 'injected script must not contain </body>')
-  assert.ok(!scriptBody.includes('innerHTML'), 'v3.0.102 script must use pure DOM textContent')
+  assert.doesNotMatch(scriptBody, /\.innerHTML\b/, 'v3.0.102 script must use pure DOM textContent')
+  assert.match(scriptBody, /\.textContent\s*=/, 'v3.0.102 script must assign text through textContent')
 
   // Mock-DOM smoke test
   const elements = new Map()
@@ -188,6 +194,7 @@ test('v3.0.102 dashboard panel, solid CSS slice (no gradients, before v101), mir
   }
 
   const sandbox = {
+    __dshRun: (moduleNumber, fn) => fn(),
     document: {
       getElementById: (id) => elements.get(id) || null,
       createElement: (tag) => makeEl('', tag),

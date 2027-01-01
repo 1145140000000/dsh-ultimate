@@ -15,6 +15,7 @@ import {
   evaluateSfxPackManifest,
   buildSfxKitSnapshot,
 } from '../lib/sfx-kit-metadata.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..')
@@ -151,26 +152,20 @@ test('v429 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
   assert.ok(pkgBuf.equals(rootBuf), 'Dual dashboard mirrors must be byte-identical')
 
   const html = pkgBuf.toString('utf8')
-  const v122CssIdx = html.indexOf('/* v3.0.122 sfx-kit-metadata */')
-  const v121CssIdx = html.indexOf('/* v3.0.121 rehook-cadence */')
-  assert.ok(v122CssIdx > -1 && v121CssIdx > -1 && v122CssIdx < v121CssIdx)
-
-  const cssSlice = html.slice(v122CssIdx, v121CssIdx)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.122 sfx-kit-metadata */',
+    '/* v3.0.121 rehook-cadence */',
+    { root: path.resolve(__dirname, '..'), label: 'v429-sfx-kit-metadata.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'New CSS must not use gradients')
 
-  const v122PanelIdx = html.indexOf('id="sfxKitPanel"')
-  const v121PanelIdx = html.indexOf('id="rehookCadencePanel"')
-  assert.ok(v122PanelIdx > -1 && v121PanelIdx > -1 && v122PanelIdx < v121PanelIdx)
+  const v122PanelIdx = panelTemplateOrder('sfxKitPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const v121PanelIdx = panelTemplateOrder('rehookCadencePanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(v122PanelIdx < v121PanelIdx)
 
-  const scriptNeedle = "document.getElementById('sfxKitPanel')"
-  const needleIdx = html.indexOf(scriptNeedle)
-  assert.ok(needleIdx > -1)
-  const scriptStart = html.lastIndexOf('<script>', needleIdx)
-  const scriptEnd = html.indexOf('</script>', needleIdx)
-  const lastBodyIdx = html.lastIndexOf('</body>')
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart && scriptEnd < lastBodyIdx)
-
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'sfxKitPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('sfxKitPanel')"), 'missing sfxKitPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'))
   assert.ok(!scriptCode.includes('innerHTML'))
   assert.ok(!/https?:\/\//i.test(scriptCode))
@@ -184,7 +179,7 @@ test('v429 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
       createElement: (tag) => createMockElement(tag),
     },
   }
-  vm.runInNewContext(scriptCode, sandbox)
+  loadCorePanelRuntime({ coreSource, panelId: 'sfxKitPanel', createSandbox: () => (sandbox) })
   assert.equal(map.get('sfxOverviewGrid').children.length, 4)
 
   const snap = buildSfxKitSnapshot({

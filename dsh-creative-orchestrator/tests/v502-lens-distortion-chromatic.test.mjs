@@ -12,6 +12,7 @@ import {
   validateLensDistortionChromatic,
   buildLensDistortionSnapshot,
 } from '../lib/lens-distortion-chromatic.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -166,26 +167,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c179 = htmlA.indexOf('/* v3.0.179 lens-distortion-chromatic */')
-    const c178 = htmlA.indexOf('/* v3.0.178 bloom-glow-threshold */')
-    assert.ok(c179 !== -1 && c178 !== -1 && c179 < c178, 'v179 CSS marker must precede v178')
-    const cssSlice = htmlA.slice(c179, c178)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.179 lens-distortion-chromatic */',
+      '/* v3.0.178 bloom-glow-threshold */',
+      { root: path.resolve(__dirname, '..'), label: 'v502-lens-distortion-chromatic.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v179 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p179 = htmlA.indexOf('id="lensDistortionPanel"')
-    const p178 = htmlA.indexOf('id="bloomGlowPanel"')
-    assert.ok(p179 !== -1 && p178 !== -1 && p179 < p178, '#lensDistortionPanel must precede #bloomGlowPanel')
+    const p179 = panelTemplateOrder('lensDistortionPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p178 = panelTemplateOrder('bloomGlowPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p179 < p178, '#lensDistortionPanel must precede #bloomGlowPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('lensDistortionPanel')")
-    assert.ok(anchor !== -1, 'script must reference #lensDistortionPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'lensDistortionPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('lensDistortionPanel')"), 'missing lensDistortionPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -193,15 +191,13 @@ function run() {
 
   t('mock DOM smoke test & snapshot aggregation', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('lensDistortionPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'lensDistortionPanel'))
+    assert.ok(code.includes("document.getElementById('lensDistortionPanel')"), 'missing lensDistortionPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'lensDistortionPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderLensDistortionPanel, 'function')
 
     const snap = buildLensDistortionSnapshot({

@@ -14,6 +14,7 @@ import {
   recommendAvatarDowngradeLadder,
   buildAvatarPipelineSnapshot,
 } from '../lib/avatar-single-image-pipeline.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -197,23 +198,20 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c133 = htmlA.indexOf('/* v3.0.133 avatar-single-image-pipeline */')
-    const c132 = htmlA.indexOf('/* v3.0.132 origami-fold-transition */')
-    assert.ok(c133 !== -1 && c132 !== -1 && c133 < c132, 'v133 CSS marker must precede v132')
-    const cssSlice = htmlA.slice(c133, c132)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.133 avatar-single-image-pipeline */',
+      '/* v3.0.132 origami-fold-transition */',
+      { root: path.resolve(__dirname, '..'), label: 'v453-avatar-single-image-pipeline.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v133 CSS must not use gradients')
 
-    const p133 = htmlA.indexOf('id="avatarPipelinePanel"')
-    const p132 = htmlA.indexOf('id="origamiFoldPanel"')
-    assert.ok(p133 !== -1 && p132 !== -1 && p133 < p132, '#avatarPipelinePanel must precede #origamiFoldPanel')
+    const p133 = panelTemplateOrder('avatarPipelinePanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p132 = panelTemplateOrder('origamiFoldPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p133 < p132, '#avatarPipelinePanel must precede #origamiFoldPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('avatarPipelinePanel')")
-    assert.ok(anchor !== -1, 'script must reference #avatarPipelinePanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'avatarPipelinePanel'))
+    assert.ok(scriptBody.includes("document.getElementById('avatarPipelinePanel')"), 'missing avatarPipelinePanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -221,15 +219,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderAvatarPipelinePanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('avatarPipelinePanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'avatarPipelinePanel'))
+    assert.ok(code.includes("document.getElementById('avatarPipelinePanel')"), 'missing avatarPipelinePanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'avatarPipelinePanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderAvatarPipelinePanel, 'function')
 
     const res = sandbox.window.renderAvatarPipelinePanel(

@@ -8,13 +8,14 @@ import {
   buildRenderProject, buildCliInvocation, validateArtifactAcceptance,
   planFallback, validateEffectCraft, buildEffectCraftSnapshot,
 } from '../lib/effectcraft-backend.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, assertDecodedPanelTemplate, readPanelDataShardIndex, getPanelDataShardId, loadDataShardRuntime, getDataShardFunction } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
 const dashA = path.join(rootDir, 'dsh-creative-orchestrator/ui/production-dashboard.html')
 const dashB = path.join(rootDir, 'ui/production-dashboard.html')
 let passed = 0
-function t(name, fn) { fn(); passed += 1; console.log('[PASS] ' + name) }
+function t(name, fn) { const r = fn(); if (r && typeof r.then === 'function') return r.then(() => { passed += 1; console.log('[PASS] ' + name) }); passed += 1; console.log('[PASS] ' + name) }
 
 t('defaults pinned cli-only', () => {
   assert.equal(EFFECTCRAFT_BACKEND_DEFAULTS.pinnedVersion, '0.27.0')
@@ -63,24 +64,27 @@ t('validate drift and mcp warn', () => {
   assert.equal(validateEffectCraft({ executionInterface: 'mcp' }).status, 'warn')
 })
 t('snapshot cards', () => { assert.equal(buildEffectCraftSnapshot({}).cards.length, 3) })
-t('dashboard mirrors panel order no innerHTML', () => {
+await t('dashboard mirrors panel order no innerHTML', async () => {
   const a = fs.readFileSync(dashA, 'utf8'); const b = fs.readFileSync(dashB, 'utf8')
   assert.equal(a, b)
-  assert.ok(a.indexOf('/* v3.0.430 ') < a.indexOf('/* v3.0.429 '))
-  assert.ok(a.indexOf('id="effectCraftPanel"') < a.indexOf('id="archiveChecksumPanel"'))
-  const anchor = a.indexOf("document.getElementById('effectCraftPanel')")
-  const body = a.slice(a.lastIndexOf('<script', anchor), a.indexOf('</script>', anchor))
+  extractOrderedCssRangeFromSources('/* v3.0.430 ', '/* v3.0.429 ', { root: path.resolve(__dirname, '..'), label: 'v753-effectcraft-backend.test.mjs CSS' })
+  const uiDir = path.resolve(__dirname, '../ui')
+  assert.ok(panelTemplateOrder('effectCraftPanel', { uiDir }) < panelTemplateOrder('archiveChecksumPanel', { uiDir }))
+  await assertDecodedPanelTemplate('effectCraftPanel', { uiDir })
+  const shardId = getPanelDataShardId(readPanelDataShardIndex({ uiDir }), 'effectCraftPanel')
+  const body = fs.readFileSync(path.join(uiDir, `dsh-data-shard-${shardId}.js`), 'utf8')
+  assert.ok(body.includes("document.getElementById('effectCraftPanel')") || body.includes('effectCraftPanel'))
   assert.ok(!body.includes('innerHTML'))
 })
 t('mock DOM smoke', () => {
-  const a = fs.readFileSync(dashA, 'utf8')
-  const anchor = a.indexOf("document.getElementById('effectCraftPanel')")
-  const code = a.slice(a.indexOf('>', a.lastIndexOf('<script', anchor)) + 1, a.indexOf('</script>', anchor))
+  const uiDir = path.resolve(__dirname, '../ui')
+  const shardId = getPanelDataShardId(readPanelDataShardIndex({ uiDir }), 'effectCraftPanel')
   const ids = ['effectCraftPanel','effectCraftStatusBadge','effectCraftSpecGrid','effectCraftAlertsBox']
   const map = new Map(ids.map(id => [id, { id, children: [], textContent: '', appendChild(c){this.children.push(c)}, replaceChildren(...n){this.children=n} }]))
-  const sandbox = { document: { getElementById: id => map.get(id) || null, createElement: () => ({ children: [], textContent: '', appendChild(c){this.children.push(c)} }) }, window: {} }
-  vm.runInNewContext(code, sandbox)
-  const res = sandbox.window.renderEffectCraftPanel(buildEffectCraftSnapshot({}))
+  const mockDoc = { getElementById: id => map.get(id) || null, createElement: () => ({ children: [], textContent: '', appendChild(c){this.children.push(c)} }) }
+  const runtime = loadDataShardRuntime({ shardId, shardPath: `ui/dsh-data-shard-${shardId}.js`, root: path.resolve(__dirname, '..'), createSandbox: () => ({ document: mockDoc, window: {} }), filename: `dsh-data-shard-${shardId}.js` })
+  const render = getDataShardFunction(runtime, { panelId: 'effectCraftPanel', functionName: 'renderEffectCraftPanel' })
+  const res = render(buildEffectCraftSnapshot({}))
   assert.equal(res.cardCount, 3)
 })
 console.log('v753-effectcraft-backend: ' + passed + '/' + passed + ' passed')

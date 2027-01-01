@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -21,7 +22,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..')
 
-test('v3.0.96 clean-room notice & sanitizeMocapParam', () => {
+test('v3.0.96 clean-room notice & sanitizeMocapParam', async () => {
   const src = fs.readFileSync(
     path.join(ROOT, 'dsh-creative-orchestrator/lib/mocap-3dgs-tracking.js'),
     'utf8',
@@ -32,7 +33,7 @@ test('v3.0.96 clean-room notice & sanitizeMocapParam', () => {
   assert.equal(sanitizeMocapParam('c'.repeat(200), 10).length, 10)
 })
 
-test('v3.0.96 monocular mocap plan, missing joints, jitter not_evaluated & backend gates', () => {
+test('v3.0.96 monocular mocap plan, missing joints, jitter not_evaluated & backend gates', async () => {
   const ok = validateMocapPlan(DEFAULT_MOCAP_PLAN)
   assert.equal(ok.valid, true)
   assert.equal(ok.missingJoints.length, 0)
@@ -66,7 +67,7 @@ test('v3.0.96 monocular mocap plan, missing joints, jitter not_evaluated & backe
   )
 })
 
-test('v3.0.96 3DGS scene defaults .spz, budgets, allowlist, coverage & avoidsRestrictedOriginalCode', () => {
+test('v3.0.96 3DGS scene defaults .spz, budgets, allowlist, coverage & avoidsRestrictedOriginalCode', async () => {
   assert.deepEqual([...GS3D_FORMAT_ALLOWLIST], ['.spz', '.ply', '.splat'])
 
   const ok = validate3dgsScenePlan(DEFAULT_3DGS_PLAN)
@@ -111,7 +112,7 @@ test('v3.0.96 3DGS scene defaults .spz, budgets, allowlist, coverage & avoidsRes
   assert.equal(badLic.valid, false)
 })
 
-test('v3.0.96 camera tracking features, reproj error, drift relocalization, failure reason & not_evaluated', () => {
+test('v3.0.96 camera tracking features, reproj error, drift relocalization, failure reason & not_evaluated', async () => {
   const ok = validateCameraTrackingPlan(DEFAULT_CAMERA_TRACKING_PLAN)
   assert.equal(ok.valid, true)
   assert.equal(ok.trackingStatus, 'ok')
@@ -145,32 +146,37 @@ test('v3.0.96 camera tracking features, reproj error, drift relocalization, fail
   assert.equal(notEval.reason, 'missing_tracking_measurements')
 })
 
-test('v3.0.96 dashboard panel, solid CSS slice (no gradients, before v95), mirrors, script placement & mock-DOM smoke', () => {
+test('v3.0.96 dashboard panel, solid CSS slice (no gradients, before v95), mirrors, script placement & mock-DOM smoke', async () => {
   const dashPath = path.join(ROOT, 'dsh-creative-orchestrator/ui/production-dashboard.html')
   const mirrorPath = path.join(ROOT, 'ui/production-dashboard.html')
   const html = fs.readFileSync(dashPath, 'utf8')
   const mirror = fs.readFileSync(mirrorPath, 'utf8')
 
   assert.equal(html, mirror, 'dual production-dashboard.html mirrors must be byte-identical')
-  assert.ok(html.includes('id="mocap3dgsTrackingPanel"'))
-
-  const cssStart = html.indexOf('/* v3.0.96 mocap-3dgs-tracking */')
-  const cssEnd = html.indexOf('/* v3.0.95 dub-lipsync-shots */')
+  const panelTpl = await assertPanelTemplate('mocap3dgsTrackingPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  const coreSrc = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-core.js', import.meta.url)), 'utf8')
+  const panelsCss = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-styles-panels.css', import.meta.url)), 'utf8')
+  const cssStart = panelsCss.indexOf('/* v3.0.96 mocap-3dgs-tracking */')
+  const cssEnd = panelsCss.indexOf('/* v3.0.95 dub-lipsync-shots */')
   assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'v3.0.96 CSS must strictly precede v3.0.95 marker')
-  const cssSlice = html.slice(cssStart, cssEnd)
+  const cssSlice = panelsCss.slice(cssStart, cssEnd)
   assert.doesNotMatch(cssSlice, /linear-gradient|radial-gradient|conic-gradient/i, 'v3.0.96 CSS must not use gradients')
 
   assert.doesNotMatch(html, /https?:\/\/(cdn\.|unpkg\.com|fonts\.googleapis\.com)/i, 'no external CDN')
 
   const lastBodyClose = html.lastIndexOf('</body>')
-  const idxScript = html.indexOf("document.getElementById('mocap3dgsTrackingPanel')")
-  assert.ok(idxScript !== -1 && idxScript < lastBodyClose)
-  const scriptStart = html.lastIndexOf('<script>', idxScript)
-  const scriptEnd = html.indexOf('</script>', scriptStart)
-  assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBodyClose)
-  const scriptBody = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  // GPT r32: slice by Core module boundary, not next version marker (none after v93; old slice ran to EOF)
+  const moduleMarker = '/* --- Core module #16 ('
+  const moduleStart = coreSrc.indexOf(moduleMarker)
+  assert.notEqual(moduleStart, -1, 'missing Core module #16 marker')
+  const nextModule = /\/\* --- Core module #\d+ \(/g
+  nextModule.lastIndex = moduleStart + moduleMarker.length
+  const nextModuleMatch = nextModule.exec(coreSrc)
+  const scriptBody = coreSrc.slice(moduleStart, nextModuleMatch ? nextModuleMatch.index : coreSrc.length)
+  assert.ok(scriptBody.includes("document.getElementById('mocap3dgsTrackingPanel')"), 'module #16 must resolve mocap3dgsTrackingPanel')
   assert.ok(!scriptBody.includes('</body>'), 'injected script must not contain </body>')
-  assert.ok(!scriptBody.includes('innerHTML'), 'v3.0.96 script must use pure DOM textContent')
+  assert.doesNotMatch(scriptBody, /\.innerHTML\b/, 'v3.0.96 script must use pure DOM textContent')
+  assert.match(scriptBody, /\.textContent\s*=/, 'v3.0.96 script must assign text through textContent')
 
   // Mock-DOM smoke test
   const elements = new Map()
@@ -221,6 +227,7 @@ test('v3.0.96 dashboard panel, solid CSS slice (no gradients, before v95), mirro
   }
 
   const sandbox = {
+    __dshRun: (moduleNumber, fn) => fn(),
     document: {
       getElementById: (id) => elements.get(id) || null,
       createElement: (tag) => makeEl('', tag),

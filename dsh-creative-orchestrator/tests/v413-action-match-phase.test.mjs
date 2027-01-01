@@ -11,6 +11,7 @@ import {
   evaluateSecondShotVariation,
   buildActionMatchPhaseSnapshot,
 } from '../lib/action-match-phase.js'
+import { extractOrderedCssRangeFromSources, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASH_PATH = path.resolve(__dirname, '../ui/production-dashboard.html')
@@ -113,32 +114,24 @@ test('v413 evaluateSecondShotVariation supports minChanged=1 and strict minChang
   assert.equal(snap.networkUsed, false)
 })
 
-test('v413 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', () => {
+test('v413 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', async () => {
   const html = fs.readFileSync(DASH_PATH, 'utf8')
   const rootHtml = fs.readFileSync(ROOT_DASH_PATH, 'utf8')
   assert.equal(html, rootHtml, 'dual HTML mirrors must be byte-identical')
 
-  const idx109 = html.indexOf('/* v3.0.109 action-match-phase */')
-  const idx108 = html.indexOf('/* v3.0.108 match-cut-anchor */')
-  assert.ok(idx109 > -1, 'missing v3.0.109 CSS marker')
-  assert.ok(idx108 > -1, 'missing v3.0.108 CSS marker')
-  assert.ok(idx109 < idx108, 'v3.0.109 CSS must appear strictly before v3.0.108 CSS')
-
-  const cssSlice = html.slice(idx109, idx108)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.109 action-match-phase */',
+    '/* v3.0.108 match-cut-anchor */',
+    { root: path.resolve(__dirname, '..'), label: 'v413-action-match-phase.test.mjs CSS' },
+  )
   assert.equal(/linear-gradient|radial-gradient|conic-gradient/i.test(cssSlice), false)
 
-  const panelStart = html.indexOf('id="actionMatchPhasePanel"')
-  const panelEnd = html.indexOf('</details>', panelStart)
-  const panelSlice = html.slice(panelStart, panelEnd)
+  const panelSlice = await assertDecodedPanelTemplate('actionMatchPhasePanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.equal(/https?:\/\//i.test(panelSlice), false, 'panel must have zero external CDN references')
 
-  const panelMarker = "document.getElementById('actionMatchPhasePanel')"
-  const markerIdx = html.indexOf(panelMarker)
-  assert.ok(markerIdx > -1, 'missing actionMatchPhasePanel script anchor')
-  const scriptStart = html.lastIndexOf('<script>', markerIdx)
-  const scriptEnd = html.indexOf('</script>', markerIdx)
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart)
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'actionMatchPhasePanel'))
+  assert.ok(scriptCode.includes("document.getElementById('actionMatchPhasePanel')"), 'missing actionMatchPhasePanel script anchor')
   assert.equal(scriptCode.includes('</body>'), false)
   assert.equal(scriptCode.includes('innerHTML'), false)
   assert.equal(/https?:\/\//i.test(scriptCode), false)
@@ -161,11 +154,15 @@ test('v413 dashboard panel CSS ordering, zero gradients, mirror parity, zero ext
     return nodes.get(id)
   }
 
-  vm.runInNewContext(scriptCode, {
+  loadCorePanelRuntime({
+    coreSource,
+    panelId: 'actionMatchPhasePanel',
+    createSandbox: () => ({
     document: {
       getElementById: getEl,
       createElement: () => makeNode('el'),
     },
+    }),
   })
 
   assert.ok(getEl('ampPhaseList').children.length >= 3)

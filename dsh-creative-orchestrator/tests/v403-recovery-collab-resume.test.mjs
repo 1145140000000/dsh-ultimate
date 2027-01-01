@@ -12,6 +12,7 @@ import {
   reconcileResumeShards,
   buildRecoveryCollabResumeSnapshot,
 } from '../lib/recovery-collab-resume.js'
+import { extractOrderedCssRangeFromSources, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASH_PATH = path.resolve(__dirname, '../ui/production-dashboard.html')
@@ -174,22 +175,17 @@ test('v403 resume shard reconciliation verifies sha256, paramsHash, frames, and 
 
 test('v403 dashboard panel CSS ordering, zero gradients, pure DOM script, and mock runtime', () => {
   const html = fs.readFileSync(DASH_PATH, 'utf8')
-  const idx103 = html.indexOf('/* v3.0.103 recovery-collab-resume */')
-  const idx102 = html.indexOf('/* v3.0.102 shot-continuity-export */')
-  assert.ok(idx103 > -1, 'missing v3.0.103 CSS marker')
-  assert.ok(idx102 > -1, 'missing v3.0.102 CSS marker')
-  assert.ok(idx103 < idx102, 'v3.0.103 CSS must appear strictly before v3.0.102 CSS')
-
-  const cssSlice = html.slice(idx103, idx102)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.103 recovery-collab-resume */',
+    '/* v3.0.102 shot-continuity-export */',
+    { root: path.resolve(__dirname, '..'), label: 'v403-recovery-collab-resume.test.mjs CSS' },
+  )
   assert.equal(/linear-gradient|radial-gradient|conic-gradient/i.test(cssSlice), false)
 
   const panelMarker = "document.getElementById('recoveryCollabResumePanel')"
-  const markerIdx = html.indexOf(panelMarker)
-  assert.ok(markerIdx > -1, 'missing recoveryCollabResumePanel script anchor')
-  const scriptStart = html.lastIndexOf('<script>', markerIdx)
-  const scriptEnd = html.indexOf('</script>', markerIdx)
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart)
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'recoveryCollabResumePanel'))
+  assert.ok(scriptCode.includes(panelMarker), 'missing recoveryCollabResumePanel script anchor')
   assert.equal(scriptCode.includes('</body>'), false)
   assert.equal(scriptCode.includes('innerHTML'), false)
 
@@ -211,11 +207,16 @@ test('v403 dashboard panel CSS ordering, zero gradients, pure DOM script, and mo
     return nodes.get(id)
   }
 
-  vm.runInNewContext(scriptCode, {
-    document: {
-      getElementById: getEl,
-      createElement: () => makeNode('el'),
-    },
+  loadCorePanelRuntime({
+    coreSource,
+    panelId: 'recoveryCollabResumePanel',
+    createSandbox: () => ({
+      document: {
+        getElementById: getEl,
+        createElement: () => makeNode('el'),
+      },
+      window: {},
+    }),
   })
 
   assert.ok(getEl('rcrCrashList').children.length >= 4)

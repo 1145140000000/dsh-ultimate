@@ -11,6 +11,7 @@ import {
   validateGtaoAmbientOcclusion,
   buildGtaoSnapshot,
 } from '../lib/gtao-ambient-occlusion.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -167,26 +168,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c177 = htmlA.indexOf('/* v3.0.177 gtao-ambient-occlusion */')
-    const c176 = htmlA.indexOf('/* v3.0.176 color-grade-lut */')
-    assert.ok(c177 !== -1 && c176 !== -1 && c177 < c176, 'v177 CSS marker must precede v176')
-    const cssSlice = htmlA.slice(c177, c176)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.177 gtao-ambient-occlusion */',
+      '/* v3.0.176 color-grade-lut */',
+      { root: path.resolve(__dirname, '..'), label: 'v500-gtao-ambient-occlusion.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v177 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p177 = htmlA.indexOf('id="gtaoPanel"')
-    const p176 = htmlA.indexOf('id="colorGradeLutPanel"')
-    assert.ok(p177 !== -1 && p176 !== -1 && p177 < p176, '#gtaoPanel must precede #colorGradeLutPanel')
+    const p177 = panelTemplateOrder('gtaoPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p176 = panelTemplateOrder('colorGradeLutPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p177 < p176, '#gtaoPanel must precede #colorGradeLutPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('gtaoPanel')")
-    assert.ok(anchor !== -1, 'script must reference #gtaoPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'gtaoPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('gtaoPanel')"), 'missing gtaoPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -194,15 +192,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderGtaoPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('gtaoPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'gtaoPanel'))
+    assert.ok(code.includes("document.getElementById('gtaoPanel')"), 'missing gtaoPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'gtaoPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderGtaoPanel, 'function')
 
     const snap = buildGtaoSnapshot({

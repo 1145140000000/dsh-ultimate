@@ -17,6 +17,7 @@ import {
   evaluateCoverTypography,
   buildCoverTypographySnapshot,
 } from '../lib/cover-typography.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..')
@@ -159,26 +160,20 @@ test('v425 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
   assert.ok(pkgBuf.equals(rootBuf), 'Dual dashboard mirrors must be byte-identical')
 
   const html = pkgBuf.toString('utf8')
-  const v118CssIdx = html.indexOf('/* v3.0.118 cover-typography */')
-  const v117CssIdx = html.indexOf('/* v3.0.117 cover-safezone */')
-  assert.ok(v118CssIdx > -1 && v117CssIdx > -1 && v118CssIdx < v117CssIdx)
-
-  const cssSlice = html.slice(v118CssIdx, v117CssIdx)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.118 cover-typography */',
+    '/* v3.0.117 cover-safezone */',
+    { root: path.resolve(__dirname, '..'), label: 'v425-cover-typography.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'New CSS must not use gradients')
 
-  const v118PanelIdx = html.indexOf('id="coverTypographyPanel"')
-  const v117PanelIdx = html.indexOf('id="coverSafezonePanel"')
-  assert.ok(v118PanelIdx > -1 && v117PanelIdx > -1 && v118PanelIdx < v117PanelIdx)
+  const v118PanelIdx = panelTemplateOrder('coverTypographyPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const v117PanelIdx = panelTemplateOrder('coverSafezonePanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(v118PanelIdx < v117PanelIdx)
 
-  const scriptNeedle = "document.getElementById('coverTypographyPanel')"
-  const needleIdx = html.indexOf(scriptNeedle)
-  assert.ok(needleIdx > -1)
-  const scriptStart = html.lastIndexOf('<script>', needleIdx)
-  const scriptEnd = html.indexOf('</script>', needleIdx)
-  const lastBodyIdx = html.lastIndexOf('</body>')
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart && scriptEnd < lastBodyIdx)
-
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'coverTypographyPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('coverTypographyPanel')"), 'missing coverTypographyPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'))
   assert.ok(!scriptCode.includes('innerHTML'))
   assert.ok(!/https?:\/\//i.test(scriptCode))
@@ -192,7 +187,7 @@ test('v425 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
       createElement: (tag) => createMockElement(tag),
     },
   }
-  vm.runInNewContext(scriptCode, sandbox)
+  loadCorePanelRuntime({ coreSource, panelId: 'coverTypographyPanel', createSandbox: () => (sandbox) })
   assert.equal(map.get('ctyOverviewGrid').children.length, 5)
 
   const snap = buildCoverTypographySnapshot({

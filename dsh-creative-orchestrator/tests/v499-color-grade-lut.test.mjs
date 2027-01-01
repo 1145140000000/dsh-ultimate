@@ -12,6 +12,7 @@ import {
   validateColorGradeLut,
   buildColorGradeLutSnapshot,
 } from '../lib/color-grade-lut.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -161,26 +162,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c176 = htmlA.indexOf('/* v3.0.176 color-grade-lut */')
-    const c175 = htmlA.indexOf('/* v3.0.175 camera-shake-trauma */')
-    assert.ok(c176 !== -1 && c175 !== -1 && c176 < c175, 'v176 CSS marker must precede v175')
-    const cssSlice = htmlA.slice(c176, c175)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.176 color-grade-lut */',
+      '/* v3.0.175 camera-shake-trauma */',
+      { root: path.resolve(__dirname, '..'), label: 'v499-color-grade-lut.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v176 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p176 = htmlA.indexOf('id="colorGradeLutPanel"')
-    const p175 = htmlA.indexOf('id="cameraShakePanel"')
-    assert.ok(p176 !== -1 && p175 !== -1 && p176 < p175, '#colorGradeLutPanel must precede #cameraShakePanel')
+    const p176 = panelTemplateOrder('colorGradeLutPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p175 = panelTemplateOrder('cameraShakePanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p176 < p175, '#colorGradeLutPanel must precede #cameraShakePanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('colorGradeLutPanel')")
-    assert.ok(anchor !== -1, 'script must reference #colorGradeLutPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'colorGradeLutPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('colorGradeLutPanel')"), 'missing colorGradeLutPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -188,15 +186,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderColorGradeLutPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('colorGradeLutPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'colorGradeLutPanel'))
+    assert.ok(code.includes("document.getElementById('colorGradeLutPanel')"), 'missing colorGradeLutPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'colorGradeLutPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderColorGradeLutPanel, 'function')
 
     const snap = buildColorGradeLutSnapshot({

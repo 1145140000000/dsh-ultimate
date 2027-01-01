@@ -29,6 +29,7 @@ const EGRESS_CLASSIFICATION = {
   'webui-server.js': 'loopback-proxy: studio upstream on local interface',
   'index.js': 'loopback-proxy: studio theme/diagnostics upstream fetch',
   'registrars/post-and-pipeline-tools.js': 'user-worker: HMAC-signed AE worker dispatch to configured URL',
+  'asset-generation-pipeline.js': 'delegates: delegates asset downloads through deps.download; other direct fetchImpl calls target fixed Google Generative Language, OpenAI Images, Openverse, and Wikimedia endpoints',
   'asset-pipeline.js': 'delegates: fetchFn is asset-fetcher pinned path',
   'full-3d-workflow.js': 'delegates: fetchFn is asset-fetcher pinned path',
   'config-guide.js': 'probe: user-configured source URL connectivity HEAD/GET',

@@ -11,6 +11,7 @@ import {
   evaluateAmbienceSpatialShot,
   buildAmbienceSpatialShotSnapshot,
 } from '../lib/ambience-spatial-shot.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..')
@@ -149,28 +150,20 @@ test('v421 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
   assert.ok(pkgBuf.equals(rootBuf), 'Dual dashboard mirrors must be byte-identical')
 
   const html = pkgBuf.toString('utf8')
-  const v114CssIdx = html.indexOf('/* v3.0.114 ambience-spatial-shot */')
-  const v113CssIdx = html.indexOf('/* v3.0.113 dialogue-pause-rhythm */')
-  assert.ok(v114CssIdx > -1, 'Missing v3.0.114 CSS marker')
-  assert.ok(v113CssIdx > -1, 'Missing v3.0.113 CSS marker')
-  assert.ok(v114CssIdx < v113CssIdx, 'v3.0.114 CSS must appear strictly before v3.0.113 CSS')
-
-  const cssSlice = html.slice(v114CssIdx, v113CssIdx)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.114 ambience-spatial-shot */',
+    '/* v3.0.113 dialogue-pause-rhythm */',
+    { root: path.resolve(__dirname, '..'), label: 'v421-ambience-spatial-shot.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'New CSS must not use gradients')
 
-  const v114PanelIdx = html.indexOf('id="ambienceSpatialShotPanel"')
-  const v113PanelIdx = html.indexOf('id="dialoguePauseRhythmPanel"')
-  assert.ok(v114PanelIdx > -1 && v113PanelIdx > -1 && v114PanelIdx < v113PanelIdx)
+  const v114PanelIdx = panelTemplateOrder('ambienceSpatialShotPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const v113PanelIdx = panelTemplateOrder('dialoguePauseRhythmPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(v114PanelIdx < v113PanelIdx)
 
-  const scriptNeedle = "document.getElementById('ambienceSpatialShotPanel')"
-  const needleIdx = html.indexOf(scriptNeedle)
-  assert.ok(needleIdx > -1, 'Missing panel script lookup')
-  const scriptStart = html.lastIndexOf('<script>', needleIdx)
-  const scriptEnd = html.indexOf('</script>', needleIdx)
-  const lastBodyIdx = html.lastIndexOf('</body>')
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart && scriptEnd < lastBodyIdx)
-
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'ambienceSpatialShotPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('ambienceSpatialShotPanel')"), 'missing ambienceSpatialShotPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'), 'Script must not contain </body>')
   assert.ok(!scriptCode.includes('innerHTML'), 'Script must not use innerHTML')
   assert.ok(!/https?:\/\//i.test(scriptCode), 'Script must not reference external CDNs')
@@ -193,7 +186,7 @@ test('v421 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
       createElement: (tag) => createMockElement(tag),
     },
   }
-  vm.runInNewContext(scriptCode, sandbox)
+  loadCorePanelRuntime({ coreSource, panelId: 'ambienceSpatialShotPanel', createSandbox: () => (sandbox) })
   assert.equal(map.get('assBandsGrid').children.length, 5)
   assert.equal(map.get('assMetricsGrid').children.length, 4)
   assert.ok(map.get('assAdvisoryBadge').textContent.includes('advisoryOnly'))

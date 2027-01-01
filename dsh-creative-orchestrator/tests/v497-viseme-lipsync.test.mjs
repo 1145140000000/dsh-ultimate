@@ -11,6 +11,7 @@ import {
   validateVisemeLipsync,
   buildVisemeSnapshot,
 } from '../lib/viseme-lipsync.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -161,26 +162,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c174 = htmlA.indexOf('/* v3.0.174 viseme-lipsync */')
-    const c173 = htmlA.indexOf('/* v3.0.173 cloth-body-collision */')
-    assert.ok(c174 !== -1 && c173 !== -1 && c174 < c173, 'v174 CSS marker must precede v173')
-    const cssSlice = htmlA.slice(c174, c173)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.174 viseme-lipsync */',
+      '/* v3.0.173 cloth-body-collision */',
+      { root: path.resolve(__dirname, '..'), label: 'v497-viseme-lipsync.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v174 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p174 = htmlA.indexOf('id="visemePanel"')
-    const p173 = htmlA.indexOf('id="clothCollisionPanel"')
-    assert.ok(p174 !== -1 && p173 !== -1 && p174 < p173, '#visemePanel must precede #clothCollisionPanel')
+    const p174 = panelTemplateOrder('visemePanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p173 = panelTemplateOrder('clothCollisionPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p174 < p173, '#visemePanel must precede #clothCollisionPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('visemePanel')")
-    assert.ok(anchor !== -1, 'script must reference #visemePanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'visemePanel'))
+    assert.ok(scriptBody.includes("document.getElementById('visemePanel')"), 'missing visemePanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -188,15 +186,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderVisemePanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('visemePanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'visemePanel'))
+    assert.ok(code.includes("document.getElementById('visemePanel')"), 'missing visemePanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'visemePanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderVisemePanel, 'function')
 
     const snap = buildVisemeSnapshot({

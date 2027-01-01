@@ -18,6 +18,7 @@ import {
   evaluateSubtitleLayout,
   buildSubtitleLayoutSnapshot,
 } from '../lib/subtitle-layout.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..')
@@ -180,26 +181,20 @@ test('v423 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
   assert.ok(pkgBuf.equals(rootBuf), 'Dual dashboard mirrors must be byte-identical')
 
   const html = pkgBuf.toString('utf8')
-  const v116CssIdx = html.indexOf('/* v3.0.116 subtitle-layout */')
-  const v115CssIdx = html.indexOf('/* v3.0.115 color-match-anchors */')
-  assert.ok(v116CssIdx > -1 && v115CssIdx > -1 && v116CssIdx < v115CssIdx)
-
-  const cssSlice = html.slice(v116CssIdx, v115CssIdx)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.116 subtitle-layout */',
+    '/* v3.0.115 color-match-anchors */',
+    { root: path.resolve(__dirname, '..'), label: 'v423-subtitle-layout.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'New CSS must not use gradients')
 
-  const v116PanelIdx = html.indexOf('id="subtitleLayoutPanel"')
-  const v115PanelIdx = html.indexOf('id="colorMatchAnchorsPanel"')
-  assert.ok(v116PanelIdx > -1 && v115PanelIdx > -1 && v116PanelIdx < v115PanelIdx)
+  const v116PanelIdx = panelTemplateOrder('subtitleLayoutPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const v115PanelIdx = panelTemplateOrder('colorMatchAnchorsPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(v116PanelIdx < v115PanelIdx)
 
-  const scriptNeedle = "document.getElementById('subtitleLayoutPanel')"
-  const needleIdx = html.indexOf(scriptNeedle)
-  assert.ok(needleIdx > -1)
-  const scriptStart = html.lastIndexOf('<script>', needleIdx)
-  const scriptEnd = html.indexOf('</script>', needleIdx)
-  const lastBodyIdx = html.lastIndexOf('</body>')
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart && scriptEnd < lastBodyIdx)
-
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'subtitleLayoutPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('subtitleLayoutPanel')"), 'missing subtitleLayoutPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'))
   assert.ok(!scriptCode.includes('innerHTML'))
   assert.ok(!/https?:\/\//i.test(scriptCode))
@@ -213,7 +208,7 @@ test('v423 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
       createElement: (tag) => createMockElement(tag),
     },
   }
-  vm.runInNewContext(scriptCode, sandbox)
+  loadCorePanelRuntime({ coreSource, panelId: 'subtitleLayoutPanel', createSandbox: () => (sandbox) })
   assert.equal(map.get('subOverviewGrid').children.length, 5)
 
   const snap = buildSubtitleLayoutSnapshot({

@@ -11,6 +11,7 @@ import {
   validateClothBodyCollision,
   buildClothCollisionSnapshot,
 } from '../lib/cloth-body-collision.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -173,26 +174,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c173 = htmlA.indexOf('/* v3.0.173 cloth-body-collision */')
-    const c172 = htmlA.indexOf('/* v3.0.172 cascaded-shadow-maps */')
-    assert.ok(c173 !== -1 && c172 !== -1 && c173 < c172, 'v173 CSS marker must precede v172')
-    const cssSlice = htmlA.slice(c173, c172)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.173 cloth-body-collision */',
+      '/* v3.0.172 cascaded-shadow-maps */',
+      { root: path.resolve(__dirname, '..'), label: 'v496-cloth-body-collision.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v173 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p173 = htmlA.indexOf('id="clothCollisionPanel"')
-    const p172 = htmlA.indexOf('id="csmShadowPanel"')
-    assert.ok(p173 !== -1 && p172 !== -1 && p173 < p172, '#clothCollisionPanel must precede #csmShadowPanel')
+    const p173 = panelTemplateOrder('clothCollisionPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p172 = panelTemplateOrder('csmShadowPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p173 < p172, '#clothCollisionPanel must precede #csmShadowPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('clothCollisionPanel')")
-    assert.ok(anchor !== -1, 'script must reference #clothCollisionPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'clothCollisionPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('clothCollisionPanel')"), 'missing clothCollisionPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -200,15 +198,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderClothCollisionPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('clothCollisionPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'clothCollisionPanel'))
+    assert.ok(code.includes("document.getElementById('clothCollisionPanel')"), 'missing clothCollisionPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'clothCollisionPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderClothCollisionPanel, 'function')
 
     const snap = buildClothCollisionSnapshot({

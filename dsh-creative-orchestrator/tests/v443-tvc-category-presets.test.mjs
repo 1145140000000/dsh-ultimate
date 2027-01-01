@@ -15,6 +15,7 @@ import {
   evaluateBrandExposure,
   buildTvcPresetSnapshot,
 } from '../lib/tvc-category-presets.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -180,37 +181,34 @@ test('v443 evaluateBrandExposure & buildTvcPresetSnapshot', () => {
   assert.equal(snap.hardBlock, false)
 })
 
-test('v443 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', () => {
+test('v443 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', async () => {
   const htmlA = fs.readFileSync(DASH_A, 'utf8')
   const htmlB = fs.readFileSync(DASH_B, 'utf8')
   assert.equal(htmlA, htmlB, 'Dual HTML mirrors must be byte-identical')
 
-  const cssStart = htmlA.indexOf('/* v3.0.125 tvc-category-presets */')
-  const cssEnd = htmlA.indexOf('/* v3.0.124 cta-loop-hook */')
-  assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'CSS marker must precede v3.0.124')
-  const cssSlice = htmlA.slice(cssStart, cssEnd)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.125 tvc-category-presets */',
+    '/* v3.0.124 cta-loop-hook */',
+    { root: path.resolve(__dirname, '..'), label: 'v443-tvc-category-presets.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'No gradients allowed in v3.0.125 CSS')
 
-  const p125 = htmlA.indexOf('id="tvcPresetPanel"')
-  const p124 = htmlA.indexOf('id="ctaLoopHookPanel"')
-  assert.ok(p125 !== -1 && p124 !== -1 && p125 < p124, 'tvcPresetPanel must precede ctaLoopHookPanel')
+  const p125 = panelTemplateOrder('tvcPresetPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const p124 = panelTemplateOrder('ctaLoopHookPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(p125 < p124, 'tvcPresetPanel must precede ctaLoopHookPanel')
 
-  const scriptAnchor = htmlA.indexOf("document.getElementById('tvcPresetPanel')")
-  assert.ok(scriptAnchor !== -1, 'Missing script anchor for tvcPresetPanel')
-  const scriptStart = htmlA.lastIndexOf('<script>', scriptAnchor)
-  const scriptEnd = htmlA.indexOf('</script>', scriptAnchor)
-  assert.ok(scriptStart !== -1 && scriptEnd > scriptStart)
-  const scriptCode = htmlA.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'tvcPresetPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('tvcPresetPanel')"), 'missing tvcPresetPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'), 'Script must not contain </body>')
   assert.ok(!scriptCode.includes('innerHTML'), 'Script must not use innerHTML')
-  assert.ok(scriptEnd < htmlA.lastIndexOf('</body>'), 'Script must appear before last </body>')
 
-  const panelSlice = htmlA.slice(p125, p124)
+  const panelSlice = await assertDecodedPanelTemplate('tvcPresetPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.ok(!/https?:\/\//i.test(panelSlice + scriptCode), 'Zero external CDN URLs in panel or script')
 
-  const document = makeMockDoc(htmlA)
+  const document = makeMockDoc(panelSlice)
   const windowObj = {}
-  vm.runInNewContext(scriptCode, { document, window: windowObj })
+  loadCorePanelRuntime({ coreSource, panelId: 'tvcPresetPanel', createSandbox: () => ({ document, window: windowObj }) })
   assert.equal(typeof windowObj.renderTvcPresetPanel, 'function')
 
   const snap = buildTvcPresetSnapshot({

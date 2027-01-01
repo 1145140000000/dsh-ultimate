@@ -1,3 +1,4 @@
+import { loadPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -29,7 +30,7 @@ const H1 = 'sha256:' + 'a'.repeat(64)
 const H2 = 'sha256:' + 'b'.repeat(64)
 const H3 = 'sha256:' + 'c'.repeat(64)
 
-test('v3.0.86 header notice, offline safety & param sanitization', () => {
+test('v3.0.86 header notice, offline safety & param sanitization', async () => {
   const src = fs.readFileSync(path.join(ORCH_ROOT, 'lib/external-memory-studio.js'), 'utf8')
   assert.match(src, /Third-party Reference Notice/)
   assert.match(src, /2026-12-29/)
@@ -42,7 +43,7 @@ test('v3.0.86 header notice, offline safety & param sanitization', () => {
   assert.equal(sanitizeMemoryParam('x<y>;javascript:z\0'), 'xyz')
 })
 
-test('v3.0.86 external memory sync gates: scope, consent, allowlists, tombstone, expiry & untrusted', () => {
+test('v3.0.86 external memory sync gates: scope, consent, allowlists, tombstone, expiry & untrusted', async () => {
   const nowMs = 1_798_560_000_000
   const base = {
     id: 'mem-1',
@@ -96,7 +97,7 @@ test('v3.0.86 external memory sync gates: scope, consent, allowlists, tombstone,
   assert.equal(wrapped.canOverrideLocalGate, false)
 })
 
-test('v3.0.86 secret redaction and residual secret rejection', () => {
+test('v3.0.86 secret redaction and residual secret rejection', async () => {
   const red = redactSecrets({
     apiKey: 'plain-key',
     token: 'tok-abc',
@@ -128,7 +129,7 @@ test('v3.0.86 secret redaction and residual secret rejection', () => {
   assert.match(resid.reason, /residual secret/i)
 })
 
-test('v3.0.86 CAS format validation, dedup, dry-run GC plan & shard reupload selection', () => {
+test('v3.0.86 CAS format validation, dedup, dry-run GC plan & shard reupload selection', async () => {
   assert.equal(isValidCasHash(H1), true)
   assert.equal(isValidCasHash('sha256:short'), false)
   assert.equal(isValidCasHash('md5:' + 'a'.repeat(32)), false)
@@ -167,7 +168,7 @@ test('v3.0.86 CAS format validation, dedup, dry-run GC plan & shard reupload sel
   assert.deepEqual(sel.toReupload.map((r) => r.shardId), ['s2', 's3'])
 })
 
-test('v3.0.86 OTIO timeline round-trip & export validation violations', () => {
+test('v3.0.86 OTIO timeline round-trip & export validation violations', async () => {
   const validTl = {
     name: 'demo-cut',
     fps: 30,
@@ -216,7 +217,7 @@ test('v3.0.86 OTIO timeline round-trip & export validation violations', () => {
   assert.ok(expBad.violations.some((v) => /duration mismatch/i.test(v)))
 })
 
-test('v3.0.86 render log idempotent sync & conflict double-preservation', () => {
+test('v3.0.86 render log idempotent sync & conflict double-preservation', async () => {
   const existing = [
     { projectId: 'p1', version: 'v1', hash: H1, createdAt: '2026-12-29T00:00:00Z', summary: 'initial' },
   ]
@@ -236,25 +237,26 @@ test('v3.0.86 render log idempotent sync & conflict double-preservation', () => 
   assert.equal(res.entries.find((e) => e.version === 'v2').conflict, false)
 })
 
-test('v3.0.86 dashboard panel, mirror sync, script placement & mock-DOM smoke', () => {
+test('v3.0.86 dashboard panel, mirror sync, script placement & mock-DOM smoke', async () => {
   const dash = fs.readFileSync(path.join(ORCH_ROOT, 'ui/production-dashboard.html'), 'utf8')
   const mirror = fs.readFileSync(path.join(REPO_ROOT, 'ui/production-dashboard.html'), 'utf8')
   assert.equal(Buffer.compare(Buffer.from(dash), Buffer.from(mirror)), 0)
-  assert.match(dash, /id="externalMemoryStudioPanel"/)
-  assert.match(dash, /id="emsSyncGrid"/)
-  assert.match(dash, /id="emsPlanGrid"/)
+  const parentTpl = await loadPanelTemplate('motionPatternsPanel__3', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  const coreSrc = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-core.js', import.meta.url)), 'utf8')
+  const panelsCss = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-styles-panels.css', import.meta.url)), 'utf8')
+  assert.ok(parentTpl.includes('id="externalMemoryStudioPanel"'))
+  assert.match(parentTpl, /id="emsSyncGrid"/)
+  assert.match(parentTpl, /id="emsPlanGrid"/)
   assert.doesNotMatch(dash, /https?:\/\/(?:cdn|unpkg|jsdelivr|fonts\.googleapis|cdnjs)/i)
 
   const scriptMarker = '// v3.0.86 External Memory & Project Interchange Studio'
-  const idxScript = dash.indexOf(scriptMarker)
+  const idxScript = coreSrc.indexOf(scriptMarker)
   const lastBody = dash.lastIndexOf('</body>')
   assert.ok(idxScript > 0 && idxScript < lastBody)
   assert.ok(lastBody > dash.length - 30)
-  assert.ok(dash.indexOf("fitScript + '</body>'") < idxScript)
+  assert.ok(coreSrc.indexOf("fitScript + '</body>'") < idxScript)
 
-  const openTag = dash.lastIndexOf('<script>', idxScript)
-  const closeTag = dash.indexOf('</script>', idxScript)
-  const code = dash.slice(openTag + '<script>'.length, closeTag)
+  const code = coreSrc
   const els = new Map()
   const makeEl = (id = '') => ({
     id,

@@ -11,6 +11,7 @@ import {
   validateCascadedShadowMaps,
   buildCsmShadowSnapshot,
 } from '../lib/cascaded-shadow-maps.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -163,26 +164,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c172 = htmlA.indexOf('/* v3.0.172 cascaded-shadow-maps */')
-    const c171 = htmlA.indexOf('/* v3.0.171 texture-streaming-budget */')
-    assert.ok(c172 !== -1 && c171 !== -1 && c172 < c171, 'v172 CSS marker must precede v171')
-    const cssSlice = htmlA.slice(c172, c171)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.172 cascaded-shadow-maps */',
+      '/* v3.0.171 texture-streaming-budget */',
+      { root: path.resolve(__dirname, '..'), label: 'v495-cascaded-shadow-maps.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v172 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p172 = htmlA.indexOf('id="csmShadowPanel"')
-    const p171 = htmlA.indexOf('id="textureStreamingPanel"')
-    assert.ok(p172 !== -1 && p171 !== -1 && p172 < p171, '#csmShadowPanel must precede #textureStreamingPanel')
+    const p172 = panelTemplateOrder('csmShadowPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p171 = panelTemplateOrder('textureStreamingPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p172 < p171, '#csmShadowPanel must precede #textureStreamingPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('csmShadowPanel')")
-    assert.ok(anchor !== -1, 'script must reference #csmShadowPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'csmShadowPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('csmShadowPanel')"), 'missing csmShadowPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -190,15 +188,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderCsmShadowPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('csmShadowPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'csmShadowPanel'))
+    assert.ok(code.includes("document.getElementById('csmShadowPanel')"), 'missing csmShadowPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'csmShadowPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderCsmShadowPanel, 'function')
 
     const snap = buildCsmShadowSnapshot({

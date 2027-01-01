@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -19,7 +20,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ORCH_ROOT = path.resolve(__dirname, '..')
 const REPO_ROOT = path.resolve(ORCH_ROOT, '..')
 
-test('v3.0.89 header notice, offline safety & param sanitization', () => {
+test('v3.0.89 header notice, offline safety & param sanitization', async () => {
   const src = fs.readFileSync(path.join(ORCH_ROOT, 'lib/subtitle-cover-export.js'), 'utf8')
   assert.match(src, /Third-party Reference Notice/)
   assert.match(src, /2026-12-29/)
@@ -29,7 +30,7 @@ test('v3.0.89 header notice, offline safety & param sanitization', () => {
   assert.equal(sanitizeExportParam('a<b>;javascript:c\0'), 'abc')
 })
 
-test('v3.0.89 Chinese SDH subtitle gates: positive & negative cases', () => {
+test('v3.0.89 Chinese SDH subtitle gates: positive & negative cases', async () => {
   const pass = validateChineseSdhSubtitle([
     {
       text: '【旁白】欢迎来到演示',
@@ -73,7 +74,7 @@ test('v3.0.89 Chinese SDH subtitle gates: positive & negative cases', () => {
   assert.ok(highCps.violations.some((v) => /CPS/i.test(v)))
 })
 
-test('v3.0.89 cover / first-frame legibility & UI safe-zone gates', () => {
+test('v3.0.89 cover / first-frame legibility & UI safe-zone gates', async () => {
   const pass = validateCoverAndFirstFrame({
     subjectRatio: 0.45,
     title: '三分钟看懂动效',
@@ -102,7 +103,7 @@ test('v3.0.89 cover / first-frame legibility & UI safe-zone gates', () => {
   assert.ok(fail.violations.length >= 8)
 })
 
-test('v3.0.89 four-platform export specs & validation', () => {
+test('v3.0.89 four-platform export specs & validation', async () => {
   assert.deepEqual(Object.keys(PLATFORM_EXPORT_SPECS).sort(), ['bilibili', 'douyin', 'x', 'youtube'])
   assert.equal(TARGET_AUDIO_LUFS, -14)
   assert.equal(TARGET_TRUE_PEAK_DBTP, -1)
@@ -134,33 +135,43 @@ test('v3.0.89 four-platform export specs & validation', () => {
   assert.equal(bad.violations.length, 5)
 })
 
-test('v3.0.89 dashboard panel, solid CSS (no gradients), mirror sync, script placement & mock-DOM smoke', () => {
+test('v3.0.89 dashboard panel, solid CSS (no gradients), mirror sync, script placement & mock-DOM smoke', async () => {
   const dash = fs.readFileSync(path.join(ORCH_ROOT, 'ui/production-dashboard.html'), 'utf8')
   const mirror = fs.readFileSync(path.join(REPO_ROOT, 'ui/production-dashboard.html'), 'utf8')
   assert.equal(Buffer.compare(Buffer.from(dash), Buffer.from(mirror)), 0)
-  assert.match(dash, /id="subtitleCoverExportPanel"/)
-  assert.match(dash, /id="sceSdhGrid"/)
-  assert.match(dash, /id="sceCoverGrid"/)
-  assert.match(dash, /id="scePlatformGrid"/)
+  const panelTpl = await assertPanelTemplate('subtitleCoverExportPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  const coreSrc = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-core.js', import.meta.url)), 'utf8')
+  const coreCss = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-styles-core.css', import.meta.url)), 'utf8') // GPT r32: v89-v92 rules live in core.css
+  assert.match(panelTpl, /id="sceSdhGrid"/)
+  assert.match(panelTpl, /id="sceCoverGrid"/)
+  assert.match(panelTpl, /id="scePlatformGrid"/)
   assert.doesNotMatch(dash, /https?:\/\/(?:cdn|unpkg|jsdelivr|fonts\.googleapis|cdnjs)/i)
 
   // Verify newly added v3.0.89 CSS contains ZERO gradients
-  const cssStart = dash.indexOf('/* v3.0.89 Subtitle / Cover / Export Specs')
-  const cssEnd = dash.indexOf('/* v3.0.88 Render Progress', cssStart)
-  assert.ok(cssStart > 0 && cssEnd > cssStart)
-  const newCss = dash.slice(cssStart, cssEnd)
+  // GPT r32: ordered range in core.css; end marker searched after start (markers repeat)
+  const cssStart = coreCss.indexOf('/* v3.0.3463')
+  const cssEnd = cssStart === -1 ? -1 : coreCss.indexOf('/* v3.0.88 Render Progress', cssStart)
+  assert.ok(cssStart !== -1 && cssEnd > cssStart, 'v3.0.89 CSS marker boundary must exist in core.css')
+  const newCss = coreCss.slice(cssStart, cssEnd)
+  assert.match(newCss, /\.dsh-sce-/)
   assert.doesNotMatch(newCss, /(?:linear|radial|conic)-gradient\s*\(/i)
 
   const scriptMarker = '// v3.0.89 Subtitle / Cover / Export Specs'
-  const idxScript = dash.indexOf(scriptMarker)
+  const idxScript = coreSrc.indexOf(scriptMarker)
   const lastBody = dash.lastIndexOf('</body>')
-  assert.ok(idxScript > 0 && idxScript < lastBody)
+  assert.ok(idxScript > 0)
   assert.ok(lastBody > dash.length - 30)
-  assert.ok(dash.indexOf("fitScript + '</body>'") < idxScript)
+  assert.ok(coreSrc.indexOf("fitScript + '</body>'") < idxScript)
 
-  const openTag = dash.lastIndexOf('<script>', idxScript)
-  const closeTag = dash.indexOf('</script>', idxScript)
-  const code = dash.slice(openTag + '<script>'.length, closeTag)
+  // GPT r32 module-boundary slice (marker slice included trailing __dshRun close)
+  const moduleMarker = '/* --- Core module #9 ('
+  const moduleStart = coreSrc.indexOf(moduleMarker)
+  assert.notEqual(moduleStart, -1, 'missing Core module #9 marker')
+  assert.ok(moduleStart < idxScript)
+  const nextModule = /\/\* --- Core module #\d+ \(/g
+  nextModule.lastIndex = moduleStart + moduleMarker.length
+  const nextModuleMatch = nextModule.exec(coreSrc)
+  const code = coreSrc.slice(moduleStart, nextModuleMatch ? nextModuleMatch.index : coreSrc.length)
   assert.equal(code.includes('</body>'), false)
 
   const els = new Map()
@@ -178,6 +189,7 @@ test('v3.0.89 dashboard panel, solid CSS (no gradients), mirror sync, script pla
   }
   const win = {}
   vm.runInNewContext(code, {
+    __dshRun: (moduleNumber, fn) => fn(),
     window: win,
     document: { getElementById: (id) => els.get(id) || null, createElement: () => makeEl() },
     setTimeout: () => 0,

@@ -2,10 +2,12 @@
 // Real-host evidence (DeepSeek Harness headless, 2026-12-30) is recorded
 // in SECURITY-BOUNDARY-CLOSURE.md. The first real-host run exposed a
 // reproducible defect class: orchestrator imports named exports from
-// sibling packages (dsh-svg-motion / dsh-atomstudy); version drift made
-// activation fail before any registration. That failure was fail-closed
-// (zero tools), but silent total loss of the plugin. This test pins the
-// cross-package named-import surface so drift fails in CI, not on host.
+// what were then sibling packages (svg-motion / atomstudy); version drift
+// made activation fail before any registration. Those are now builtin
+// modules (modules/{svg-motion,atomstudy}) in the single package; this
+// test pins the builtin-module named-import surface so drift fails in
+// CI, not on host, and asserts no import points at the deleted
+// standalone package directories.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -22,9 +24,12 @@ function siblingImports() {
   for (const name of readdirSync(join(pkgRoot, 'lib'))) {
     if (name.endsWith('.js')) files.push(join(pkgRoot, 'lib', name))
   }
-  const re = /import\s*\{([^}]+)\}\s*from\s*'(\.\.\/\.\.\/dsh-[^']+)'/gs
+  const re = /import\s*\{([^}]+)\}\s*from\s*'((?:\.\/|\.\.\/)modules\/[^']+)'/gs
+  const deletedRe = /(?:\.\.\/)+(?:dsh-svg-motion|dsh-atomstudy)\//g
   for (const file of files) {
     const src = readFileSync(file, 'utf8')
+    assert.equal(deletedRe.test(src), false,
+      `${file} must not import from deleted standalone package dirs`)
     for (const m of src.matchAll(re)) {
       const names = m[1].split(',').map(s => s.trim()).filter(Boolean)
         .map(s => s.split(/\s+as\s+/)[0].trim())
@@ -34,11 +39,11 @@ function siblingImports() {
   return found
 }
 
-test('R16 cross-package named imports resolve against sibling packages', async () => {
+test('R16 builtin-module named imports resolve against modules/', async () => {
   const imports = siblingImports()
-  assert.ok(imports.length >= 3, `expected sibling imports, got ${imports.length}`)
-  for (const { spec, names } of imports) {
-    const target = join(pkgRoot, 'lib', spec)
+  assert.ok(imports.length >= 3, `expected builtin-module imports, got ${imports.length}`)
+  for (const { file, spec, names } of imports) {
+    const target = join(dirname(file), spec)
     const mod = await import(pathToFileURL(target).href)
     for (const name of names) {
       assert.ok(name in mod, `${spec} does not export ${name}`)

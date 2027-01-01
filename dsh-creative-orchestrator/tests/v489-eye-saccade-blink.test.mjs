@@ -11,6 +11,7 @@ import {
   validateEyeSaccadeBlink,
   buildEyeSaccadeSnapshot,
 } from '../lib/eye-saccade-blink.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -180,26 +181,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c166 = htmlA.indexOf('/* v3.0.166 eye-saccade-blink */')
-    const c165 = htmlA.indexOf('/* v3.0.165 ik-fk-blend */')
-    assert.ok(c166 !== -1 && c165 !== -1 && c166 < c165, 'v166 CSS marker must precede v165')
-    const cssSlice = htmlA.slice(c166, c165)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.166 eye-saccade-blink */',
+      '/* v3.0.165 ik-fk-blend */',
+      { root: path.resolve(__dirname, '..'), label: 'v489-eye-saccade-blink.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v166 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p166 = htmlA.indexOf('id="eyeSaccadePanel"')
-    const p165 = htmlA.indexOf('id="ikFkBlendPanel"')
-    assert.ok(p166 !== -1 && p165 !== -1 && p166 < p165, '#eyeSaccadePanel must precede #ikFkBlendPanel')
+    const p166 = panelTemplateOrder('eyeSaccadePanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p165 = panelTemplateOrder('ikFkBlendPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p166 < p165, '#eyeSaccadePanel must precede #ikFkBlendPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('eyeSaccadePanel')")
-    assert.ok(anchor !== -1, 'script must reference #eyeSaccadePanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'eyeSaccadePanel'))
+    assert.ok(scriptBody.includes("document.getElementById('eyeSaccadePanel')"), 'missing eyeSaccadePanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -207,15 +205,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderEyeSaccadePanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('eyeSaccadePanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'eyeSaccadePanel'))
+    assert.ok(code.includes("document.getElementById('eyeSaccadePanel')"), 'missing eyeSaccadePanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'eyeSaccadePanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderEyeSaccadePanel, 'function')
 
     const snap = buildEyeSaccadeSnapshot({

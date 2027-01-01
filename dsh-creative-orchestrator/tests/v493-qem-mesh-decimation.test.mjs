@@ -11,6 +11,7 @@ import {
   validateQemMeshDecimation,
   buildQemDecimationSnapshot,
 } from '../lib/qem-mesh-decimation.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -176,26 +177,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c170 = htmlA.indexOf('/* v3.0.170 qem-mesh-decimation */')
-    const c169 = htmlA.indexOf('/* v3.0.169 temporal-anti-aliasing */')
-    assert.ok(c170 !== -1 && c169 !== -1 && c170 < c169, 'v170 CSS marker must precede v169')
-    const cssSlice = htmlA.slice(c170, c169)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.170 qem-mesh-decimation */',
+      '/* v3.0.169 temporal-anti-aliasing */',
+      { root: path.resolve(__dirname, '..'), label: 'v493-qem-mesh-decimation.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v170 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p170 = htmlA.indexOf('id="qemDecimationPanel"')
-    const p169 = htmlA.indexOf('id="taaPanel"')
-    assert.ok(p170 !== -1 && p169 !== -1 && p170 < p169, '#qemDecimationPanel must precede #taaPanel')
+    const p170 = panelTemplateOrder('qemDecimationPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p169 = panelTemplateOrder('taaPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p170 < p169, '#qemDecimationPanel must precede #taaPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('qemDecimationPanel')")
-    assert.ok(anchor !== -1, 'script must reference #qemDecimationPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'qemDecimationPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('qemDecimationPanel')"), 'missing qemDecimationPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -203,15 +201,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderQemDecimationPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('qemDecimationPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'qemDecimationPanel'))
+    assert.ok(code.includes("document.getElementById('qemDecimationPanel')"), 'missing qemDecimationPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'qemDecimationPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderQemDecimationPanel, 'function')
 
     const snap = buildQemDecimationSnapshot({

@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,7 +19,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..')
 
-test('v3.0.101 clean-room notice & sanitizeAvSyncParam', () => {
+test('v3.0.101 clean-room notice & sanitizeAvSyncParam', async () => {
   const src = fs.readFileSync(
     path.join(ROOT, 'dsh-creative-orchestrator/lib/av-sync-consistency.js'),
     'utf8',
@@ -29,7 +30,7 @@ test('v3.0.101 clean-room notice & sanitizeAvSyncParam', () => {
   assert.equal(sanitizeAvSyncParam('h'.repeat(200), 12).length, 12)
 })
 
-test('v3.0.101 AV sync two-stage alignment, dual gates, 3-way drift & uneven auto-render block', () => {
+test('v3.0.101 AV sync two-stage alignment, dual gates, 3-way drift & uneven auto-render block', async () => {
   assert.deepEqual([...ALIGNMENT_STAGES], ['multiband-onset-envelope', 'gcc-phat'])
   assert.equal(OFFSET_SIGN_CONVENTION, 'positive_means_audio_late_relative_to_video')
 
@@ -82,7 +83,7 @@ test('v3.0.101 AV sync two-stage alignment, dual gates, 3-way drift & uneven aut
   assert.equal(missing.driftClass, 'not_evaluated')
 })
 
-test('v3.0.101 star-branch consistency, no chaining, still review gate, consent & vendor cap', () => {
+test('v3.0.101 star-branch consistency, no chaining, still review gate, consent & vendor cap', async () => {
   const ok = validateStarBranchConsistencyPlan(DEFAULT_CONSISTENCY_STAR_PLAN)
   assert.equal(ok.valid, true)
   assert.equal(ok.flaggedRedShots.length, 0)
@@ -118,32 +119,37 @@ test('v3.0.101 star-branch consistency, no chaining, still review gate, consent 
   assert.ok(overCap.violations.some((v) => v.reason.startsWith('exceeds_vendor_ref_cap:3>2')))
 })
 
-test('v3.0.101 dashboard panel, solid CSS slice (no gradients, before v100), mirrors, script placement & mock-DOM smoke', () => {
+test('v3.0.101 dashboard panel, solid CSS slice (no gradients, before v100), mirrors, script placement & mock-DOM smoke', async () => {
   const dashPath = path.join(ROOT, 'dsh-creative-orchestrator/ui/production-dashboard.html')
   const mirrorPath = path.join(ROOT, 'ui/production-dashboard.html')
   const html = fs.readFileSync(dashPath, 'utf8')
   const mirror = fs.readFileSync(mirrorPath, 'utf8')
 
   assert.equal(html, mirror, 'dual production-dashboard.html mirrors must be byte-identical')
-  assert.ok(html.includes('id="avSyncConsistencyPanel"'))
-
-  const cssStart = html.indexOf('/* v3.0.101 av-sync-consistency */')
-  const cssEnd = html.indexOf('/* v3.0.100 karaoke-color-search */')
+  const panelTpl = await assertPanelTemplate('avSyncConsistencyPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  const coreSrc = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-core.js', import.meta.url)), 'utf8')
+  const panelsCss = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-styles-panels.css', import.meta.url)), 'utf8')
+  const cssStart = panelsCss.indexOf('/* v3.0.101 av-sync-consistency */')
+  const cssEnd = panelsCss.indexOf('/* v3.0.100 karaoke-color-search */')
   assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'v3.0.101 CSS must strictly precede v3.0.100 marker')
-  const cssSlice = html.slice(cssStart, cssEnd)
+  const cssSlice = panelsCss.slice(cssStart, cssEnd)
   assert.doesNotMatch(cssSlice, /linear-gradient|radial-gradient|conic-gradient/i, 'v3.0.101 CSS must not use gradients')
 
   assert.doesNotMatch(html, /https?:\/\/(cdn\.|unpkg\.com|fonts\.googleapis\.com)/i, 'no external CDN')
 
   const lastBodyClose = html.lastIndexOf('</body>')
-  const idxScript = html.indexOf("document.getElementById('avSyncConsistencyPanel')")
-  assert.ok(idxScript !== -1 && idxScript < lastBodyClose)
-  const scriptStart = html.lastIndexOf('<script>', idxScript)
-  const scriptEnd = html.indexOf('</script>', scriptStart)
-  assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBodyClose)
-  const scriptBody = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  // GPT r32: slice by Core module boundary, not next version marker (none after v93; old slice ran to EOF)
+  const moduleMarker = '/* --- Core module #21 ('
+  const moduleStart = coreSrc.indexOf(moduleMarker)
+  assert.notEqual(moduleStart, -1, 'missing Core module #21 marker')
+  const nextModule = /\/\* --- Core module #\d+ \(/g
+  nextModule.lastIndex = moduleStart + moduleMarker.length
+  const nextModuleMatch = nextModule.exec(coreSrc)
+  const scriptBody = coreSrc.slice(moduleStart, nextModuleMatch ? nextModuleMatch.index : coreSrc.length)
+  assert.ok(scriptBody.includes("document.getElementById('avSyncConsistencyPanel')"), 'module #21 must resolve avSyncConsistencyPanel')
   assert.ok(!scriptBody.includes('</body>'), 'injected script must not contain </body>')
-  assert.ok(!scriptBody.includes('innerHTML'), 'v3.0.101 script must use pure DOM textContent')
+  assert.doesNotMatch(scriptBody, /\.innerHTML\b/, 'v3.0.101 script must use pure DOM textContent')
+  assert.match(scriptBody, /\.textContent\s*=/, 'v3.0.101 script must assign text through textContent')
 
   // Mock-DOM smoke test
   const elements = new Map()
@@ -188,6 +194,7 @@ test('v3.0.101 dashboard panel, solid CSS slice (no gradients, before v100), mir
   }
 
   const sandbox = {
+    __dshRun: (moduleNumber, fn) => fn(),
     document: {
       getElementById: (id) => elements.get(id) || null,
       createElement: (tag) => makeEl('', tag),

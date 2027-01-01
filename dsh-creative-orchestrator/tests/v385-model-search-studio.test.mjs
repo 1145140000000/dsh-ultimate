@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -29,7 +30,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ORCH_ROOT = path.resolve(__dirname, '..')
 const REPO_ROOT = path.resolve(ORCH_ROOT, '..')
 
-test('v3.0.85 model-search-studio header notice & offline safety', () => {
+test('v3.0.85 model-search-studio header notice & offline safety', async () => {
   const src = fs.readFileSync(path.join(ORCH_ROOT, 'lib/model-search-studio.js'), 'utf8')
   assert.match(src, /Third-party Reference Notice/)
   assert.match(src, /2026-12-29/)
@@ -41,7 +42,7 @@ test('v3.0.85 model-search-studio header notice & offline safety', () => {
   assert.equal(MAX_CAMERA_ANGULAR_VEL_DEG, 60)
 })
 
-test('v3.0.85 dual-source asset index & license/attribution/size gates', () => {
+test('v3.0.85 dual-source asset index & license/attribution/size gates', async () => {
   assert.ok(ASSET_SOURCES.megascans && ASSET_SOURCES.simready)
   assert.equal(ASSET_SOURCES.megascans.allowRawRedistribution, false)
   assert.equal(ASSET_SOURCES.simready.requiresAttribution, true)
@@ -97,7 +98,7 @@ test('v3.0.85 dual-source asset index & license/attribution/size gates', () => {
   assert.equal(badId.ok, false)
 })
 
-test('v3.0.85 deterministic PRNG, scene layout validator & terrain plan', () => {
+test('v3.0.85 deterministic PRNG, scene layout validator & terrain plan', async () => {
   const a = createMulberry32(42)
   const b = createMulberry32(42)
   assert.deepEqual(
@@ -147,7 +148,7 @@ test('v3.0.85 deterministic PRNG, scene layout validator & terrain plan', () => 
   assert.equal(terrain.deterministic, true)
 })
 
-test('v3.0.85 3D camera one-shot QA gate', () => {
+test('v3.0.85 3D camera one-shot QA gate', async () => {
   const pass = validateCameraOneShot({
     cuts: 0,
     maxAngularVelDegPerSec: 32,
@@ -217,31 +218,31 @@ test('v3.0.85 search fallback chain, masking, silent failure & deduper', async (
   assert.equal(sanitizeStudioParam('a<b>;javascript:x\0'), 'abx')
 })
 
-test('v3.0.85 dashboard panel, mirror sync, script placement & mock-DOM smoke', () => {
+test('v3.0.85 dashboard panel, mirror sync, script placement & mock-DOM smoke', async () => {
   const dashPath = path.join(ORCH_ROOT, 'ui/production-dashboard.html')
   const mirrorPath = path.join(REPO_ROOT, 'ui/production-dashboard.html')
   const dash = fs.readFileSync(dashPath, 'utf8')
   const mirror = fs.readFileSync(mirrorPath, 'utf8')
 
   assert.equal(Buffer.compare(Buffer.from(dash), Buffer.from(mirror)), 0, 'dual HTML mirrors must be byte-identical')
-  assert.match(dash, /id="modelSearchStudioPanel"/)
-  assert.match(dash, /id="mssAssetGrid"/)
-  assert.match(dash, /id="mssSceneGrid"/)
-  assert.match(dash, /id="mssSearchChain"/)
+  const panelTpl = await assertPanelTemplate('modelSearchStudioPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  assert.match(panelTpl, /id="mssAssetGrid"/)
+  assert.match(panelTpl, /id="mssSceneGrid"/)
+  assert.match(panelTpl, /id="mssSearchChain"/)
   assert.doesNotMatch(dash, /https?:\/\/(?:cdn|unpkg|jsdelivr|fonts\.googleapis|cdnjs)/i)
 
+  const core = fs.readFileSync(path.join(ORCH_ROOT, 'ui/dsh-core.js'), 'utf8')
   const scriptMarker = '// v3.0.85 Model / Scene / Search Studio'
-  const idxScript = dash.indexOf(scriptMarker)
+  const idxScript = core.indexOf(scriptMarker)
   const lastBody = dash.lastIndexOf('</body>')
-  assert.ok(idxScript > 0, 'v3.0.85 script block must exist')
-  assert.ok(idxScript < lastBody, 'v3.0.85 script must appear before last </body>')
+  assert.ok(idxScript > 0, 'v3.0.85 script block must exist in dsh-core.js')
+  const coreScriptTag = /<script\b(?=[^>]*\bsrc\s*=\s*["'][^"']*dsh-core\.js(?:[?#][^"']*)?["'])[^>]*>/i.exec(dash)
+  assert.ok(coreScriptTag && coreScriptTag.index < lastBody, 'dsh-core.js script tag must appear before last </body>')
   assert.ok(lastBody > dash.length - 30, 'last </body> must be at document tail')
-  assert.ok(dash.indexOf('fitScript + \'</body>\'') < idxScript, 'v3.0.85 script must not be injected into earlier JS string literal')
+  assert.ok(core.indexOf('fitScript + \'</body>\'') < idxScript, 'v3.0.85 script must not be injected into earlier JS string literal')
 
-  // Extract and execute the v3.0.85 inline script in a minimal mock DOM without replaceChildren/append
-  const openTag = dash.lastIndexOf('<script>', idxScript)
-  const closeTag = dash.indexOf('</script>', idxScript)
-  const code = dash.slice(openTag + '<script>'.length, closeTag)
+  // Execute dsh-core.js (script boundary is the file) in a minimal mock DOM
+  const code = core
   const els = new Map()
   const makeEl = (id = '') => ({
     id,

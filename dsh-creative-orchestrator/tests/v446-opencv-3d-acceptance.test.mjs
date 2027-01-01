@@ -14,6 +14,7 @@ import {
   evaluateCameraLockAlignment,
   buildOpencv3dAcceptanceSnapshot,
 } from '../lib/opencv-3d-acceptance.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -179,37 +180,34 @@ test('v446 evaluateCameraLockAlignment & buildOpencv3dAcceptanceSnapshot', () =>
   assert.equal(snap.hardBlock, false)
 })
 
-test('v446 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', () => {
+test('v446 dashboard CSS slice, panel order, mirror parity, script isolation & mock DOM smoke', async () => {
   const htmlA = fs.readFileSync(DASH_A, 'utf8')
   const htmlB = fs.readFileSync(DASH_B, 'utf8')
   assert.equal(htmlA, htmlB, 'Dual HTML mirrors must be byte-identical')
 
-  const cssStart = htmlA.indexOf('/* v3.0.127 opencv-3d-acceptance */')
-  const cssEnd = htmlA.indexOf('/* v3.0.126 blockout-design-contract */')
-  assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'CSS marker must precede v3.0.126')
-  const cssSlice = htmlA.slice(cssStart, cssEnd)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.127 opencv-3d-acceptance */',
+    '/* v3.0.126 blockout-design-contract */',
+    { root: path.resolve(__dirname, '..'), label: 'v446-opencv-3d-acceptance.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'No gradients allowed in v3.0.127 CSS')
 
-  const p127 = htmlA.indexOf('id="opencv3dAcceptancePanel"')
-  const p126 = htmlA.indexOf('id="blockoutDesignPanel"')
-  assert.ok(p127 !== -1 && p126 !== -1 && p127 < p126, 'opencv3dAcceptancePanel must precede blockoutDesignPanel')
+  const p127 = panelTemplateOrder('opencv3dAcceptancePanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const p126 = panelTemplateOrder('blockoutDesignPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(p127 < p126, 'opencv3dAcceptancePanel must precede blockoutDesignPanel')
 
-  const scriptAnchor = htmlA.indexOf("document.getElementById('opencv3dAcceptancePanel')")
-  assert.ok(scriptAnchor !== -1, 'Missing script anchor for opencv3dAcceptancePanel')
-  const scriptStart = htmlA.lastIndexOf('<script>', scriptAnchor)
-  const scriptEnd = htmlA.indexOf('</script>', scriptAnchor)
-  assert.ok(scriptStart !== -1 && scriptEnd > scriptStart)
-  const scriptCode = htmlA.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'opencv3dAcceptancePanel'))
+  assert.ok(scriptCode.includes("document.getElementById('opencv3dAcceptancePanel')"), 'missing opencv3dAcceptancePanel script anchor')
   assert.ok(!scriptCode.includes('</body>'), 'Script must not contain </body>')
   assert.ok(!scriptCode.includes('innerHTML'), 'Script must not use innerHTML')
-  assert.ok(scriptEnd < htmlA.lastIndexOf('</body>'), 'Script must appear before last </body>')
 
-  const panelSlice = htmlA.slice(p127, p126)
+  const panelSlice = await assertDecodedPanelTemplate('opencv3dAcceptancePanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.ok(!/https?:\/\//i.test(panelSlice + scriptCode), 'Zero external CDN URLs in panel or script')
 
-  const document = makeMockDoc(htmlA)
+  const document = makeMockDoc(panelSlice)
   const windowObj = {}
-  vm.runInNewContext(scriptCode, { document, window: windowObj })
+  loadCorePanelRuntime({ coreSource, panelId: 'opencv3dAcceptancePanel', createSandbox: () => ({ document, window: windowObj }) })
   assert.equal(typeof windowObj.renderOpencv3dAcceptancePanel, 'function')
 
   const base = { positionM: [0, 1.5, 5], rotationDeg: [0, 0, 0], focalMm: 35 }

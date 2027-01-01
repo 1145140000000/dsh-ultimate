@@ -10,6 +10,7 @@ import {
   suggestPauseCompression,
   buildDialoguePauseRhythmSnapshot,
 } from '../lib/dialogue-pause-rhythm.js'
+import { extractOrderedCssRangeFromSources, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime, assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASH_PATH = path.resolve(__dirname, '../ui/production-dashboard.html')
@@ -81,32 +82,24 @@ test('v419 suggestPauseCompression trims middle, preserves edges & leading breat
   assert.equal(snap.networkUsed, false)
 })
 
-test('v419 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', () => {
+test('v419 dashboard panel CSS ordering, zero gradients, mirror parity, zero external CDN, pure DOM script, and mock runtime', async () => {
   const html = fs.readFileSync(DASH_PATH, 'utf8')
   const rootHtml = fs.readFileSync(ROOT_DASH_PATH, 'utf8')
   assert.equal(html, rootHtml, 'dual HTML mirrors must be byte-identical')
 
-  const idx113 = html.indexOf('/* v3.0.113 dialogue-pause-rhythm */')
-  const idx112 = html.indexOf('/* v3.0.112 rhythm-ar-generator */')
-  assert.ok(idx113 > -1, 'missing v3.0.113 CSS marker')
-  assert.ok(idx112 > -1, 'missing v3.0.112 CSS marker')
-  assert.ok(idx113 < idx112, 'v3.0.113 CSS must appear strictly before v3.0.112 CSS')
-
-  const cssSlice = html.slice(idx113, idx112)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.113 dialogue-pause-rhythm */',
+    '/* v3.0.112 rhythm-ar-generator */',
+    { root: path.resolve(__dirname, '..'), label: 'v419-dialogue-pause-rhythm.test.mjs CSS' },
+  )
   assert.equal(/linear-gradient|radial-gradient|conic-gradient/i.test(cssSlice), false)
 
-  const panelStart = html.indexOf('id="dialoguePauseRhythmPanel"')
-  const panelEnd = html.indexOf('</details>', panelStart)
-  const panelSlice = html.slice(panelStart, panelEnd)
+  const panelSlice = await assertDecodedPanelTemplate('dialoguePauseRhythmPanel', { uiDir: path.resolve(__dirname, '../ui') })
   assert.equal(/https?:\/\//i.test(panelSlice), false, 'panel must have zero external CDN references')
 
-  const panelMarker = "document.getElementById('dialoguePauseRhythmPanel')"
-  const markerIdx = html.indexOf(panelMarker)
-  assert.ok(markerIdx > -1, 'missing dialoguePauseRhythmPanel script anchor')
-  const scriptStart = html.lastIndexOf('<script>', markerIdx)
-  const scriptEnd = html.indexOf('</script>', markerIdx)
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart)
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'dialoguePauseRhythmPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('dialoguePauseRhythmPanel')"), 'missing dialoguePauseRhythmPanel script anchor')
   assert.equal(scriptCode.includes('</body>'), false)
   assert.equal(scriptCode.includes('innerHTML'), false)
   assert.equal(/https?:\/\//i.test(scriptCode), false)
@@ -129,11 +122,15 @@ test('v419 dashboard panel CSS ordering, zero gradients, mirror parity, zero ext
     return nodes.get(id)
   }
 
-  vm.runInNewContext(scriptCode, {
+  loadCorePanelRuntime({
+    coreSource,
+    panelId: 'dialoguePauseRhythmPanel',
+    createSandbox: () => ({
     document: {
       getElementById: getEl,
       createElement: () => makeNode('el'),
     },
+    }),
   })
 
   assert.equal(getEl('dprDistList').children.length, 5)

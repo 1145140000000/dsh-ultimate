@@ -122,7 +122,7 @@ test('v3.0.75 dashboard & showcase include pure-DOM health panel/heatmap, stay m
 
   // Mirror sync & audit-innerhtml needs-review (complete-repo baseline 16; v75 adds zero)
   const syncOut = execFileSync(process.execPath, [join(REPO_ROOT, 'scripts', 'sync-ui-mirrors.mjs'), '--check'], { encoding: 'utf8' })
-  assert.match(syncOut, /OK: 9 file\(s\) byte-identical/)
+  assert.match(syncOut, /OK: 33 file\(s\) byte-identical/)
 
   const auditOut = execFileSync(process.execPath, [join(REPO_ROOT, 'scripts', 'audit-innerhtml.mjs')], { encoding: 'utf8' })
   const m = auditOut.match(/needs-review=(\d+)/)

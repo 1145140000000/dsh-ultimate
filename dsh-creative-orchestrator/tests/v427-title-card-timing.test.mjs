@@ -15,6 +15,7 @@ import {
   evaluateTitleCardTiming,
   buildTitleCardTimingSnapshot,
 } from '../lib/title-card-timing.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..')
@@ -158,26 +159,20 @@ test('v427 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
   assert.ok(pkgBuf.equals(rootBuf), 'Dual dashboard mirrors must be byte-identical')
 
   const html = pkgBuf.toString('utf8')
-  const v120CssIdx = html.indexOf('/* v3.0.120 title-card-timing */')
-  const v119CssIdx = html.indexOf('/* v3.0.119 hook-timing */')
-  assert.ok(v120CssIdx > -1 && v119CssIdx > -1 && v120CssIdx < v119CssIdx)
-
-  const cssSlice = html.slice(v120CssIdx, v119CssIdx)
+  const cssSlice = extractOrderedCssRangeFromSources(
+    '/* v3.0.120 title-card-timing */',
+    '/* v3.0.119 hook-timing */',
+    { root: path.resolve(__dirname, '..'), label: 'v427-title-card-timing.test.mjs CSS' },
+  )
   assert.ok(!/(linear|radial|conic)-gradient\s*\(/i.test(cssSlice), 'New CSS must not use gradients')
 
-  const v120PanelIdx = html.indexOf('id="titleCardTimingPanel"')
-  const v119PanelIdx = html.indexOf('id="hookTimingPanel"')
-  assert.ok(v120PanelIdx > -1 && v119PanelIdx > -1 && v120PanelIdx < v119PanelIdx)
+  const v120PanelIdx = panelTemplateOrder('titleCardTimingPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  const v119PanelIdx = panelTemplateOrder('hookTimingPanel', { uiDir: path.resolve(__dirname, '../ui') })
+  assert.ok(v120PanelIdx < v119PanelIdx)
 
-  const scriptNeedle = "document.getElementById('titleCardTimingPanel')"
-  const needleIdx = html.indexOf(scriptNeedle)
-  assert.ok(needleIdx > -1)
-  const scriptStart = html.lastIndexOf('<script>', needleIdx)
-  const scriptEnd = html.indexOf('</script>', needleIdx)
-  const lastBodyIdx = html.lastIndexOf('</body>')
-  assert.ok(scriptStart > -1 && scriptEnd > scriptStart && scriptEnd < lastBodyIdx)
-
-  const scriptCode = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+  const scriptCode = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'titleCardTimingPanel'))
+  assert.ok(scriptCode.includes("document.getElementById('titleCardTimingPanel')"), 'missing titleCardTimingPanel script anchor')
   assert.ok(!scriptCode.includes('</body>'))
   assert.ok(!scriptCode.includes('innerHTML'))
   assert.ok(!/https?:\/\//i.test(scriptCode))
@@ -191,7 +186,7 @@ test('v427 dashboard mirrors, solid CSS ordering, script placement, zero CDN, an
       createElement: (tag) => createMockElement(tag),
     },
   }
-  vm.runInNewContext(scriptCode, sandbox)
+  loadCorePanelRuntime({ coreSource, panelId: 'titleCardTimingPanel', createSandbox: () => (sandbox) })
   assert.equal(map.get('tctOverviewGrid').children.length, 4)
 
   const snap = buildTitleCardTimingSnapshot({

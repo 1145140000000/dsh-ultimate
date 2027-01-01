@@ -13,6 +13,7 @@ import {
   validateSkyAtmosphericScattering,
   buildSkyScatteringSnapshot,
 } from '../lib/sky-atmospheric-scattering.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -174,26 +175,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c156 = htmlA.indexOf('/* v3.0.156 sky-atmospheric-scattering */')
-    const c155 = htmlA.indexOf('/* v3.0.155 vegetation-wind-sway */')
-    assert.ok(c156 !== -1 && c155 !== -1 && c156 < c155, 'v156 CSS marker must precede v155')
-    const cssSlice = htmlA.slice(c156, c155)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.156 sky-atmospheric-scattering */',
+      '/* v3.0.155 vegetation-wind-sway */',
+      { root: path.resolve(__dirname, '..'), label: 'v479-sky-atmospheric-scattering.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v156 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p156 = htmlA.indexOf('id="skyScatteringPanel"')
-    const p155 = htmlA.indexOf('id="vegetationWindPanel"')
-    assert.ok(p156 !== -1 && p155 !== -1 && p156 < p155, '#skyScatteringPanel must precede #vegetationWindPanel')
+    const p156 = panelTemplateOrder('skyScatteringPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p155 = panelTemplateOrder('vegetationWindPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p156 < p155, '#skyScatteringPanel must precede #vegetationWindPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('skyScatteringPanel')")
-    assert.ok(anchor !== -1, 'script must reference #skyScatteringPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'skyScatteringPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('skyScatteringPanel')"), 'missing skyScatteringPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -201,15 +199,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderSkyScatteringPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('skyScatteringPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'skyScatteringPanel'))
+    assert.ok(code.includes("document.getElementById('skyScatteringPanel')"), 'missing skyScatteringPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'skyScatteringPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderSkyScatteringPanel, 'function')
 
     const snap = buildSkyScatteringSnapshot({ sunElevationDeg: 70, skyTint: 'warm_orange' })

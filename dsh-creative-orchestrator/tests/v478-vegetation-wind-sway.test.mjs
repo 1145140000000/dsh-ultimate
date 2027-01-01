@@ -12,6 +12,7 @@ import {
   validateVegetationWindSway,
   buildVegetationWindSnapshot,
 } from '../lib/vegetation-wind-sway.js'
+import { extractOrderedCssRangeFromSources, panelTemplateOrder, findCoreModuleNumber, extractCoreModule, loadCorePanelRuntime } from './helpers/source-adapters.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -187,26 +188,23 @@ function run() {
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB, 'HTML mirrors must be byte-identical')
 
-    const c155 = htmlA.indexOf('/* v3.0.155 vegetation-wind-sway */')
-    const c154 = htmlA.indexOf('/* v3.0.154 hair-marschner-highlight */')
-    assert.ok(c155 !== -1 && c154 !== -1 && c155 < c154, 'v155 CSS marker must precede v154')
-    const cssSlice = htmlA.slice(c155, c154)
+    const cssSlice = extractOrderedCssRangeFromSources(
+      '/* v3.0.155 vegetation-wind-sway */',
+      '/* v3.0.154 hair-marschner-highlight */',
+      { root: path.resolve(__dirname, '..'), label: 'v478-vegetation-wind-sway.test.mjs CSS' },
+    )
     assert.ok(!/(linear|radial|conic)-gradient/.test(cssSlice), 'v155 CSS must not use gradients')
     assert.ok(cssSlice.includes('var(--ink)'), 'must use dark-theme primary text var')
     assert.ok(cssSlice.includes('var(--ink2)'), 'must use dark-theme secondary text var')
     assert.ok(cssSlice.includes('var(--surface-solid)'), 'must use dark-theme surface background')
 
-    const p155 = htmlA.indexOf('id="vegetationWindPanel"')
-    const p154 = htmlA.indexOf('id="hairHighlightPanel"')
-    assert.ok(p155 !== -1 && p154 !== -1 && p155 < p154, '#vegetationWindPanel must precede #hairHighlightPanel')
+    const p155 = panelTemplateOrder('vegetationWindPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    const p154 = panelTemplateOrder('hairHighlightPanel', { uiDir: path.resolve(__dirname, '../ui') })
+    assert.ok(p155 < p154, '#vegetationWindPanel must precede #hairHighlightPanel')
 
-    const anchor = htmlA.indexOf("document.getElementById('vegetationWindPanel')")
-    assert.ok(anchor !== -1, 'script must reference #vegetationWindPanel')
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const lastBody = htmlA.lastIndexOf('</body>')
-    assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBody, 'script must sit before last </body>')
-    const scriptBody = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const scriptBody = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'vegetationWindPanel'))
+    assert.ok(scriptBody.includes("document.getElementById('vegetationWindPanel')"), 'missing vegetationWindPanel script anchor')
     assert.ok(!scriptBody.toLowerCase().includes('</body>'), 'script must not contain </body>')
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.|fonts\.googleapis)/.test(scriptBody), 'no external CDN')
     assert.ok(!scriptBody.includes('innerHTML'), 'pure DOM rendering without innerHTML')
@@ -214,15 +212,13 @@ function run() {
 
   t('mock DOM smoke test for window.renderVegetationWindPanel', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('vegetationWindPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.resolve(__dirname, '../ui/dsh-core.js'), 'utf8')
+    const code = extractCoreModule(coreSource, findCoreModuleNumber(coreSource, 'vegetationWindPanel'))
+    assert.ok(code.includes("document.getElementById('vegetationWindPanel')"), 'missing vegetationWindPanel script anchor')
 
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCorePanelRuntime({ coreSource, panelId: 'vegetationWindPanel', createSandbox: () => ({ document: mockDoc, window: {} }) })
+    const sandbox = runtime.sandbox
     assert.equal(typeof sandbox.window.renderVegetationWindPanel, 'function')
 
     const snap = buildVegetationWindSnapshot({ primaryBendAmp: 0.2, mipmapCoverageCompensation: false })

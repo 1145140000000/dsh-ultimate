@@ -1,3 +1,4 @@
+import { assertPanelTemplate } from './helpers/panel-shard-templates.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -20,7 +21,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..')
 
-test('v3.0.95 clean-room notice & sanitizeDubParam', () => {
+test('v3.0.95 clean-room notice & sanitizeDubParam', async () => {
   const src = fs.readFileSync(
     path.join(ROOT, 'dsh-creative-orchestrator/lib/dub-lipsync-shots.js'),
     'utf8',
@@ -31,7 +32,7 @@ test('v3.0.95 clean-room notice & sanitizeDubParam', () => {
   assert.equal(sanitizeDubParam('b'.repeat(200), 12).length, 12)
 })
 
-test('v3.0.95 dubbing isochrony ok/adjust/rewrite, pausePlan, splitSuggestion & missing rate not_evaluated', () => {
+test('v3.0.95 dubbing isochrony ok/adjust/rewrite, pausePlan, splitSuggestion & missing rate not_evaluated', async () => {
   const okRes = planDubIsochrony({
     srcText: 'Hello',
     tgtText: '你好世界',
@@ -77,7 +78,7 @@ test('v3.0.95 dubbing isochrony ok/adjust/rewrite, pausePlan, splitSuggestion & 
   assert.equal(missingRate.tgtEstDurSec, null)
 })
 
-test('v3.0.95 lipsync backend rejects unknown license & bundled weights, explicit fallback reason & ±40ms sync', () => {
+test('v3.0.95 lipsync backend rejects unknown license & bundled weights, explicit fallback reason & ±40ms sync', async () => {
   assert.deepEqual([...LIPSYNC_TASKS], ['lipsync', 'avatar'])
 
   const valid = validateLipsyncBackend(DEFAULT_LIPSYNC_BACKENDS[0])
@@ -127,7 +128,7 @@ test('v3.0.95 lipsync backend rejects unknown license & bundled weights, explici
   assert.equal(noOffset.avSyncStatus, 'not_evaluated')
 })
 
-test('v3.0.95 3-tier shot cascade no silent downgrade, min duration filter & soft transition tagging', () => {
+test('v3.0.95 3-tier shot cascade no silent downgrade, min duration filter & soft transition tagging', async () => {
   const full = buildShotCascadePlan(DEFAULT_SHOT_CASCADE_STAGES)
   assert.equal(full.status, 'full_cascade')
   assert.equal(full.degraded, false)
@@ -161,32 +162,37 @@ test('v3.0.95 3-tier shot cascade no silent downgrade, min duration filter & sof
   assert.equal(filtered.accepted[2].transitionType, 'fade')
 })
 
-test('v3.0.95 dashboard panel, solid CSS slice (no gradients, before v94), mirrors, script placement & mock-DOM smoke', () => {
+test('v3.0.95 dashboard panel, solid CSS slice (no gradients, before v94), mirrors, script placement & mock-DOM smoke', async () => {
   const dashPath = path.join(ROOT, 'dsh-creative-orchestrator/ui/production-dashboard.html')
   const mirrorPath = path.join(ROOT, 'ui/production-dashboard.html')
   const html = fs.readFileSync(dashPath, 'utf8')
   const mirror = fs.readFileSync(mirrorPath, 'utf8')
 
   assert.equal(html, mirror, 'dual production-dashboard.html mirrors must be byte-identical')
-  assert.ok(html.includes('id="dubLipsyncShotsPanel"'))
-
-  const cssStart = html.indexOf('/* v3.0.95 dub-lipsync-shots */')
-  const cssEnd = html.indexOf('/* v3.0.94 gen-consistency-matting */')
+  const panelTpl = await assertPanelTemplate('dubLipsyncShotsPanel', { uiDir: fileURLToPath(new URL('../ui/', import.meta.url)) })
+  const coreSrc = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-core.js', import.meta.url)), 'utf8')
+  const panelsCss = fs.readFileSync(fileURLToPath(new URL('../ui/dsh-styles-panels.css', import.meta.url)), 'utf8')
+  const cssStart = panelsCss.indexOf('/* v3.0.95 dub-lipsync-shots */')
+  const cssEnd = panelsCss.indexOf('/* v3.0.94 gen-consistency-matting */')
   assert.ok(cssStart !== -1 && cssEnd !== -1 && cssStart < cssEnd, 'v3.0.95 CSS must strictly precede v3.0.94 marker')
-  const cssSlice = html.slice(cssStart, cssEnd)
+  const cssSlice = panelsCss.slice(cssStart, cssEnd)
   assert.doesNotMatch(cssSlice, /linear-gradient|radial-gradient|conic-gradient/i, 'v3.0.95 CSS must not use gradients')
 
   assert.doesNotMatch(html, /https?:\/\/(cdn\.|unpkg\.com|fonts\.googleapis\.com)/i, 'no external CDN')
 
   const lastBodyClose = html.lastIndexOf('</body>')
-  const idxScript = html.indexOf("document.getElementById('dubLipsyncShotsPanel')")
-  assert.ok(idxScript !== -1 && idxScript < lastBodyClose)
-  const scriptStart = html.lastIndexOf('<script>', idxScript)
-  const scriptEnd = html.indexOf('</script>', scriptStart)
-  assert.ok(scriptStart !== -1 && scriptEnd !== -1 && scriptEnd < lastBodyClose)
-  const scriptBody = html.slice(scriptStart + '<script>'.length, scriptEnd)
+  // GPT r32: slice by Core module boundary, not next version marker (none after v93; old slice ran to EOF)
+  const moduleMarker = '/* --- Core module #15 ('
+  const moduleStart = coreSrc.indexOf(moduleMarker)
+  assert.notEqual(moduleStart, -1, 'missing Core module #15 marker')
+  const nextModule = /\/\* --- Core module #\d+ \(/g
+  nextModule.lastIndex = moduleStart + moduleMarker.length
+  const nextModuleMatch = nextModule.exec(coreSrc)
+  const scriptBody = coreSrc.slice(moduleStart, nextModuleMatch ? nextModuleMatch.index : coreSrc.length)
+  assert.ok(scriptBody.includes("document.getElementById('dubLipsyncShotsPanel')"), 'module #15 must resolve dubLipsyncShotsPanel')
   assert.ok(!scriptBody.includes('</body>'), 'injected script must not contain </body>')
-  assert.ok(!scriptBody.includes('innerHTML'), 'v3.0.95 script must use pure DOM textContent')
+  assert.doesNotMatch(scriptBody, /\.innerHTML\b/, 'v3.0.95 script must use pure DOM textContent')
+  assert.match(scriptBody, /\.textContent\s*=/, 'v3.0.95 script must assign text through textContent')
 
   // Mock-DOM smoke test
   const elements = new Map()
@@ -236,6 +242,7 @@ test('v3.0.95 dashboard panel, solid CSS slice (no gradients, before v94), mirro
   }
 
   const sandbox = {
+    __dshRun: (moduleNumber, fn) => fn(),
     document: {
       getElementById: (id) => elements.get(id) || null,
       createElement: (tag) => makeEl('', tag),

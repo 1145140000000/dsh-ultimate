@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import vm from 'node:vm'
+import { readCssSource, extractOrderedCssRange, locateCssMarkersAcrossFiles, loadDataShardRuntime, getDataShardFunction, loadCoreModuleRuntime, panelTemplateOrder } from './helpers/source-adapters.mjs'
 import { fileURLToPath } from 'node:url'
 
 import {
@@ -17,6 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
 const dashA = path.join(rootDir, 'dsh-creative-orchestrator/ui/production-dashboard.html')
 const dashB = path.join(rootDir, 'ui/production-dashboard.html')
+const orchRoot = path.join(rootDir, 'dsh-creative-orchestrator')
 
 function createMockElement(tag, id = '') {
   return {
@@ -88,38 +89,31 @@ function run() {
     assert.equal(snap.status, 'warn')
   })
 
-  t('dashboard mirrors, light neutral CSS, zero gradient, script isolation', () => {
+  t('dashboard mirrors, dark theme CSS, zero gradient, script isolation', () => {
     const htmlA = fs.readFileSync(dashA, 'utf8')
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB)
-    const cssIdx = htmlA.indexOf('/* v3.0.272 ')
-    const prevCssIdx = htmlA.indexOf('/* v3.0.271 ')
-    assert.ok(cssIdx !== -1 && prevCssIdx !== -1 && cssIdx < prevCssIdx, 'CSS marker order')
-    const css = htmlA.slice(cssIdx, prevCssIdx)
-    assert.ok(css.includes('var(--ink)') && css.includes('var(--ink2)') && css.includes('var(--surface-solid)'))
+    const cssSource = readCssSource('ui/dsh-styles-panels.css', { root: orchRoot })
+    const css = extractOrderedCssRange(cssSource, { startMarker: '/* v3.0.272 ', endMarker: '/* v3.0.271 ', label: 'v595-integral-image.test.mjs CSS' })
+    assert.ok(css.includes('var(--surface-solid)') && css.includes('var(--ink)') && css.includes('var(--ink2)') && !css.includes('#ffffff'))
     assert.ok(!css.includes('linear-gradient'))
-    const p = htmlA.indexOf('id="integralPanel"')
-    const prev = htmlA.indexOf('id="lapPyramidPanel"')
-    assert.ok(p !== -1 && prev !== -1 && p < prev, 'panel order')
-    const anchor = htmlA.indexOf("document.getElementById('integralPanel')")
-    assert.ok(anchor !== -1)
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const body = htmlA.slice(scriptStart, scriptEnd)
+    const panelPosition = panelTemplateOrder('integralPanel', { uiDir: path.join(orchRoot, 'ui') })
+    const previousPosition = panelTemplateOrder('lapPyramidPanel', { uiDir: path.join(orchRoot, 'ui') })
+    assert.ok(panelPosition < previousPosition, 'panel order')
+    const shardSource = fs.readFileSync(path.join(orchRoot, 'ui/dsh-data-shard-0.js'), 'utf8')
+    const registrationStart = shardSource.indexOf('reg("integralPanel"')
+    assert.notEqual(registrationStart, -1, 'panel registration missing')
+    const nextRegistration = shardSource.indexOf('\n  reg(', registrationStart + 1)
+    const body = shardSource.slice(registrationStart, nextRegistration === -1 ? shardSource.length : nextRegistration)
     assert.ok(!body.includes('innerHTML'))
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.)/.test(body))
   })
 
   t('mock DOM smoke test', () => {
-    const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('integralPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadDataShardRuntime({ shardId: 0, shardPath: 'ui/dsh-data-shard-0.js', root: orchRoot, createSandbox: () => ({ document: mockDoc, window: {} }), filename: 'dsh-data-shard-0.js' })
+    const renderFn = getDataShardFunction(runtime, { panelId: 'integralPanel', functionName: 'renderIntegralPanel' })
+    const sandbox = { window: { renderIntegralPanel: renderFn } }
     assert.equal(typeof sandbox.window.renderIntegralPanel, 'function')
     const snap = buildIntegralSnapshot({ rectWidthPx: 12000, rectHeightPx: 12000, boxRadiusPx: 3000 })
     const res = sandbox.window.renderIntegralPanel(snap)

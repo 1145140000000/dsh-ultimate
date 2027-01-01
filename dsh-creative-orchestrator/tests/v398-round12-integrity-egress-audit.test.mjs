@@ -17,6 +17,8 @@ const publicLookup = async () => [{ address: '93.184.216.34', family: 4 }]
 function fakePlugin() {
   const root = tmp()
   mkdirSync(join(root, 'lib', 'sub'), { recursive: true })
+  mkdirSync(join(root, 'modules'), { recursive: true })
+  writeFileSync(join(root, 'modules', 'fixture-module.js'), 'export const fixtureModule = {}\n')
   writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '3.0.0' }))
   writeFileSync(join(root, 'lib', 'a.js'), 'export const a = 1\n')
   writeFileSync(join(root, 'lib', 'sub', 'b.js'), 'export const b = 2\n')
