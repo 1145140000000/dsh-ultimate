@@ -7,6 +7,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r88-'))
@@ -94,9 +95,9 @@ await t('adapter + webui + dashboard wiring, mirrors identical', async () => {
   assert.match(server, /history-backup-preview/)
   assert.match(server, /history-restore-backup/)
   assert.match(server, /backups'\) === '1'/)
-  assert.match(html, /data-render-history-backups/)
-  assert.match(html, /history-restore-backup/)
-  assert.match(html, /恢复前备份/)
+  assert.match(core, /data-render-history-backups/)
+  assert.match(core, /history-restore-backup/)
+  assert.match(core, /恢复前备份/)
   assert.equal(html, htmlB)
 })
 console.log(`v1026 round88 history-backup-restore: ${n} passed`)

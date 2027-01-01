@@ -193,7 +193,7 @@ test('P0 Cordis strict getter guard: creative_setup_diagnose degrades gracefully
 
 test('P0 Cordis strict getter guard: creative_director_decide & svg_motion_plan degrade gracefully when ctx.llm throws without inject', async () => {
   const { runPlanner } = await import('../lib/llm-planner.js')
-  const { runPlanner: runSvgPlanner } = await import('../../dsh-svg-motion/planner.js')
+  const { runPlanner: runSvgPlanner } = await import('../modules/svg-motion/planner.js')
   const throwingCtx = {}
   Object.defineProperty(throwingCtx, 'llm', {
     get() {

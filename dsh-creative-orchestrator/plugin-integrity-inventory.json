@@ -12364,6 +12364,12 @@
       "executable": false
     },
     {
+      "path": "lib/module-config-store.js",
+      "sha256": "4ab089d5003b93fa8bec539d36cf2cb475e991d210e6d8c01c75f2be828bef21",
+      "bytes": 10147,
+      "executable": false
+    },
+    {
       "path": "lib/moire-aliasing.js",
       "sha256": "18ee036a22ec6017a65cd4fa4323619813f02ba7a35a76aea88aa8b01b17054c",
       "bytes": 2977,
@@ -14117,8 +14123,8 @@
     },
     {
       "path": "lib/orchestrator-config.js",
-      "sha256": "94befecfc7f4c4fb3438f70a66ffd8ce3713276559a1912d842f00584e4fe64b",
-      "bytes": 4152,
+      "sha256": "cb87365c091f05b18be0652722694e82136eb5d8cc530023c38aeb60667b7093",
+      "bytes": 3904,
       "executable": false
     },
     {
@@ -14255,20 +14261,20 @@
     },
     {
       "path": "lib/panel-catalog.js",
-      "sha256": "ab7b215f3c6b727f30e52f7cf1e5b27193f3a8d850360404b6f66257c6aacb08",
-      "bytes": 8059,
+      "sha256": "a4a48da8604be43d2248f1262d07f547d307cab928bef14928c132f6c54a6896",
+      "bytes": 20035,
       "executable": false
     },
     {
       "path": "lib/panel-compute-registry.js",
-      "sha256": "4c83603ae120cd51166d57a8b5e3b87bf9039751296b68c136942331abe7c454",
-      "bytes": 9810,
+      "sha256": "43d4789d2e388b94831ba2085b7def4e139c70af7383d8caa51f35c01a7b273e",
+      "bytes": 11433,
       "executable": false
     },
     {
       "path": "lib/panel-execution-adapter.js",
-      "sha256": "96491f65484b3f60f3d267c7f374436e923fe7dd5a60abecf503211e9c1276c5",
-      "bytes": 44535,
+      "sha256": "055091a1ddfcbb9518ff994de48ef114ad3c17c2ba45198f5e6ee61bb3088a38",
+      "bytes": 44764,
       "executable": false
     },
     {
@@ -14287,6 +14293,12 @@
       "path": "lib/panel-result-render.js",
       "sha256": "3644d408e79731742229ea5af00a4cc28a68bfdc38cad5f6b5e26e68ae4d0afc",
       "bytes": 6179,
+      "executable": false
+    },
+    {
+      "path": "lib/panel-template-loader.js",
+      "sha256": "8e03d46e4aa42277313907ec338dbd459bed787814fdbf76984d9d6c9fd6fc2a",
+      "bytes": 4261,
       "executable": false
     },
     {
@@ -14987,14 +14999,14 @@
     },
     {
       "path": "lib/plugin-integrity.js",
-      "sha256": "0f8e17c7e1a7ee6047267d21fba10a8fe4b2cee6ea71da6848db0d93b359cf1e",
-      "bytes": 5906,
+      "sha256": "a1d4cc2db4efe0161ecf4f6070044da6fd17ca540b6ac7bc4d2166ab7e5e012a",
+      "bytes": 6328,
       "executable": false
     },
     {
       "path": "lib/plugin-registry.js",
-      "sha256": "1bf8e408dcfceaf76eda3af35e162920df4bd36f9e3d55b787ea13e2f41e7088",
-      "bytes": 7191,
+      "sha256": "46142facecb299976a926a4faaf46c635c7d23a08520c445b34956d1730ad705",
+      "bytes": 8048,
       "executable": false
     },
     {
@@ -15161,8 +15173,8 @@
     },
     {
       "path": "lib/pre-render-audit.js",
-      "sha256": "ef831bf34398c855108104787766ce010d2484bc9ca2cac1e8c8c22f9eac8da9",
-      "bytes": 33753,
+      "sha256": "dd20c878dd8377b51f4d245bed5feeabaeb7840fd5b841176879598681c7f367",
+      "bytes": 33757,
       "executable": false
     },
     {
@@ -15761,8 +15773,8 @@
     },
     {
       "path": "lib/quality-pipeline.js",
-      "sha256": "16e6952a3a7ab7aa7d115686a90a16875a584e533ee0731b05370f36685eab66",
-      "bytes": 16403,
+      "sha256": "4081781a73b2d0481828577547f74f40987e897a689f14b32626c70e60539cd2",
+      "bytes": 16404,
       "executable": false
     },
     {
@@ -16175,8 +16187,8 @@
     },
     {
       "path": "lib/remotion-templates/chat-drama-variant.js",
-      "sha256": "1dfb687276d6483862d2c0b0fa7070693b39d1d1539620f1a09fa6035e014f52",
-      "bytes": 13803,
+      "sha256": "433587bd8a73c6a8d711fad448abd309a4a7d9e67b3a2bcb4ce583d0f68efe63",
+      "bytes": 30490,
       "executable": false
     },
     {
@@ -17309,8 +17321,8 @@
     },
     {
       "path": "lib/rules-and-prompts.js",
-      "sha256": "d18298342c94aab52684a4fbdacda6a9157b2bf9fab44ca2e295cab37045d212",
-      "bytes": 21501,
+      "sha256": "7a811fdf4326d3eb2812f73ccd0a2a9d91847c024fa4b44f2640b6b6bd6381f5",
+      "bytes": 24117,
       "executable": false
     },
     {
@@ -19463,8 +19475,8 @@
     },
     {
       "path": "lib/studio-doctor.js",
-      "sha256": "a6e90b04cc5ab9c437722ea0a0a7f5b683d71a019c97a2835d70c5998ec6e7ad",
-      "bytes": 13810,
+      "sha256": "73fcc82b6289d8bbd322da8e6fda99135bf80d1987361afb4b2dbf880dc0c131",
+      "bytes": 13996,
       "executable": false
     },
     {
@@ -20165,8 +20177,8 @@
     },
     {
       "path": "lib/texture-streaming-budget.js",
-      "sha256": "551c173b0dc45005e7373d2134364c4a588de9c22de0c6307e1218123b3882fd",
-      "bytes": 2999,
+      "sha256": "2dc8562569e5333af306646814804cd1c5976cda380203bf7b6c60775eb3bf44",
+      "bytes": 9968,
       "executable": false
     },
     {
@@ -21947,14 +21959,14 @@
     },
     {
       "path": "lib/webui-route-policy.js",
-      "sha256": "194d04f3178de1be02f3e09953e332002435708f8a052da31eb7db37b7d38b65",
-      "bytes": 8400,
+      "sha256": "7e9d72683ea2c25d06898033b95091b883fefa16b230a1745a4ce7943d1c86d7",
+      "bytes": 9412,
       "executable": false
     },
     {
       "path": "lib/webui-server.js",
-      "sha256": "1f3c56ec1e5010addc2ab232f2faecfcaa9aaa36d01bf9e4d524eb83a0c7d948",
-      "bytes": 102190,
+      "sha256": "28bc9cc87344a5428e50ed9b776bc8986743f5cf2a2cb56d4c8c30be026afb14",
+      "bytes": 119188,
       "executable": false
     },
     {
@@ -22328,7 +22340,679 @@
       "sha256": "ec05015d13f574af95596d992ba1ae40dda148e89c048ccbfb4f40336561dd15",
       "bytes": 3028,
       "executable": false
+    },
+    {
+      "path": "modules/atomstudy/assets/hero-small.jpg",
+      "sha256": "83b31c52b2a56176cf7472a381522709fb14ed6950dbbc0c5ee1c95d58598476",
+      "bytes": 39648,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/assets/icon-small.png",
+      "sha256": "953a76dff842a1731acb398ce4814c44c9c3201816a2a78f5e1fad0117c090c9",
+      "bytes": 9263,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/bridge.js",
+      "sha256": "6da4247109678201b55bcbe8f4f6c3510fd69ad07b543f7eb3d3c0c0958170cd",
+      "bytes": 6319,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/docs/20-S1-实现说明.md",
+      "sha256": "48b0a3e728fec6e6ce26e698d2c2405e6f3e2c6bae02e29b7e3c1625850b30e3",
+      "bytes": 9549,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/docs/22-S3-实现说明.md",
+      "sha256": "98bdedd5b2998a6d8bd175c0954912b43f97a65f79bd1f363c7428da0dc8d597",
+      "bytes": 203,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/docs/23-S4-装配说明.md",
+      "sha256": "b93ef8fe7418f09f9995330993cd0b2f0d4fcc3f0709264180edd3a332a8f363",
+      "bytes": 6094,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/index.js",
+      "sha256": "61eaa01875cba5213b7e2d5a25bb8ee27c3e8bcb3ae027f9dffef33a972761dd",
+      "bytes": 43140,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/locale/en.json",
+      "sha256": "40f0bcc201374864600d9aa2c7686e370a47872bcef586e95b167a0ae62474d3",
+      "bytes": 744,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/locale/zh.json",
+      "sha256": "2d88c466c6c90b42ef8fc8905f6893c76a039a4d42d92a6b5711b228290bdd9c",
+      "bytes": 799,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/README.md",
+      "sha256": "bcc03f4da3b69709fd8a76f7aed045f20c77b9a3c9da5df645d51a18255b88ba",
+      "bytes": 1250,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/skill/atomstudy.md",
+      "sha256": "8377dbe1bee5063f8fc63b6242d76dbd8806499ecd07aac9640fc8c6e5ae792d",
+      "bytes": 9798,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/analyze.js",
+      "sha256": "4187a604a15d00030610d2e0d603211fd9ca7079e2d974002ab707082bc8dd69",
+      "bytes": 25385,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/credential.js",
+      "sha256": "b396d48de883a9d87b9d8ae9e33f349be13b80fad9a357d624bfb120b8b981c6",
+      "bytes": 1685,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/dynamic-config.js",
+      "sha256": "6a8369ca1da478cea1cbd25b07db20794fe7afde39ff270380843ac17659f78a",
+      "bytes": 21599,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/moodreel-distill.js",
+      "sha256": "e76260237162392067c2e4eb19e3cb6022f504471b560ade8bcded3afdca41ed",
+      "bytes": 16191,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/motion-deep-analysis.js",
+      "sha256": "ca95fc99e1ec3f2729d51ec737f79d4f55621be653869e1ad14c94b02abf3024",
+      "bytes": 9358,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/params.js",
+      "sha256": "88862432778e1ecdd6b0b23dcd5dbf353bdb7a127bc423a133ea0edc151feb58",
+      "bytes": 22804,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/pipeline-mode.js",
+      "sha256": "fbfbe7347f2cc9e6866b32144fe8e84b5602fb8b02de3429fcd307c7ac40bddd",
+      "bytes": 480,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/todo.js",
+      "sha256": "8bbcd6f38dccda603bf97f457fff65ecfe5bbcbc6cdae9c50c29266ac1db063d",
+      "bytes": 12798,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/tunnel.js",
+      "sha256": "a3ec063de21f025aabed46b099570534a3c76d3f21de35f2d3f82251c7c2e1f4",
+      "bytes": 24485,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/vision.js",
+      "sha256": "f1c02b8c7a3051d1e3f45ef6f89210c94f9f26aad459fe9e3b11b46fcf5f7e43",
+      "bytes": 11103,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/src/webui.js",
+      "sha256": "6e5534ccd97f2dc56cd4905a93e7bb5b63898395fe1d7217757108c207273323",
+      "bytes": 21512,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/tests/atomstudy.test.mjs",
+      "sha256": "4381b04872023fed447eb8e54b5f9ed463f3740c6bc3488ca91cff6bacb0ca39",
+      "bytes": 1714,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/tests/moodreel-distill.test.mjs",
+      "sha256": "1008a521b121f9927c9c6603115ffa4a27181af8b9dc9e926a74ae4455859e5c",
+      "bytes": 2618,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/tools/analyze-cli.mjs",
+      "sha256": "1ef5c0fd869d50638c646cd5145a8fba104c8be0c789bd7b73abebe835dd08cc",
+      "bytes": 5477,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/tools/selfcheck-s1.sh",
+      "sha256": "a788b7e1169a97c5fcc08a2c845aff5cd38db91b8ca42e3e1bc42e2098c8e970",
+      "bytes": 11710,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/tools/selfcheck-s2.sh",
+      "sha256": "eb70726aee7bcaa050ad235a7a7b55cc416b1c0263d7c67aecb4a5e6c7118a1c",
+      "bytes": 12656,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/tools/selfcheck-s3.sh",
+      "sha256": "be6e564e08f26ad5df497cd14a92b35141d71e5de53c56b6dfcea417d132c024",
+      "bytes": 12960,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/tools/selfcheck.sh",
+      "sha256": "619de357e494ce89a805de0cce870a68005b6137b3a61709b9ef8b919f7f494b",
+      "bytes": 15817,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/tools/vision-fill.mjs",
+      "sha256": "8595a56c59538fdc37e12c4c75557bb025ee3fa5d6d881c81348544345d9f928",
+      "bytes": 3834,
+      "executable": false
+    },
+    {
+      "path": "modules/atomstudy/webui/index.html",
+      "sha256": "f6a0041c1f795114ca33dc99540cbb57d5ef2579d66f5bfe1635a569630eb609",
+      "bytes": 114901,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/ae-workflow-catalog.js",
+      "sha256": "09310417f56fdbfc4f7d39ef065ba4f17cb1f22f93aa8c96652021fc8e1ec2ba",
+      "bytes": 22569,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/aesthetic-director.js",
+      "sha256": "c23bbae4d48833014269997c558d92a5edad6a64035473537eb2597d0b9324a0",
+      "bytes": 20682,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/art-direction.js",
+      "sha256": "872ac7aaec15b476ff5f397715ce76781332db793d8308964c78dbf1f31ab39c",
+      "bytes": 29330,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/bridge.js",
+      "sha256": "ba8a95f1791b24f573a0dc1a367168ea67741914941d7030905c10ce7fe1ddc4",
+      "bytes": 6022,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/chat-ui-presets.js",
+      "sha256": "bdd1721938e55281f61a565f13c521366b0e10c6320a21ccafdfec6fb53900a6",
+      "bytes": 14945,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/design-system.js",
+      "sha256": "6a1974406082f72659c1ff4b8feaed0d334653af544958e1bf5a474480ab28b4",
+      "bytes": 11547,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/distill-ingest-execute.js",
+      "sha256": "48338eda9c353552832fa4bd7f91274af6f578140098e0c08b1a25a99616d5c8",
+      "bytes": 8698,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/distill.js",
+      "sha256": "552c53b11e6c3386ccbc00a19904f0df2ed52c6978fa4dbe5e36d003cdfa7c88",
+      "bytes": 18831,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/icon.svg",
+      "sha256": "3ca76867ebaa9794ceb9792b1f839ad23144e5aec57c69a7214b340ffc23d7b6",
+      "bytes": 923,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/index.js",
+      "sha256": "f9d6775e450a421e7472e01dd01fe07a6fdc319e4dcf6320947c90f5af5cd3cc",
+      "bytes": 84743,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/INSTALL.md",
+      "sha256": "dd27e206c132461df3eba0b6e0c3d34b8449cb8bad5013ca574b85fb93b5a226",
+      "bytes": 986,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/ae-rebuild-execution-sheets-13.md",
+      "sha256": "9934a8bbb8f9e824102a3e23ce5311c75f3c028819e49dba89a942228647b0ee",
+      "bytes": 201893,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/gpt-review-v8.md",
+      "sha256": "64a522205ce2c435c29ebe529f40abebe4a6d82a66c567af6ac6fe4a86867881",
+      "bytes": 39781,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/lyric-integration.md",
+      "sha256": "36109a5046c5f92fdc4c079c4bc6af390b298d88594767eef13194f073c8fb0c",
+      "bytes": 6670,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/lyric-pv-execution-method.md",
+      "sha256": "571f570a5023fc1dbbaa94103582f20f71a96e043352df7d38f6cd881c99aacc",
+      "bytes": 1108,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/motif-library.md",
+      "sha256": "cd206082b2f738dbb6a5752a353870a5d97a322fd6624ffc11c2caa10f0e6483",
+      "bytes": 3827,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/postfx-ranges.md",
+      "sha256": "2cfa7b83f1aaa7e0dfa8a014bd5f57b1f54be05c88fa5abdafb0601c01f351e1",
+      "bytes": 2733,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/render-pipeline.md",
+      "sha256": "9c896062e84c24fa16dc1927bf926140eff1b254a84b00d38f1b9841401af523",
+      "bytes": 3061,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/review-rules.md",
+      "sha256": "d4d5092961101ef5c40c04d400c03f1bf120e4f24b90e08c79a31db67b2b8a05",
+      "bytes": 7224,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/styles.md",
+      "sha256": "1c37a45328d89275daafdaceed6a34d97359c15ea6e62f7231365547502e47e6",
+      "bytes": 32420,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/themes.md",
+      "sha256": "c9ff6e6786fc8fdd38be199ce7215e636bdd152ce2b7fc025b695d0f271d5450",
+      "bytes": 1930,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/transitions-library.md",
+      "sha256": "9efbf4ca9c52f337e10acca012b2b2ef01f0c9c571f6242470027a18048bdc8c",
+      "bytes": 3126,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/knowledge/transitions.md",
+      "sha256": "0f2c3ffb47b7ccdca5427bc9b67fe05409e5c336b91748b59c035d777531dbfb",
+      "bytes": 2140,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/lib/dynamic-config.js",
+      "sha256": "6a8369ca1da478cea1cbd25b07db20794fe7afde39ff270380843ac17659f78a",
+      "bytes": 21599,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/locale/en.json",
+      "sha256": "7d7ba8113bb6008166d26d05faf427a336b148fef7f20ebb8718747cca529c27",
+      "bytes": 389,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/locale/zh.json",
+      "sha256": "6bb8d500349a3822d388a391e51d44fdc8f3a473b3a277b93d63bbca71da8edf",
+      "bytes": 361,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/planner.js",
+      "sha256": "c84187590dc6aa7d433ca5aa63f4d3e052f544246ee08c3359dfdcc2cece6443",
+      "bytes": 13209,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/character-svgs.js",
+      "sha256": "0d62a7195025509a404bb70cb41f07c14654ce6ed7c67a7310a06d5384624419",
+      "bytes": 1495,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/preview.html",
+      "sha256": "07234a825ad76540cfc284a9d8b73e4ec26f74aea8328e8b51d394fd579c0e52",
+      "bytes": 32282,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/reference-catalog-13.json",
+      "sha256": "246ad5871d28b4c2917bc115ae93a17dd60be9ee7e33ea5cb5af66e438bef7ed",
+      "bytes": 28559,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/rhythm.json",
+      "sha256": "f886da6144c02b183ce486192eec5e4b6941b4598eb16c6f4129a7a3985196b6",
+      "bytes": 12411,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/styles.json",
+      "sha256": "64403b8019edc2c48c915326d34601ac772638ebbe1e613d93b9cbc667aabfb0",
+      "bytes": 58572,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/svg-characters/AI-Squad-All.svg",
+      "sha256": "eccecd43401a0d133b94e27d5945c9d29bb1ca84ce2b7f99869d1c7e432292ed",
+      "bytes": 1005612,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/svg-characters/Claude.svg",
+      "sha256": "575cb31b6314061920570bae640878eb52d6b71b80a16e8af604c016e3b80f27",
+      "bytes": 141835,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/svg-characters/DeepSeek.svg",
+      "sha256": "d9af39f39b8f543562b944ffa83d7c1576b6e93271391989a826b82a6ebf7832",
+      "bytes": 100790,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/svg-characters/Gemini.svg",
+      "sha256": "403c3e6590ed0ee422b8d44a23c1b4dc0987a2e58ab10594d5971fed77656bcd",
+      "bytes": 135230,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/svg-characters/GLM.svg",
+      "sha256": "0a0d4078b1081abe49ab80a3580e52c75cdc632fc7f94e4f3ea42c531642e895",
+      "bytes": 166742,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/svg-characters/GPT.svg",
+      "sha256": "013f5fce49d56beb3e1ba841898312fb2955a1752db2b398c41ba7b7d203b19d",
+      "bytes": 93823,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/svg-characters/Grok.svg",
+      "sha256": "9308f7edafadf0983b60318d457907eec488027c674e4037d9777f97a0999778",
+      "bytes": 216856,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/presets/svg-characters/Qwen.svg",
+      "sha256": "b3f4e7ed712827987608f8813cad93e347f8f4616bb8e30ddd1f2886aa33f8d5",
+      "bytes": 150342,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/quality-gate.js",
+      "sha256": "daad93eeccb7787f20edf614192d2c7278e56cdfc7b2ae0b16cecb990e862cc1",
+      "bytes": 21816,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/README.md",
+      "sha256": "94e340bfe6de985f08dc14e761f2a1544986ad5fa5f3bdf2206b07fc69cd6e77",
+      "bytes": 2287,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/reference-card.js",
+      "sha256": "654b5bfeabcab94e8e74aa96d10c6051374d18a9eca8bcd8a153527dddb3eedb",
+      "bytes": 2543,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/semantic-motion-mapper.js",
+      "sha256": "14d6d9502d50efae880acde2a9f4cd55a53dc83edf1018c5511b53da7987f10d",
+      "bytes": 8444,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/skill/references/appendices-and-presets-reference.md",
+      "sha256": "f2950e6c49b6ce0252b122498d4cdc0b9f8dcb1d07097077913de4dbdd283eb6",
+      "bytes": 17244,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/skill/references/design-systems-and-transitions-reference.md",
+      "sha256": "0c3df9c575dfd66a376174deb81407b1b1a41ef1c7c49a570568968d914119a5",
+      "bytes": 20811,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/skill/references/longform-and-cli-reference.md",
+      "sha256": "fd428c9a02eab0100403facb524fcebef0bc1c59bbc3755676ddeb07460be4ed",
+      "bytes": 8773,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/skill/SVG_Distillation_Director.md",
+      "sha256": "4902ad24cfa62491c244932865acf765ef3f33f5654ab9df004482ccbbc5a712",
+      "bytes": 5329,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/skill/SVG_Motion_AI_Workflow_Master_Skill.md",
+      "sha256": "083e0b13ad13a64aa068fdf6b582c6e874ba6ef7d03c0c5052b977642e5b303e",
+      "bytes": 3588,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/skill/SVG_Motion_AI_Workflow_README.md",
+      "sha256": "97bb7436900fddc6bd3f7345df14a31087dd06afd5758775b07c10eaaf2218da",
+      "bytes": 1050,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/styles.js",
+      "sha256": "acb5900bcb391e1f325728b74379db6c67039f61547c5d002d59b0be243faac8",
+      "bytes": 10964,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/aesthetic-director.test.mjs",
+      "sha256": "19ba29092d084e3f1c59688d81c992c73970c2abfa76c094327c7893aec372f1",
+      "bytes": 14329,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/art-direction.test.mjs",
+      "sha256": "dd95b911f6f65706b65683665770dcdbb8e752df534592be0beb3d167fc059e1",
+      "bytes": 5548,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/chat-ui.test.mjs",
+      "sha256": "e5e89433f6e6e022eb8b83708d628a9aa6b4e06a33cd42d628d8f2b1f23050f9",
+      "bytes": 2870,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/design-system.test.mjs",
+      "sha256": "6aa31c74c74ab938a2a5c54855a20e25a5c8c1f4e2a1bb9d74a573bf9a27e520",
+      "bytes": 2799,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/planner.test.mjs",
+      "sha256": "9d96b556fe7ac5bd7a1b21b1323863af421cab3d2da454e85021112a62efb38b",
+      "bytes": 2484,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/quality-gate.test.mjs",
+      "sha256": "d4256cd0f25338cf08ec36f916059cb0c74f30ab1cd2cba7f0460322dfd981e2",
+      "bytes": 2648,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/reference-card.test.mjs",
+      "sha256": "e4f47f6075341101330689d8ba233eceb1cd2111508d06b81f4df86fa899a2e2",
+      "bytes": 1210,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/round2-presets-and-gates.test.mjs",
+      "sha256": "72539ea93554f8e2c11d24e6995925efe2bec1b889eb8153cbda1906fe359e7f",
+      "bytes": 4552,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/round3-presets-gates-and-ui.test.mjs",
+      "sha256": "377a2dab53a53a56a86daebd56236674de3d777aeb59d1673e43e60dbc4a82d3",
+      "bytes": 3994,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/semantic-motion-mapper.test.mjs",
+      "sha256": "f35ffb3549cf488622fdcc2361d503e7c73080e066c87995c9d9d060ff626271",
+      "bytes": 1296,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/style-catalog.test.mjs",
+      "sha256": "ade2c75b1fea842c6d42f5873984513780036cefe2a71626add50b007da4a626",
+      "bytes": 1370,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/transitions.test.mjs",
+      "sha256": "c691f4dec44e761112c6d5ebb04354d93c585bc32adc7a838cb52a35e95e0e3f",
+      "bytes": 632,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/v22-quality-gate-palette.test.mjs",
+      "sha256": "ad78e217750fd5398a9dc01306e4b5398acefbc8cc63f09846d6694d4848b852",
+      "bytes": 1221,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/v24-engine-pacing-lock.test.mjs",
+      "sha256": "055a4bbd76acd35d59125180292a51c17e0fa7df3b36d67c8850b7aa2f225a67",
+      "bytes": 1132,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/v25-rewrite-trace.test.mjs",
+      "sha256": "dd9646a7e867e343590ffb8e464e31761f6f455cc7fa5e53e2054b80b6b7db6a",
+      "bytes": 821,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/v26-director-report.test.mjs",
+      "sha256": "d2a921ebd8655be074ef91cc32c9f4fd20bde2e2ec84a4b15a524fffc7107b7f",
+      "bytes": 1222,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/v27-pacing-stats.test.mjs",
+      "sha256": "c562de24f59905dc600b951ebf7c60f35cdd32b30dd6d0c64d8cb83496264af6",
+      "bytes": 801,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/v28-layout-spacing-tokens.test.mjs",
+      "sha256": "e7321c0126cc792eb387315665b2609a8b0a897e40c0d0ea2d1109912f2ba95c",
+      "bytes": 3470,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tests/v28-loudness-normalize.test.mjs",
+      "sha256": "dd820a644da9df1dade5bc264d93304a045cf4cafe1831f3fcbde2e8884b8462",
+      "bytes": 847,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tools/analyze-reference.mjs",
+      "sha256": "88dad1010fee5f5b61e7f4bdbf54b5dd4c1f934a75f8e35772be03288592dd5d",
+      "bytes": 4992,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tools/fixtures/ly.json",
+      "sha256": "f9c6573a1ba11d3fec7dc24824aaa98b50b76c12b76af46ed8462b619bcbbe48",
+      "bytes": 695,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tools/gen-styles-md.mjs",
+      "sha256": "b265b32aebfac04687a287b42a6002cca4125f10cffe7106ac1b8a9fb587b88c",
+      "bytes": 5927,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tools/gen-styles-preview.mjs",
+      "sha256": "37555c221fac34ecb4bebd1db26bff295af03dd9fe4ae8068ac0948e5b124feb",
+      "bytes": 5640,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tools/lint-roles.mjs",
+      "sha256": "548632eaafc5323ca60033af5bcac1dfb99455c7964760fdd21e5ad5c58f4b11",
+      "bytes": 4121,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tools/load-test.mjs",
+      "sha256": "b01ad73dc2080120f8bb2355b9b36f03118fd5ec0160a0471fdfb3e92941e1d5",
+      "bytes": 14151,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tools/plan-shots.mjs",
+      "sha256": "0f57bcaf5de23f109a09fd40139a7e9dae3cfc45011b3e15422569d581cb050a",
+      "bytes": 14914,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tools/qa-check.mjs",
+      "sha256": "08aaf6de5b1672af7c04ad682113af08d9ea85645fb5d3b509685da291ac47bf",
+      "bytes": 5082,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tools/rollback.sh",
+      "sha256": "f2dffe3bb52e41c28ffb7e58d1ab6ce102fe36e108837092599cc06445a31f7d",
+      "bytes": 2065,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/tools/selfcheck.sh",
+      "sha256": "154f73fcd731e4a1efd46c60d5a47c108c25e11f32a4ce2cb66f91fb6bfcee96",
+      "bytes": 1574,
+      "executable": false
+    },
+    {
+      "path": "modules/svg-motion/transitions.js",
+      "sha256": "a717cc990f19daf289e0fd0ccf79795deb6c6ada05cb9a3dcbc71e5205600587",
+      "bytes": 4786,
+      "executable": false
     }
   ],
-  "digest": "1b39c139dca52911c53cfaff90923658e01e3e269732dcc57768b2d5379b1f22"
+  "digest": "6487dd7f10c3368eca0a7ab1cad848dee8e6b20c8052fcdb61b0df22bd3694a0"
 }

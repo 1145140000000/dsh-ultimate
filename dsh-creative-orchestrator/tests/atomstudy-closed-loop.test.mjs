@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildReferenceProfile, compareRemakeAgainstReference } from '../../dsh-atomstudy/src/moodreel-distill.js'
+import { buildReferenceProfile, compareRemakeAgainstReference } from '../modules/atomstudy/src/moodreel-distill.js'
 import { compileAtomStudyRemediationPatch, mapEasingHintToCurve } from '../lib/atomstudy-to-composer.js'
 import { buildMicroShotPlan, resolveColorLock } from '../lib/micro-shot-director.js'
 import { normalizeNullProjectionSchema } from '../lib/blender-renderer.js'

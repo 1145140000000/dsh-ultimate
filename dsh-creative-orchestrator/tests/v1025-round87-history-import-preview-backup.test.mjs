@@ -7,6 +7,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r87-'))
@@ -81,9 +82,9 @@ await t('adapter + webui + dashboard wiring, mirrors identical', async () => {
   const r = adapter.historyImport({ jobs: [{ jobId: 'via-adapter', state: 'FAILED', createdAt: 5, updatedAt: future }] })
   assert.equal(r.imported, 1); assert.ok(r.backup?.backupFileName)
   assert.match(server, /history-import-preview/)
-  assert.match(html, /history-import-preview/)
-  assert.match(html, /导入预览：将导入/)
-  assert.match(html, /导入前备份/)
+  assert.match(core, /history-import-preview/)
+  assert.match(core, /导入预览：将导入/)
+  assert.match(core, /导入前备份/)
   assert.equal(html, htmlB)
 })
 console.log(`v1025 round87 history-import-preview-backup: ${n} passed`)

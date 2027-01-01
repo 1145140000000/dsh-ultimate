@@ -10,7 +10,7 @@ import {
   detectBwImpactStrobe,
   classifyFastMotionBursts,
   buildDeepStudyReport,
-} from '../../dsh-atomstudy/src/motion-deep-analysis.js'
+} from '../modules/atomstudy/src/motion-deep-analysis.js'
 import { buildRichFallbackBgmOptions } from '../lib/procedural-beat-synth.js'
 import { recordRenderCompletionLearning, listLearningNotes } from '../lib/self-learning-store.js'
 import { REFERENCE_DESIGN_SOURCES } from '../lib/aesthetic-search-guide.js'

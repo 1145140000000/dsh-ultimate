@@ -90,11 +90,11 @@ test('R13: zero host-delegated stubs return ok:true across index.js', () => {
 });
 
 test('R13: master skill is <= 6500 chars and all 3 reference docs exist', () => {
-  const skillPath = path.join(ROOT, 'dsh-svg-motion', 'skill', 'SVG_Motion_AI_Workflow_Master_Skill.md');
+  const skillPath = path.join(ROOT, 'dsh-creative-orchestrator', 'modules', 'svg-motion', 'skill', 'SVG_Motion_AI_Workflow_Master_Skill.md');
   const skillTxt = fs.readFileSync(skillPath, 'utf8');
   assert.ok(skillTxt.length <= 6500, `expected master skill <= 6500 chars, got ${skillTxt.length}`);
 
-  const refDir = path.join(ROOT, 'dsh-svg-motion', 'skill', 'references');
+  const refDir = path.join(ROOT, 'dsh-creative-orchestrator', 'modules', 'svg-motion', 'skill', 'references');
   for (const f of [
     'longform-and-cli-reference.md',
     'design-systems-and-transitions-reference.md',

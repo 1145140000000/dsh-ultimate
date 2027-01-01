@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { extractOrderedSourceRange } from './helpers/source-adapters.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -7,6 +8,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r86-'))
@@ -76,10 +78,10 @@ await t('webui + dashboard: history-import wired, mirrors identical, no innerHTM
   assert.match(server, /action === 'history-import'/)
   assert.match(server, /adapter\.historyImport/)
   assert.equal(html, htmlB)
-  for (const attr of ['data-render-history-import', 'data-render-history-import-file']) assert.match(html, new RegExp(attr), attr)
-  assert.match(html, /history-import/)
-  assert.match(html, /r\.fileName/)
-  const block = html.slice(html.indexOf('function wireRenderHistory'), html.indexOf('function init()'))
+  for (const attr of ['data-render-history-import', 'data-render-history-import-file']) assert.match(core, new RegExp(attr), attr)
+  assert.match(core, /history-import/)
+  assert.match(core, /r\.fileName/)
+  const block = extractOrderedSourceRange(core, 'function wireRenderHistory', 'function init()', 'render history block')
   assert.equal(block.includes('innerHTML'), false)
 })
 console.log(`v1024 round86: ${n} passed`)

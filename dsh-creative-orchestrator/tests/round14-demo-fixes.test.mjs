@@ -124,10 +124,10 @@ test('R14-4: createRenderBinding writes projectHash, audioHash, and manifestHash
   }
 });
 
-test('R14-5: creative_studio_doctor clarifies orchestratorToolCount (8) vs ecosystemGuidedToolCount (9)', async () => {
+test('R14-5: creative_studio_doctor clarifies orchestratorToolCount (8) vs ecosystemGuidedToolCount (24, single package incl. builtin modules)', async () => {
   const doc = await runStudioDoctor({ pipelineMode: 'guided' });
   assert.equal(doc.surface.orchestratorToolCount, 8);
-  assert.equal(doc.surface.ecosystemGuidedToolCount, 9);
-  assert.equal(doc.surface.visibleToolCount, 8);
+  assert.equal(doc.surface.ecosystemGuidedToolCount, 24);
+  assert.equal(doc.surface.visibleToolCount, 24);
   assert.ok(doc.surface.delegatedSiblingTools.includes('atomstudy_moodreel_distill'));
 });

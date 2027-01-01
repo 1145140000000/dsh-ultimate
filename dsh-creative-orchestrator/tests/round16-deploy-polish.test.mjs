@@ -9,12 +9,12 @@ import { runStudioDoctor } from '../lib/studio-doctor.js';
 import { auditVideoFileFrames, PIXEL_AUDIT_ERRORS } from '../lib/frame-pixel-audit.js';
 import { runPreflightQualityPipeline } from '../lib/quality-pipeline.js';
 
-function createFakeInstalledLayout({ rootVersion = null, orchVersion = '3.0.0', svgVersion = '3.0.0' } = {}) {
+function createFakeInstalledLayout({ rootVersion = null, orchVersion = '3.0.0' } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r16-layout-'));
   const localRoot = path.join(base, 'node_modules', '@local');
   const orchDir = path.join(localRoot, 'dsh-creative-orchestrator');
-  const svgDir = path.join(localRoot, 'dsh-svg-motion');
-  const atomDir = path.join(localRoot, 'dsh-atomstudy', 'src');
+  const svgDir = path.join(orchDir, 'modules', 'svg-motion');
+  const atomDir = path.join(orchDir, 'modules', 'atomstudy', 'src');
   fs.mkdirSync(orchDir, { recursive: true });
   fs.mkdirSync(svgDir, { recursive: true });
   fs.mkdirSync(atomDir, { recursive: true });
@@ -23,7 +23,6 @@ function createFakeInstalledLayout({ rootVersion = null, orchVersion = '3.0.0', 
     fs.writeFileSync(path.join(localRoot, 'VERSION'), `${rootVersion}\n`, 'utf8');
   }
   fs.writeFileSync(path.join(orchDir, 'package.json'), JSON.stringify({ name: 'dsh-ultimate-creative-orchestrator', version: orchVersion }), 'utf8');
-  fs.writeFileSync(path.join(svgDir, 'package.json'), JSON.stringify({ name: 'dsh-ultimate-svg-motion', version: svgVersion }), 'utf8');
 
   for (const rel of [
     'quality-gate.js',

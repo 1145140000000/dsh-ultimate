@@ -76,7 +76,7 @@ test('R19-3: every CSS animation/animation-name resolves to a declared @keyframe
 test('R19-4: all 26 style presets map to 26 unique animation archetypes', () => {
   const html = fs.readFileSync(path.join(repoRoot, 'ui', 'preset-showcase.html'), 'utf8');
   const stylesCatalog = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, 'dsh-svg-motion', 'presets', 'styles.json'), 'utf8'),
+    fs.readFileSync(path.join(repoRoot, 'dsh-creative-orchestrator', 'modules', 'svg-motion', 'presets', 'styles.json'), 'utf8'),
   );
   const styleIds = (stylesCatalog.styles || stylesCatalog).map((s) => s.id);
   assert.equal(styleIds.length, 26, 'expected 26 styles in styles.json');
@@ -96,7 +96,7 @@ test('R19-4: all 26 style presets map to 26 unique animation archetypes', () => 
 
 test('R19-5: all 22 transitions (13 A-M + 9 AE smooth) map to 22 unique preview variants', async () => {
   const html = fs.readFileSync(path.join(repoRoot, 'ui', 'preset-showcase.html'), 'utf8');
-  const txMod = await import('../../dsh-svg-motion/transitions.js');
+  const txMod = await import('../modules/svg-motion/transitions.js');
   const aeMod = await import('../lib/ae-smooth-transitions.js');
 
   const rawCat = txMod.TRANSITIONS || txMod.TRANSITION_CATALOG || txMod.default?.TRANSITIONS || [];

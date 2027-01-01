@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./index.js",
   "scripts": {
-    "test": "node --test --test-concurrency=4 tests/*.test.mjs",
+    "test": "node scripts/run-test-shards.mjs",
     "test:core": "node scripts/run-tests.mjs core",
     "test:e2e": "node scripts/run-tests.mjs e2e",
     "test:all": "node scripts/run-tests.mjs all",
@@ -19,7 +19,8 @@
     "lib",
     "ui",
     "assets",
-    "bin"
+    "bin",
+    "modules"
   ],
   "exports": {
     ".": "./index.js",
@@ -166,5 +167,11 @@
     "quality-gate",
     "creative-orchestrator"
   ],
-  "description": "DSH Ultimate creative orchestrator — deterministic code-driven video/audio production pipeline, quality gates, WebUI and CLI."
+  "description": "DSH Ultimate creative orchestrator — deterministic code-driven video/audio production pipeline, quality gates, WebUI and CLI. Includes builtin atomstudy (reference distillation) and svg-motion (motion skill/presets) modules; single package, single entry.",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/schemastery": ">=3.19.0 <4.0.0",
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/dsh-system-prompt": "*"
+  }
 }

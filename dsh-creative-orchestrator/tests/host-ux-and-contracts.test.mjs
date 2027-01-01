@@ -42,7 +42,8 @@ test('client.js & production-dashboard.html fix contrast and include re-diagnose
   assert.ok(clientSrc.includes('data-dsh-creative-card'))
 
   const dashSrc = await readFile(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
-  assert.ok(dashSrc.includes('select option'))
+  const styleSrc = await readFile(new URL('../ui/dsh-styles-core.css', import.meta.url), 'utf8')
+  assert.ok(styleSrc.includes('select option'))
   assert.ok(dashSrc.includes('reDiagnoseBtn'))
   assert.ok(dashSrc.includes('saveMediaRootsBtn'))
 })

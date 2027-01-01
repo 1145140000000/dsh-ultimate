@@ -132,8 +132,8 @@ test('R12: creative_studio_doctor reports honest version alignment, siblings, su
 });
 
 test('R12: SVG_Motion_AI_Workflow_Master_Skill.md was slimmed and reference file exists', () => {
-  const skillPath = path.join(ROOT, 'dsh-svg-motion', 'skill', 'SVG_Motion_AI_Workflow_Master_Skill.md');
-  const refPath = path.join(ROOT, 'dsh-svg-motion', 'skill', 'references', 'longform-and-cli-reference.md');
+  const skillPath = path.join(ROOT, 'dsh-creative-orchestrator', 'modules', 'svg-motion', 'skill', 'SVG_Motion_AI_Workflow_Master_Skill.md');
+  const refPath = path.join(ROOT, 'dsh-creative-orchestrator', 'modules', 'svg-motion', 'skill', 'references', 'longform-and-cli-reference.md');
   assert.ok(fs.existsSync(refPath), 'reference file must exist');
   const skillTxt = fs.readFileSync(skillPath, 'utf8');
   assert.ok(skillTxt.length < 20000, `expected slimmed skill < 20000 chars, got ${skillTxt.length}`);

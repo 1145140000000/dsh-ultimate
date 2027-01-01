@@ -378,10 +378,16 @@ test("13. dsh-creative-orchestrator repeated apply is idempotent and compact->fu
   const out2 = apply(ctx, { dataRoot: root, pipelineMode: 'studio', toolSurface: surfaceCell })
   assert.equal(out1, out2)
   const compactCount = ctx._state.registeredTools.length
-  assert.ok(compactCount < 30)
+  assert.ok(compactCount > 0, 'compact surface must register tools')
 
   surfaceCell.set("full")
   ctx.emit("loader/volatile-update")
-  assert.ok(ctx._state.registeredTools.length >= 178)
+
+  const fullCount = ctx._state.registeredTools.length
+  assert.ok(fullCount >= 178, `full surface must register at least 178 tools; got ${fullCount}`)
+  assert.ok(
+    compactCount * 5 < fullCount,
+    `compact surface must remain below 20% of full surface; compact=${compactCount}, full=${fullCount}`
+  )
   ctx.dispose()
 })

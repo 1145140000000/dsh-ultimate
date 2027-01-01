@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../index.js'
-import { selectAtomstudyToolsForMode } from '../../dsh-atomstudy/src/pipeline-mode.js'
+import { selectAtomstudyToolsForMode } from '../modules/atomstudy/src/pipeline-mode.js'
 
 test('guided mode is the safe default and exposes exactly nine core tools', () => {
   assert.equal(resolvePipelineMode({}), 'guided')
@@ -31,8 +31,8 @@ test('Guided apply physically registers only local GUIDED_CORE_TOOLS; no dynamic
   const ctx = { tools: { register(tool) { registered.push(tool) } }, effect(fn) { fn() }, logger: { info() {}, warn() {}, error() {} } }
   const runtime = apply(ctx, { dataRoot: root, pipelineMode: 'guided' })
   const names = registered.map(tool => tool.name)
-  assert.equal(names.length, 8) // AtomStudy's ninth core tool is registered by its owning sibling plugin.
-  assert.ok(names.every(name => GUIDED_CORE_TOOLS.includes(name)))
+  assert.equal(names.length, 11) // Merged package: 8 local guided + 1 AtomStudy guided + 2 SVG Motion guided.
+  assert.ok(names.every(name => GUIDED_CORE_TOOLS.includes(name) || name === 'svg_motion_profile' || name === 'svg_motion_plan'))
   assert.ok(!names.includes('creative_catalog_search'))
   assert.ok(!names.includes('creative_tool_describe'))
   assert.ok(!names.includes('creative_tool_invoke'))

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildDeepStudyReport, formatLayeredVideoMd } from '../../dsh-atomstudy/src/motion-deep-analysis.js'
+import { buildDeepStudyReport, formatLayeredVideoMd } from '../modules/atomstudy/src/motion-deep-analysis.js'
 import { REFERENCE_DESIGN_SOURCES } from '../lib/aesthetic-search-guide.js'
 
 test('formatLayeredVideoMd outputs selective token-saving VIDEO.md layers', () => {

@@ -8,14 +8,14 @@ import { fileURLToPath } from 'node:url';
 import {
   auditCreativeContinuityAndReadability,
   auditProductionReadinessAndSpacing,
-} from '../../dsh-svg-motion/quality-gate.js';
+} from '../modules/svg-motion/quality-gate.js';
 import { auditRenderSources } from '../lib/render-source-audit.js';
 import {
   auditFrameRgba,
   auditFrameSequenceBuffers,
   PIXEL_AUDIT_ERRORS,
 } from '../lib/frame-pixel-audit.js';
-import { buildMoodreelLedgerAndStyle } from '../../dsh-atomstudy/src/moodreel-distill.js';
+import { buildMoodreelLedgerAndStyle } from '../modules/atomstudy/src/moodreel-distill.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -72,8 +72,8 @@ function encodeRgbaPng(width, height, rgbaFn) {
   ]);
 }
 
-test('P0: dsh-svg-motion/package.json exports and files include all 4 helper modules', () => {
-  const pkgPath = path.join(ROOT, 'dsh-svg-motion', 'package.json');
+test('P0: single package ships builtin svg-motion module with all 4 helper modules', () => {
+  const pkgPath = path.join(ROOT, 'dsh-creative-orchestrator', 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
   const required = [
     'distill.js',
@@ -82,17 +82,11 @@ test('P0: dsh-svg-motion/package.json exports and files include all 4 helper mod
     'semantic-motion-mapper.js',
   ];
   for (const mod of required) {
-    const diskPath = path.join(ROOT, 'dsh-svg-motion', mod);
+    const diskPath = path.join(ROOT, 'dsh-creative-orchestrator', 'modules', 'svg-motion', mod);
     assert.ok(fs.existsSync(diskPath), `${mod} must exist on disk`);
     assert.ok(
-      Array.isArray(pkg.files) && pkg.files.includes(mod),
-      `package.json files must include ${mod}`,
-    );
-    const exportKey = `./${mod}`;
-    assert.equal(
-      pkg.exports?.[exportKey],
-      exportKey,
-      `package.json exports must map ${exportKey}`,
+      Array.isArray(pkg.files) && pkg.files.includes('modules'),
+      'package.json files must include modules (builtin atomstudy/svg-motion)',
     );
   }
 });

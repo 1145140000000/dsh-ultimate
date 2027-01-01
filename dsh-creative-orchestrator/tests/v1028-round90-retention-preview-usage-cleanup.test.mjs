@@ -7,6 +7,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r90-'))
@@ -111,11 +112,11 @@ await t('adapter + webui + dashboard wiring, mirrors identical', async () => {
   assert.equal(cleanup.ok, true); assert.equal(cleanup.removedCount, 0)
   for (const action of ['history-backup-retention-preview', 'history-backup-usage', 'history-cleanup-corrupt-backups']) {
     assert.ok(server.includes(`action === '${action}'`), action)
-    assert.ok(html.includes(`action: '${action}'`), action)
+    assert.ok(core.includes(`action: '${action}'`), action)
   }
   for (const marker of ['data-render-history-retention-preview', 'data-render-history-backup-usage',
     'data-render-history-cleanup-corrupt', '预览保留策略', '清理损坏备份', '备份占用']) {
-    assert.ok(html.includes(marker), marker)
+    assert.ok(core.includes(marker), marker)
   }
   assert.equal(html, htmlB)
 })

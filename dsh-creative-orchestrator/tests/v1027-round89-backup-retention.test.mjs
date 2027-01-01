@@ -7,6 +7,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r89-'))
@@ -90,11 +91,11 @@ await t('adapter + webui + dashboard wiring, mirrors identical', async () => {
   assert.equal(del.ok, true)
   for (const action of ['history-backup-now', 'history-delete-backup', 'history-backup-retention']) {
     assert.ok(server.includes(`action === '${action}'`), action)
-    assert.ok(html.includes(`action: '${action}'`), action)
+    assert.ok(core.includes(`action: '${action}'`), action)
   }
   for (const marker of ['data-render-history-backup-now', 'data-render-history-backup-delete',
     'data-render-history-retention-count', 'data-render-history-retention-days', '立即备份', '删除备份', '保存保留策略']) {
-    assert.ok(html.includes(marker), marker)
+    assert.ok(core.includes(marker), marker)
   }
   assert.equal(html, htmlB)
 })
