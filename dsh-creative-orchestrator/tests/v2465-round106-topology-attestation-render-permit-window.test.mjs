@@ -16,6 +16,7 @@ import { createRenderJobHistory, formatQuotaAlertReadReceiptExport,
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const sha = (buf) => createHash('sha256').update(buf).digest('hex')
 
@@ -239,9 +240,9 @@ await t('receipt window comparison: current vs previous, delta, trend, loud sizi
 })
 
 await t('wiring: dashboard compare window, mirrors byte-identical', async () => {
-  assert.ok(html.includes('crossWindowComparison'))
-  assert.ok(html.includes('时间窗对比'))
-  assert.ok(html.includes('compareWindowMs'))
+  assert.ok(core.includes('crossWindowComparison'))
+  assert.ok(core.includes('时间窗对比'))
+  assert.ok(core.includes('compareWindowMs'))
   assert.equal(html, htmlB)
 })
 

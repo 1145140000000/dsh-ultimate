@@ -17,6 +17,7 @@ import { createRenderJobHistory, normalizeBackupRetention,
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const sha = (buf) => createHash('sha256').update(buf).digest('hex')
@@ -262,14 +263,14 @@ await t('rolling windows and width persist in retention policy', async () => {
 })
 
 await t('wiring: dashboard rolling inputs, thumbnail preview, mirrors', async () => {
-  assert.ok(html.includes('data-render-history-retention-rolling-windows'))
-  assert.ok(html.includes('data-render-history-retention-rolling-window-days'))
-  assert.ok(html.includes('quotaAlertRollingWindows'))
-  assert.ok(html.includes('quotaAlertRollingWindowMs'))
-  assert.ok(html.includes('滚动:保留策略'))
-  assert.ok(html.includes('data-render-history-thumbnail'))
-  assert.ok(html.includes('thumbnailAvailable'))
-  assert.ok(html.includes('首帧预览'))
+  assert.ok(core.includes('data-render-history-retention-rolling-windows'))
+  assert.ok(core.includes('data-render-history-retention-rolling-window-days'))
+  assert.ok(core.includes('quotaAlertRollingWindows'))
+  assert.ok(core.includes('quotaAlertRollingWindowMs'))
+  assert.ok(core.includes('滚动:保留策略'))
+  assert.ok(core.includes('data-render-history-thumbnail'))
+  assert.ok(core.includes('thumbnailAvailable'))
+  assert.ok(core.includes('首帧预览'))
   assert.ok(server.includes('quotaAlertRollingWindows'))
   assert.ok(server.includes('quotaAlertRollingWindowMs'))
   assert.equal(html, htmlB)

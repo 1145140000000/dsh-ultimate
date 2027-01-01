@@ -17,6 +17,7 @@ import { createRenderJobHistory, normalizeBackupRetention,
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const sha = (buf) => createHash('sha256').update(buf).digest('hex')
@@ -255,10 +256,10 @@ await t('rolling loud threshold persists in retention policy', async () => {
 })
 
 await t('wiring: dashboard loud inputs, webui thumbnail gate, mirrors', async () => {
-  assert.ok(html.includes('data-render-history-retention-rolling-loud-threshold'))
-  assert.ok(html.includes('data-render-history-retention-rolling-loud-consecutive'))
-  assert.ok(html.includes('quotaAlertRollingLoudThreshold'))
-  assert.ok(html.includes('阈值线:保留策略'))
+  assert.ok(core.includes('data-render-history-retention-rolling-loud-threshold'))
+  assert.ok(core.includes('data-render-history-retention-rolling-loud-consecutive'))
+  assert.ok(core.includes('quotaAlertRollingLoudThreshold'))
+  assert.ok(core.includes('阈值线:保留策略'))
   assert.ok(server.includes('quotaAlertRollingLoudThreshold'))
   assert.ok(server.includes("adapter.thumbnail(String(parsed.jobId || ''), { allowDirtyTopology:"))
   assert.equal(html, htmlB)

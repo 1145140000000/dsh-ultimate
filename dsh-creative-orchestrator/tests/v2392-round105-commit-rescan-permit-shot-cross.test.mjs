@@ -20,6 +20,7 @@ import { createRenderJobHistory, formatQuotaAlertReadReceiptExport,
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const sha = (buf) => createHash('sha256').update(buf).digest('hex')
 
@@ -219,8 +220,8 @@ await t('receipt cross summary: matrix, totals, loud cells, export+list', async 
 })
 
 await t('wiring: dashboard cross summary, mirrors byte-identical', async () => {
-  assert.ok(html.includes('crossSummary'))
-  assert.ok(html.includes('交叉汇总'))
+  assert.ok(core.includes('crossSummary'))
+  assert.ok(core.includes('交叉汇总'))
   assert.equal(html, htmlB)
 })
 

@@ -14,6 +14,7 @@ import { createRenderJobHistory, normalizeBackupRetention,
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const DAY = 86400000
@@ -258,7 +259,7 @@ await t('tier lines persist through history list/export; wiring', async () => {
     'data-render-history-retention-rolling-narrow-max-days',
     'quotaAlertRollingLoudThresholdNarrow',
     'quotaAlertRollingNarrowWindowMaxMs']) {
-    assert.ok(html.includes(needle), 'dashboard ' + needle)
+    assert.ok(core.includes(needle), 'dashboard ' + needle)
   }
   for (const needle of ['history-thumbnail-batch-preview',
     'rollingLoudThresholdNarrow', 'rollingNarrowWindowMaxMs',

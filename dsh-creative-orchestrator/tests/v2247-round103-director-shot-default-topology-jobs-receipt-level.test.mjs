@@ -16,6 +16,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 
@@ -180,9 +181,9 @@ await t('receipt history list stacks cleared class + level', async () => {
 await t('wiring: webui action + dashboard markers, mirrors identical', async () => {
   assert.ok(server.includes("history-job-topology-audit"))
   assert.ok(server.includes('highestClearedLevels: parsed.highestClearedLevels'))
-  assert.ok(html.includes('data-render-history-quota-alert-read-receipt-level-filter'))
-  assert.ok(html.includes('data-render-history-job-topology-audit'))
-  assert.ok(html.includes('highestClearedLevels: alertReadReceiptLevelSel.value'))
+  assert.ok(core.includes('data-render-history-quota-alert-read-receipt-level-filter'))
+  assert.ok(core.includes('data-render-history-job-topology-audit'))
+  assert.ok(core.includes('highestClearedLevels: alertReadReceiptLevelSel.value'))
   assert.equal(html, htmlB)
 })
 

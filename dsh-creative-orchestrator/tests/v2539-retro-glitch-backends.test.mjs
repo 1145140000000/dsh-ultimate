@@ -22,6 +22,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
 const dashA = path.join(rootDir, 'dsh-creative-orchestrator/ui/production-dashboard.html')
 const dashB = path.join(rootDir, 'ui/production-dashboard.html')
+import { assertDecodedPanelTemplate, loadDataShardRuntime, getDataShardFunction } from './helpers/source-adapters.mjs'
 
 const W = 200; const H = 300
 function ellipseMask() {
@@ -41,7 +42,7 @@ function inkPixels(data) {
 }
 
 let passed = 0
-function t(name, fn) { fn(); passed += 1; console.log('[PASS] ' + name) }
+function t(name, fn) { const r = fn(); if (r && typeof r.then === 'function') return r.then(() => { passed += 1; console.log('[PASS] ' + name) }); passed += 1; console.log('[PASS] ' + name) }
 
 t('char morph: targets sampled inside silhouette, capped', () => {
   const targets = sampleSilhouetteTargets(ellipseMask(), W, H, { step: 6, maxPoints: 300 })
@@ -161,7 +162,7 @@ t('snapshots: renderer tier, honest not_evaluated', () => {
   assert.equal(buildDatamoshGlitchSnapshot({ amount: 0.99 }).status, 'warn')
 })
 
-t('dashboard: four panels present, mirrors byte-identical, render fns work', () => {
+await t('dashboard: four panels present, mirrors byte-identical, render fns work', async () => {
   const a = fs.readFileSync(dashA, 'utf8')
   const b = fs.readFileSync(dashB, 'utf8')
   assert.equal(a, b, 'dashboard mirrors byte-identical')
@@ -171,10 +172,8 @@ t('dashboard: four panels present, mirrors byte-identical, render fns work', () 
     ['asciiRenderPanel', 'renderAsciiRenderPanel'],
     ['datamoshGlitchPanel', 'renderDatamoshGlitchPanel'],
   ]
-  for (const [id, fn] of panels) {
-    assert.ok(a.includes('id="' + id + '"'), id)
-    assert.ok(a.includes('window.' + fn), fn)
-  }
+  const uiDir = path.join(rootDir, 'dsh-creative-orchestrator/ui')
+  for (const [id] of panels) await assertDecodedPanelTemplate(id, { uiDir })
   // Execute the four panel scripts against a mock DOM.
   const ids = []
   for (const [id] of panels) {
@@ -189,21 +188,15 @@ t('dashboard: four panels present, mirrors byte-identical, render fns work', () 
     replaceChildren(...n) { this.children = [...n] },
   })
   const map = new Map(ids.map((id) => [id, makeEl('div', id)]))
-  const sandbox = {
-    document: {
-      getElementById: (id) => map.get(id) || null,
-      createElement: (tag) => makeEl(tag),
-    },
-    window: {},
-    console,
+  const mockDoc = {
+    getElementById: (id) => map.get(id) || null,
+    createElement: (tag) => makeEl(tag),
   }
-  for (const [, fn] of panels) {
-    const start = a.indexOf('window.' + fn)
-    assert.ok(start > 0, fn + ' script')
-    const scriptStart = a.lastIndexOf('<script>', start)
-    const scriptEnd = a.indexOf('</script>', start)
-    vm.runInNewContext(a.slice(scriptStart + 8, scriptEnd), sandbox)
-    const result = sandbox.window[fn]({
+  // All four renderers live in data-shard-4 (verified); index maps only charParticleMorphPanel.
+  const runtime = loadDataShardRuntime({ shardId: 4, shardPath: 'ui/dsh-data-shard-4.js', root: path.join(rootDir, 'dsh-creative-orchestrator'), createSandbox: () => ({ document: mockDoc, window: {}, console }), filename: 'dsh-data-shard-4.js' })
+  for (const [id, fn] of panels) {
+    const render = getDataShardFunction(runtime, { panelId: id, functionName: fn })
+    const result = render({
       status: 'pass',
       cards: [{ label: 'x', value: '1' }],
       warnings: [{ code: 'W', message: 'm' }],

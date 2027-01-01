@@ -15,6 +15,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 
@@ -223,8 +224,8 @@ await t('mark-read persists highestRemainingLevel; list stacks remaining filter'
 await t('wiring: webui remainingLevels/scanArtifactDir + dashboard markers, mirrors', async () => {
   assert.ok(server.includes('remainingLevels: parsed.remainingLevels'))
   assert.ok(server.includes('scanArtifactDir: parsed.scanArtifactDir'))
-  assert.ok(html.includes('data-render-history-quota-alert-read-receipt-remaining-filter'))
-  assert.ok(html.includes('remainingLevels: alertReadReceiptRemainingSel.value'))
+  assert.ok(core.includes('data-render-history-quota-alert-read-receipt-remaining-filter'))
+  assert.ok(core.includes('remainingLevels: alertReadReceiptRemainingSel.value'))
   assert.equal(html, htmlB)
 })
 

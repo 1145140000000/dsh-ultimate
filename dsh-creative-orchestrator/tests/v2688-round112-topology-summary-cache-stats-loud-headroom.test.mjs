@@ -12,6 +12,7 @@ import { createRenderJobHistory, rollingQuotaAlertReceiptCrossTrend }
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const DAY = 86400000
@@ -138,7 +139,7 @@ await t('dashboard and webui wiring, mirrors identical', async () => {
     'history-thumbnail-cache-stats', 'history-thumbnail-cache-clear',
     'loudThresholdTier', 'minLoudHeadroom',
     'windowsToThresholdAlert']) {
-    assert.ok(html.includes(marker), marker)
+    assert.ok(core.includes(marker), marker)
   }
   assert.ok(server.includes("'history-thumbnail-cache-stats'"))
   assert.ok(server.includes("'history-thumbnail-cache-clear'"))

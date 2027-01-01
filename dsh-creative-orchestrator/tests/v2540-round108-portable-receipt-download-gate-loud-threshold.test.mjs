@@ -15,6 +15,7 @@ import { formatQuotaAlertReadReceiptExport,
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const sha = (buf) => createHash('sha256').update(buf).digest('hex')
@@ -215,9 +216,9 @@ await t('rolling loud threshold line marks consecutive over-threshold', async ()
 })
 
 await t('wiring: dashboard threshold line, webui gate, mirrors identical', async () => {
-  assert.ok(html.includes('loud 阈值线'))
-  assert.ok(html.includes('rollingLoudThreshold'))
-  assert.ok(html.includes('连续超线告警'))
+  assert.ok(core.includes('loud 阈值线'))
+  assert.ok(core.includes('rollingLoudThreshold'))
+  assert.ok(core.includes('连续超线告警'))
   assert.ok(server.includes('allowDirtyTopology'))
   assert.ok(server.includes('result_distribution_denied'))
   assert.ok(server.includes('rollingLoudThreshold'))
