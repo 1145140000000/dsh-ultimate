@@ -1,10 +1,18 @@
 // panel-theme-dark: dashboard 新面板统一深色主题，无白底残留。
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
+// 读取主 HTML 并拼接外链样式层全文（零削弱断言，Gemini ae12/ae15 patch）
 const html = readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
-const style = html.slice(0, html.indexOf('</style>'))
+const extCss = ['dsh-styles-core.css', 'dsh-styles-panels.css']
+  .map(name => {
+    const url = new URL(`../ui/${name}`, import.meta.url)
+    return existsSync(url) ? readFileSync(url, 'utf8') : ''
+  })
+  .join('\n')
+const combined = `${html}\n<style data-external="dsh-styles-core+panels.css">\n${extCss}\n</style>`
+const style = combined
 
 test('no white/light template panel backgrounds remain', () => {
   assert.equal((style.match(/background(?:-color)?:\s*#(?:ffffff|fafafa|f7f7f7|f5f5f5|fff)\b/gi) || []).length, 0)

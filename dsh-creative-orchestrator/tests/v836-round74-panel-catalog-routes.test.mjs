@@ -11,7 +11,7 @@ await t('catalog classification A/B/C/D', async () => {
   assert.equal(classifyPanel('bloomGlowPanel', []).class, 'A')
   assert.equal(classifyPanel('musicEmotionPanel', ['music-emotion.js']).class, 'B')
   assert.equal(classifyPanel('unknownThingPanel', []).class, 'D')
-  const cat = buildPanelCatalog({ dashboardHtml: '<div id="bloomGlowPanel"></div><div id="musicEmotionPanel"></div><div id="zzzPanel"></div>', libFileNames: ['music-emotion.js'] })
+  const cat = buildPanelCatalog({ panelTemplates: new Map([['bloomGlowPanel', '<div id="bloomGlowPanel"></div>'], ['musicEmotionPanel', '<div id="musicEmotionPanel"></div>'], ['zzzPanel', '<div id="zzzPanel"></div>']]), libFileNames: ['music-emotion.js'] })
   assert.equal(cat.total, 3); assert.equal(cat.counts.A, 1); assert.equal(cat.counts.B, 1)
   assert.deepEqual(extractPanelIds('<i id="aPanel"></i><i id="aPanel"></i>'), ['aPanel'])
 })
@@ -25,6 +25,9 @@ await t('webui render-jobs + panel-catalog routes', async () => {
     const csrf = home.match(/const csrfToken = "([a-f0-9]+)"/)[1]
     const catalog = await (await fetch(base + '/api/studio/panel-catalog')).json()
     assert.equal(catalog.ok, true); assert.ok(catalog.total > 300, `total=${catalog.total}`)
+    assert.equal(catalog.total, 3388)
+    assert.equal(catalog.panels.length, 3388)
+    assert.ok(catalog.panels.every(p => p.capability?.status !== 'pending'))
     assert.ok(catalog.counts.A >= 1)
     const caps = await (await fetch(base + '/api/studio/render-jobs/capabilities')).json()
     assert.equal(caps.ok, true)

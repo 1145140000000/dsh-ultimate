@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { apply } from '../index.js'
+import { request as httpRequest } from 'node:http'
 
 test('creative-orchestrator starts Web UI on startup, logs port to terminal logger, serves studio HTML/API and disposes cleanly', async t => {
   const root = await mkdtemp(join(tmpdir(), 'dsh-webui-'))
@@ -34,6 +35,173 @@ test('creative-orchestrator starts Web UI on startup, logs port to terminal logg
   assert.match(status.url, /^http:\/\/127\.0\.0\.1:\d+\/$/)
   assert.ok(logs.some(line => line.includes('Web UI listening on') && line.includes(String(status.port))))
 
+const staticAssets = [
+  ['dsh-styles-core.css', 'text/css; charset=utf-8'],
+  ['dsh-styles-panels.css', 'text/css; charset=utf-8'],
+  ['dsh-core.js', 'application/javascript; charset=utf-8'],
+  ['dsh-panels.js', 'application/javascript; charset=utf-8'],
+  ['dsh-panel-index.js', 'application/javascript; charset=utf-8'],
+  ...Array.from(
+    { length: 8 },
+    (_, i) => [
+      `dsh-panel-shard-${i}.js`,
+      'application/javascript; charset=utf-8',
+    ]
+  ),
+  ['dsh-data-index.js', 'application/javascript; charset=utf-8'],
+  ...Array.from(
+    { length: 8 },
+    (_, i) => [
+      `dsh-data-shard-${i}.js`,
+      'application/javascript; charset=utf-8',
+    ]
+  ),
+]
+
+assert.equal(staticAssets.length, 22)
+
+for (const [file, expectedMime] of staticAssets) {
+  const url = new URL(file, status.url).href
+
+  const getResponse = await fetch(url)
+  assert.equal(getResponse.status, 200, `GET ${file}`)
+  assert.equal(
+    getResponse.headers.get('content-type'),
+    expectedMime,
+    `GET MIME ${file}`
+  )
+  assert.equal(
+    getResponse.headers.get('x-content-type-options'),
+    'nosniff',
+    `GET nosniff ${file}`
+  )
+
+  const headResponse = await fetch(url, { method: 'HEAD' })
+  assert.equal(headResponse.status, 200, `HEAD ${file}`)
+  assert.equal(
+    headResponse.headers.get('content-type'),
+    expectedMime,
+    `HEAD MIME ${file}`
+  )
+  assert.equal(
+    headResponse.headers.get('x-content-type-options'),
+    'nosniff',
+    `HEAD nosniff ${file}`
+  )
+}
+
+const missingStaticAssets = [
+  'dsh-static-data.js',
+  'dsh-styles.css',
+  'dsh-panel-templates.js',
+  'dsh-panel-shard-8.js',
+  'dsh-data-shard-8.js',
+]
+
+for (const file of missingStaticAssets) {
+  const response = await fetch(new URL(file, status.url))
+  assert.equal(response.status, 404, `GET retired ${file}`)
+  assert.match(
+    response.headers.get('content-type') || '',
+    /application\/json/i,
+    `404 JSON MIME ${file}`
+  )
+  assert.deepEqual(
+    await response.json(),
+    { ok: false, error: 'static asset not found' },
+    `404 JSON body ${file}`
+  )
+}
+
+// 编码斜杠，避免 URL 构造器在请求发出前先规范化 ../。
+const traversalResponse = await fetch(
+  new URL('/%2e%2e%2fdsh-core.js', status.url)
+)
+assert.equal(traversalResponse.status, 404, 'encoded traversal')
+assert.match(
+  traversalResponse.headers.get('content-type') || '',
+  /application\/json/i,
+  'encoded traversal JSON MIME'
+)
+// GPT r14-1: encoded traversal unified to the static-asset 404 body.
+assert.deepEqual(
+  await traversalResponse.json(),
+  { ok: false, error: 'static asset not found' },
+  'encoded traversal JSON body'
+)
+
+const staticTraversalPaths = [
+  '/%2e%2e%2fdsh-core.js',
+  '/%2e%2e/dsh-core.js',
+  '/ui%2fstatic%2fdsh-core.js',
+  '/ui/static/%2e%2e/dsh-core.js',
+  '/%252e%252e%252fdsh-core.js',
+];
+
+// Adaptation (merge-time): fetch/URL normalizes '/%2e%2e/dsh-core.js' to
+// '/dsh-core.js' before sending (legit 200), so GPT's paths must go over
+// raw HTTP to reach the server encoded as written.
+async function rawGet(path) {
+  const base = new URL(status.url);
+  return await new Promise((resolvePromise, reject) => {
+    const req = httpRequest(
+      { hostname: base.hostname, port: base.port, path, method: 'GET' },
+      (res) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => resolvePromise({
+          status: res.statusCode,
+          json: async () => JSON.parse(Buffer.concat(chunks).toString('utf8')),
+        }));
+      },
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+for (const path of staticTraversalPaths) {
+  const response = await rawGet(path);
+
+  assert.equal(response.status, 404, path);
+  assert.deepEqual(await response.json(), {
+    ok: false,
+    error: 'static asset not found',
+  });
+}
+
+const ordinaryUnknownPaths = [
+  '/api/definitely-not-a-real-route',
+  '/definitely-not-a-real-page',
+];
+
+for (const path of ordinaryUnknownPaths) {
+  const response = await fetch(new URL(path, status.url));
+
+  assert.equal(response.status, 404, path);
+  assert.deepEqual(await response.json(), {
+    ok: false,
+    error: 'not found',
+  });
+}
+
+// GPT r14 schemastery guard B: production sources must not reference the
+// test-only stub URL (normal schemastery import stays allowed).
+for (const file of [
+  'modules/atomstudy/index.js',
+  'modules/svg-motion/index.js',
+]) {
+  // Adaptation (merge-time): this file imports async readFile only and
+  // has no ORCH_ROOT; resolve relative to the test file instead.
+  const source = await readFile(resolve(import.meta.dirname, '..', file), 'utf8');
+
+  assert.doesNotMatch(
+    source,
+    /mock-schemastery:\/\//,
+    `${file} must not reference the test-only Schemastery stub`,
+  );
+}
+
   const toolResult = await registeredTools.get('creative_webui_status').execute({})
   assert.equal(toolResult.port, status.port)
   assert.equal(toolResult.settingsSectionId, 'creative-studio')
@@ -53,8 +221,27 @@ test('creative-orchestrator starts Web UI on startup, logs port to terminal logg
   assert.equal(boardRes.status, 200)
 
   // Verify host connection bridge routes for Settings match deepseek-harness Connection.fetch.register contract
-  assert.equal(registeredRoutes.length, 8)
-  assert.ok(registeredRoutes.some(r => r.path === '/api/dsh-creative-orchestrator/update'))
+  const routeKey = route =>
+    `${[...(route.methods || [])].map(m => String(m).toUpperCase()).sort().join(',')} ${route.path}`
+  const routeKeys = registeredRoutes.map(routeKey)
+  assert.equal(
+    new Set(routeKeys).size,
+    routeKeys.length,
+    'duplicate route registrations detected'
+  )
+  const requiredRoutes = [
+    '/api/dsh-creative-orchestrator/update',
+    '/api/dsh-creative-orchestrator/webui',
+    '/api/dsh-creative-orchestrator/asset',
+    '/api/dsh-creative-orchestrator/studio',
+    '/api/dsh-creative-orchestrator/studio-api',
+  ]
+  for (const route of requiredRoutes) {
+    assert.ok(
+      registeredRoutes.some(r => r.path === route),
+      `required route missing: ${route}`
+    )
+  }
   for (const r of registeredRoutes) {
     assert.ok(r.path.startsWith('/api/'), `route path must start with /api/: ${r.path}`)
     assert.ok(Array.isArray(r.methods) && r.methods.length > 0, `route must declare methods: ${r.path}`)

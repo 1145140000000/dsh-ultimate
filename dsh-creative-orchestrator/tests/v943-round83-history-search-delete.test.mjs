@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { extractOrderedSourceRange } from './helpers/source-adapters.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -7,6 +8,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r83-'))
@@ -74,13 +76,13 @@ await t('webui: q param + delete-history/clear-history actions', async () => {
 })
 await t('dashboard: search/state/clear/delete wired, mirrors identical, no innerHTML in block', async () => {
   assert.equal(html, htmlB)
-  assert.match(html, /data-render-history-search/)
-  assert.match(html, /data-render-history-state/)
-  assert.match(html, /data-render-history-clear/)
-  assert.match(html, /data-render-history-delete/)
-  assert.match(html, /delete-history/)
-  assert.match(html, /clear-history/)
-  const block = html.slice(html.indexOf('function wireRenderHistory'), html.indexOf('function init()'))
+  assert.match(core, /data-render-history-search/)
+  assert.match(core, /data-render-history-state/)
+  assert.match(core, /data-render-history-clear/)
+  assert.match(core, /data-render-history-delete/)
+  assert.match(core, /delete-history/)
+  assert.match(core, /clear-history/)
+  const block = extractOrderedSourceRange(core, 'function wireRenderHistory', 'function init()', 'render history block')
   assert.equal(block.includes('innerHTML'), false)
 })
 console.log(`v943 round83: ${n} passed`)

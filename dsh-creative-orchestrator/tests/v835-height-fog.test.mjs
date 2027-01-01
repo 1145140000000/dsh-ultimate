@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import vm from 'node:vm'
+import { readCssSource, extractOrderedCssRange, locateCssMarkersAcrossFiles, loadDataShardRuntime, getDataShardFunction, loadCoreModuleRuntime } from './helpers/source-adapters.mjs'
 import { fileURLToPath } from 'node:url'
 
 import {
@@ -17,6 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
 const dashA = path.join(rootDir, 'dsh-creative-orchestrator/ui/production-dashboard.html')
 const dashB = path.join(rootDir, 'ui/production-dashboard.html')
+const orchRoot = path.join(rootDir, 'dsh-creative-orchestrator')
 
 function createMockElement(tag, id = '') {
   return {
@@ -87,34 +88,24 @@ function run() {
     const htmlA = fs.readFileSync(dashA, 'utf8')
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB)
-    const cssIdx = htmlA.indexOf('/* v3.0.499 ')
-    const prevCssIdx = htmlA.indexOf('/* v3.0.498 ')
-    assert.ok(cssIdx !== -1 && prevCssIdx !== -1 && cssIdx < prevCssIdx, 'CSS marker order')
-    const css = htmlA.slice(cssIdx, prevCssIdx)
+    const cssSource = readCssSource('ui/dsh-styles-panels.css', { root: orchRoot })
+    const css = extractOrderedCssRange(cssSource, { startMarker: '/* v3.0.499 ', endMarker: '/* v3.0.498 ', label: 'v835-height-fog.test.mjs CSS' })
     assert.ok(css.includes('var(--surface-solid)') && css.includes('var(--ink)') && css.includes('var(--ink2)') && !css.includes('#ffffff'))
     assert.ok(!css.includes('linear-gradient'))
-    const p = htmlA.indexOf('id="heightFogDensityPanel"')
-    const prev = htmlA.indexOf('id="snowAccumPanel"')
-    assert.ok(p !== -1 && prev !== -1 && p < prev, 'panel order')
-    const anchor = htmlA.indexOf("document.getElementById('heightFogDensityPanel')")
-    assert.ok(anchor !== -1)
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const body = htmlA.slice(scriptStart, scriptEnd)
+    const coreSource = fs.readFileSync(path.join(orchRoot, 'ui/dsh-core.js'), 'utf8')
+    const moduleStart = coreSource.indexOf('/* --- Core module #100 (')
+    const nextModule = coreSource.indexOf('/* --- Core module #101 (', moduleStart)
+    const body = coreSource.slice(moduleStart, nextModule)
+    assert.ok(body.includes("document.getElementById('heightFogDensityPanel')"))
     assert.ok(!body.includes('innerHTML'))
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.)/.test(body))
   })
 
   t('mock DOM smoke test', () => {
-    const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('heightFogDensityPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
+    const coreSource = fs.readFileSync(path.join(orchRoot, 'ui/dsh-core.js'), 'utf8')
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadCoreModuleRuntime({ source: coreSource, moduleNumber: 100, createSandbox: () => ({ document: mockDoc, window: {} }), filename: 'dsh-core-module-100.js' })
+    const sandbox = { window: runtime.window }
     assert.equal(typeof sandbox.window.renderHeightFogDensityPanel, 'function')
     const snap = buildHeightFogSnapshot({ fogSkyMatchError: 0.9, fogDensity: 0.95 })
     const res = sandbox.window.renderHeightFogDensityPanel(snap)

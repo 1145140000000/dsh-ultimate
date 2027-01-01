@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { buildPanelCatalog, classifyPanel, COMPUTE_EXCLUDED_PANELS } from '../lib/panel-catalog.js'
+import { buildPanelCatalog, classifyPanel, COMPUTE_EXCLUDED_PANELS, resolvePanelCatalogCapabilities } from '../lib/panel-catalog.js'
+import { loadAllPanelTemplates } from '../lib/panel-template-loader.js'
 import { createPanelComputeExecutor, resolveComputeEntry, computeOverrideFor } from '../lib/panel-compute-registry.js'
 import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 import { startCreativeWebUiServer } from '../lib/webui-server.js'
@@ -10,8 +11,15 @@ import { startCreativeWebUiServer } from '../lib/webui-server.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const libs = fs.readdirSync(new URL('../lib', import.meta.url)).filter((f) => f.endsWith('.js'))
-const cat = buildPanelCatalog({ dashboardHtml: html, libFileNames: libs })
+const panelTemplates = await loadAllPanelTemplates({ uiDir: new URL('../ui', import.meta.url).pathname })
+const catalogExecutor = createPanelComputeExecutor()
+const catalogAdapter = createPanelExecutionAdapter({
+  computeExecutor: catalogExecutor,
+})
+const cat = buildPanelCatalog({ dashboardHtml: html, panelTemplates, libFileNames: libs })
+await resolvePanelCatalogCapabilities(cat, catalogAdapter)
 
 await t('catalog: C panels carry compute contract, excluded panel loud', async () => {
   const c = classifyPanel('acesOcioPanel', libs)
@@ -26,6 +34,8 @@ await t('catalog: C panels carry compute contract, excluded panel loud', async (
   assert.equal(cat.executable, cat.counts.A + cat.executionCounts.compute)
   assert.equal(cat.computeWired.length, cat.executionCounts.compute)
   assert.ok(cat.executionCounts.compute >= cat.counts.B + cat.counts.C - 1)
+  assert.ok(cat.panels.filter(p => p.candidateExecution === 'compute').every(p => p.capability.status !== 'pending'), 'catalog must resolve all compute candidates before serving')
+  assert.ok(cat.computeWired.every(p => p.capability.status === 'available' && Boolean(p.entry)))
 })
 
 await t('overrides: facsAu + taxonomyFlow adapt non-object entries', async () => {
@@ -52,7 +62,14 @@ await t('all compute-wired panels (B+C) execute mechanistically', async () => {
     if (!r.ok || !r.result || typeof r.result !== 'object' || !r.entry) fails.push(`${p.panelId} (${p.class}/${p.module}): ${r.error || 'bad result'}`)
   }
   assert.deepEqual(fails, [])
-  const cSample = cat.computeWired.find((p) => p.class === 'C')
+  // GPT r59/r61 B-class patch: fixed related sample by panelId in cat.panels.
+  const cSample = cat.panels.find(
+    p => p.panelId === 'acesOcioPanel'
+  )
+  assert.ok(cSample, 'acesOcioPanel must be present in the catalog')
+  assert.equal(cSample.class, 'C')
+  assert.equal(cSample.match, 'related')
+  assert.equal(cSample.module, 'lib/aces-ocio-hdr-master.js')
   const d = await executor.describe(cSample.panelId)
   assert.equal(d.ok, true)
   assert.equal(d.match, 'related')
@@ -71,9 +88,9 @@ await t('adapter: C panel submitAsync routes to compute by default', async () =>
 })
 
 await t('dashboard: generic compute submit buttons, no innerHTML, mirrored', async () => {
-  assert.match(html, /data-panel-compute-submit/)
-  assert.match(html, /\/api\/studio\/panel-catalog/)
-  assert.match(html, /operation: 'compute'/)
+  assert.match(core, /data-panel-compute-submit/)
+  assert.match(core, /\/api\/studio\/panel-catalog/)
+  assert.match(core, /operation: 'compute'/)
   const block = html.slice(html.indexOf('Round 76: generic compute submit'))
   assert.equal(/\.innerHTML\s*=/.test(block), false)
   const mirror = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
@@ -86,11 +103,17 @@ await t('webui: C panel compute submit + catalog executable counts', async () =>
   try {
     const base = srv.url.replace(/\/$/, '')
     const home = await (await fetch(base + '/')).text()
-    assert.match(home, /data-panel-compute-submit/)
+    assert.match(home, /dsh-core\.js/)
+    assert.match(core, /data-panel-compute-submit/)
     const csrf = home.match(/const csrfToken = "([a-f0-9]+)"/)[1]
     const catalog = await (await fetch(base + '/api/studio/panel-catalog')).json()
     assert.equal(catalog.executable, catalog.counts.A + catalog.executionCounts.compute)
     assert.ok(catalog.computeWired.some((p) => p.class === 'C'))
+    assert.equal(catalog.total, 3388)
+    assert.equal(catalog.panels.length, 3388)
+    assert.equal(new Set(catalog.panels.map(p => p.panelId)).size, 3388)
+    assert.ok(catalog.computeWired.every(p => p.capability?.status === 'available' && p.capability.entry))
+    assert.ok(catalog.panels.every(p => p.capability?.status !== 'pending'))
     const subRes = await fetch(base + '/api/studio/render-jobs', {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-dsh-csrf-token': csrf },
       body: JSON.stringify({ panelId: 'acesOcioPanel', operation: 'compute', parameters: {} }),

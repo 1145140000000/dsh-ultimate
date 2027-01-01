@@ -7,6 +7,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r81-'))
@@ -63,10 +64,10 @@ await t('webui: download/open routes stream with disposition', async () => {
 })
 
 await t('dashboard: download/open links + reset button, mirrors identical', async () => {
-  assert.match(html, /data-panel-render-download/)
-  assert.match(html, /data-panel-render-open/)
-  assert.match(html, /data-panel-form-reset/)
-  assert.match(html, /op: 'clear'/)
+  assert.match(core, /data-panel-render-download/)
+  assert.match(core, /data-panel-render-open/)
+  assert.match(core, /data-panel-form-reset/)
+  assert.match(core, /op: 'clear'/)
   assert.equal(html, htmlB)
 })
 

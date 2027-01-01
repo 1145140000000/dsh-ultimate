@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { buildPanelCatalog, classifyPanel } from '../lib/panel-catalog.js'
+import { buildPanelCatalog, classifyPanel, resolvePanelCatalogCapabilities } from '../lib/panel-catalog.js'
+import { loadAllPanelTemplates } from '../lib/panel-template-loader.js'
 import { createPanelComputeExecutor, resolveComputeEntry, PANEL_COMPUTE_ENTRY_OVERRIDES } from '../lib/panel-compute-registry.js'
 import { createRenderJobHistory } from '../lib/render-job-history.js'
 import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
@@ -35,7 +36,9 @@ await t('entry resolution priority + overrides', async () => {
 await t('all class-B panels execute mechanistically (real dashboard + lib)', async () => {
   const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
   const libs = fs.readdirSync(new URL('../lib', import.meta.url)).filter((f) => f.endsWith('.js'))
-  const cat = buildPanelCatalog({ dashboardHtml: html, libFileNames: libs })
+  const panelTemplates = await loadAllPanelTemplates({ uiDir: new URL('../ui', import.meta.url).pathname })
+  const cat = buildPanelCatalog({ dashboardHtml: html, panelTemplates, libFileNames: libs })
+  await resolvePanelCatalogCapabilities(cat, createPanelExecutionAdapter({ computeExecutor: createPanelComputeExecutor() }))
   assert.ok(cat.counts.B >= 159, `B=${cat.counts.B}`)
   assert.equal(cat.executable, cat.counts.A + cat.executionCounts.compute) // Round 76: C panels joined compute
   const executor = createPanelComputeExecutor()

@@ -8,6 +8,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r80-'))
 
 await t('sanitize: primitives only, bounded keys/strings', async () => {
@@ -73,7 +74,7 @@ await t('dashboard: saved-value restore + A-class direct render polling wired, m
   for (const needle of ['data-panel-render-submit', 'data-panel-render-cancel', 'data-panel-render-status',
     '直接渲染', 'pollJob', "action: 'form-values'", 'applySavedValues', 'wireSaveOnChange',
     "action: 'thumbnail'", 'data-render-job-id']) {
-    assert.ok(html.includes(needle), `dashboard missing ${needle}`)
+    assert.ok(core.includes(needle), `dashboard missing ${needle}`)
   }
   const mirror = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
   assert.equal(mirror, html, 'dashboard mirrors byte-identical')

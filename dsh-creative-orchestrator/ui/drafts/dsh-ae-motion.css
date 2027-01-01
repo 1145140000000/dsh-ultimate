@@ -1,0 +1,690 @@
+/* DSH AE Motion Layer — standby draft extracted from production-dashboard.html (20270101-ae8) */
+/* Do NOT link until lib/webui-server.js exposes a static whitelist route for ui/drafts/ or ui/ae/ */
+:root {
+  --dsh-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --dsh-ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
+  --dsh-ae-primary: var(--accent, #8AD0F8);
+  --dsh-ae-secondary: var(--surface-solid, #101621);
+  --dsh-ae-accent: var(--warn, #E0B268);
+  --dsh-ae-primary-soft: color-mix(in srgb, var(--dsh-ae-primary) 12%, transparent);
+  --dsh-ae-primary-border: color-mix(in srgb, var(--dsh-ae-primary) 38%, transparent);
+  --dsh-ae-accent-soft: color-mix(in srgb, var(--dsh-ae-accent) 12%, transparent);
+  --dsh-ae-accent-border: color-mix(in srgb, var(--dsh-ae-accent) 42%, transparent);
+}
+@keyframes dshAeMaskReveal {
+  0% { clip-path: inset(0 100% 0 0); transform: translateY(8px) scale(0.99); opacity: 0.9; }
+  62% { clip-path: inset(0 0 0 0); transform: translateY(2px) scale(1); opacity: 1; }
+  100% { clip-path: inset(0 0 0 0); transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes dshAeCharIn {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.dsh-ae-mask-reveal {
+  clip-path: inset(0 0 0 0);
+  animation: dshAeMaskReveal 640ms var(--dsh-ease-enter) both;
+}
+.dsh-ae-stagger-char {
+  display: inline-block;
+  white-space: pre;
+  animation: dshAeCharIn 420ms var(--dsh-ease-enter) both;
+  animation-delay: var(--dsh-ae-delay, 0ms);
+}
+.dsh-ae-motion-card {
+  grid-column: 1 / -1;
+  background: var(--dsh-ae-secondary);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--dsh-ae-primary);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--ink);
+}
+.dsh-ae-motion-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dsh-ae-motion-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--dsh-ae-primary-border);
+  color: var(--dsh-ae-primary);
+  background: var(--dsh-ae-primary-soft);
+}
+.dsh-ae-motion-badge-accent {
+  border-color: var(--dsh-ae-accent-border);
+  color: var(--dsh-ae-accent);
+  background: var(--dsh-ae-accent-soft);
+}
+.dsh-ae-motion-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink2);
+}
+.dsh-ae-motion-controls input {
+  width: 78px;
+  background: var(--bg2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.dsh-ae-motion-preview {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dsh-ae-primary);
+  min-height: 40px;
+}
+.dsh-ae-motion-out {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--ink2);
+}
+.dsh-ae-motion-swatches {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--ink2);
+}
+.dsh-ae-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dsh-ae-swatch-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  display: inline-block;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsh-ae-mask-reveal,
+  .dsh-ae-stagger-char {
+    animation: none !important;
+    transition: none !important;
+    clip-path: inset(0 0 0 0) !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* AE2: Hero decorative ghost text containment (zero RO overflow at 1280x720 / 1440x900) */
+.hero-welcome {
+  max-width: 100%;
+  overflow: hidden;
+}
+.hero-ghost-text {
+  left: 20px !important;
+  top: 12px !important;
+  max-width: 52% !important;
+  font-size: clamp(26px, 3.2vw, 48px) !important;
+  line-height: 0.94 !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+  overflow: hidden !important;
+  color: rgba(214, 234, 255, 0.055) !important;
+}
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* AE2: Interactive preset showcase card grid */
+.dsh-ae-preset-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--dsh-ae-secondary);
+  border: 1px solid var(--line);
+}
+.dsh-ae-preset-stage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg2);
+  border: 1px solid var(--dsh-ae-primary-soft);
+  min-height: 58px;
+}
+.dsh-ae-preset-stage-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dsh-ae-primary);
+}
+.dsh-ae-preset-stage-meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: var(--ink2);
+}
+.dsh-ae-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.dsh-ae-preset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 180ms var(--dsh-ease-enter), transform 180ms var(--dsh-ease-enter), background 180ms var(--dsh-ease-exit);
+}
+.dsh-ae-preset-card:hover {
+  border-color: var(--dsh-ae-primary-border);
+  transform: translateY(-1px);
+}
+.dsh-ae-preset-card[aria-pressed="true"] {
+  border-color: var(--dsh-ae-primary);
+  box-shadow: 0 0 0 1px var(--dsh-ae-primary-border), 0 8px 20px rgba(0, 0, 0, 0.28);
+  background: var(--dsh-ae-primary-soft);
+}
+.dsh-ae-preset-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.dsh-ae-preset-card-sub {
+  font-size: 11px;
+  color: var(--ink2);
+}
+.dsh-ae-preset-thumb {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  position: relative;
+}
+.dsh-ae-preset-thumb-bar {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--dsh-ae-primary);
+  border-radius: 999px;
+}
+@keyframes dshAePolarEase {
+  0% { transform: scaleX(0.18); transform-origin: left; opacity: 0.7; }
+  45% { transform: scaleX(1); transform-origin: left; opacity: 1; }
+  100% { transform: scaleX(0.18); transform-origin: right; opacity: 0.7; }
+}
+@keyframes dshAeBeatPulse {
+  0%, 100% { transform: scale(1); background: var(--dsh-ae-primary); }
+  25% { transform: scale(1.03); background: var(--dsh-ae-accent); }
+  50% { transform: scale(1); background: var(--dsh-ae-primary); }
+}
+@keyframes dshAeTriadFocus {
+  0% { box-shadow: 0 0 0 0 var(--dsh-ae-primary-border); border-color: var(--dsh-ae-primary); }
+  50% { box-shadow: 0 0 0 4px var(--dsh-ae-accent-border); border-color: var(--dsh-ae-accent); }
+  100% { box-shadow: 0 0 0 0 transparent; border-color: var(--dsh-ae-primary); }
+}
+.dsh-ae-anim-polar {
+  animation: dshAePolarEase 900ms var(--dsh-ease-enter) both;
+}
+.dsh-ae-anim-beat {
+  animation: dshAeBeatPulse 500ms var(--dsh-ease-enter) 2;
+}
+.dsh-ae-anim-triad {
+  animation: dshAeTriadFocus 820ms var(--dsh-ease-enter) both;
+}
+
+/* AE2: Timeline quantized beat readout & ruler */
+.dsh-timeline-beat-bar {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--dsh-ae-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--ink2);
+}
+.dsh-timeline-beat-ruler {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+}
+.dsh-timeline-beat-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--dsh-ae-primary-border);
+}
+.dsh-timeline-beat-tick-major {
+  width: 2px;
+  background: var(--dsh-ae-accent);
+}
+.dsh-timeline-beat-cursor {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--dsh-ae-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-ae-anim-polar,
+  .dsh-ae-anim-beat,
+  .dsh-ae-anim-triad,
+  .dsh-ae-preset-card {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* AE3: Project & Task card mask + stagger entrance */
+.dsh-ae-card-stagger {
+  clip-path: inset(0 0 0 0);
+  animation: dshAeMaskReveal 520ms var(--dsh-ease-enter) both;
+  animation-delay: var(--dsh-ae-delay, 0ms);
+}
+
+/* AE3: Audio workstation waveform playhead BPM snap */
+.dsh-audio-snap-card {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--dsh-ae-secondary);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dsh-audio-snap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dsh-audio-wave-track {
+  position: relative;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+}
+.dsh-audio-wave-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--dsh-ae-primary-soft);
+  pointer-events: none;
+}
+.dsh-audio-wave-tick-major {
+  width: 2px;
+  background: var(--dsh-ae-accent-border);
+}
+.dsh-audio-playhead-raw {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(242, 246, 252, 0.45);
+  pointer-events: none;
+}
+.dsh-audio-playhead-snap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--dsh-ae-primary);
+  box-shadow: 0 0 8px var(--dsh-ae-primary-border);
+  pointer-events: none;
+}
+.dsh-audio-snap-readout {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: var(--ink2);
+}
+
+/* AE3: Chat 6-variant switch animation preview */
+.dsh-chat-preview-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+.dsh-chat-variant-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dsh-chat-variant-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--dsh-ae-secondary);
+  color: var(--ink2);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.dsh-chat-variant-btn[aria-pressed="true"] {
+  border-color: var(--dsh-ae-primary);
+  color: var(--dsh-ae-primary);
+  background: var(--dsh-ae-primary-soft);
+}
+.dsh-chat-bubble-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dsh-chat-preview-bubble {
+  max-width: 78%;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--dsh-ae-secondary);
+}
+.dsh-chat-preview-bubble-right {
+  align-self: flex-end;
+  border-color: var(--dsh-ae-primary-border);
+  background: var(--dsh-ae-primary-soft);
+}
+.dsh-chat-preview-bubble-left {
+  align-self: flex-start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-ae-card-stagger,
+  .dsh-chat-preview-bubble {
+    animation: none !important;
+    transition: none !important;
+    clip-path: inset(0 0 0 0) !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* AE4: Director & Workflow node-connector mask reveal + stagger */
+.dsh-wf-graph-shell {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--dsh-ae-secondary);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dsh-wf-graph-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dsh-wf-graph-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 4px;
+  overflow-x: auto;
+}
+@keyframes dshAeLineReveal {
+  0% { clip-path: inset(0 100% 0 0); opacity: 0.4; }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+.dsh-ae-connector-line {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, var(--dsh-ae-primary), var(--dsh-ae-accent));
+  clip-path: inset(0 0 0 0);
+  animation: dshAeLineReveal 680ms var(--dsh-ease-enter) both;
+  pointer-events: none;
+}
+.dsh-ae-wf-node {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  min-width: 96px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg2);
+  border: 1px solid var(--dsh-ae-primary-border);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* AE4: Production Monitor KPI cards with 3-color lock */
+.dsh-mon-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.dsh-mon-kpi-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--dsh-ae-secondary);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--dsh-ae-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dsh-mon-kpi-card-accent {
+  border-top-color: var(--dsh-ae-accent);
+}
+.dsh-mon-kpi-label {
+  font-size: 11px;
+  color: var(--ink2);
+}
+.dsh-mon-kpi-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--dsh-ae-primary);
+}
+.dsh-mon-kpi-card-accent .dsh-mon-kpi-value {
+  color: var(--dsh-ae-accent);
+}
+
+/* AE4: Theme switch smooth transition (no transition: all) */
+.dsh-ae-theme-transition,
+.dsh-ae-theme-transition * {
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: 240ms;
+  transition-timing-function: var(--dsh-ease-enter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-ae-connector-line,
+  .dsh-ae-wf-node {
+    animation: none !important;
+    clip-path: inset(0 0 0 0) !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .dsh-ae-theme-transition,
+  .dsh-ae-theme-transition * {
+    transition: none !important;
+  }
+}
+
+/* AE5: Tweaker stagger beat quantization hint & view-title polish */
+.dsh-ae-beat-hint {
+  margin-top: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--dsh-ae-accent);
+  line-height: 1.4;
+}
+.dsh-ae-view-title-active {
+  clip-path: inset(0 0 0 0);
+  animation: dshAeMaskReveal 520ms var(--dsh-ease-enter) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsh-ae-view-title-active {
+    animation: none !important;
+    clip-path: inset(0 0 0 0) !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* AE6: Chat bubble rapid-switch reset + settings panel polish + site-wide reduced-motion */
+.dsh-chat-bubble-list {
+  transition: opacity 90ms var(--dsh-ease-exit);
+}
+.dsh-chat-bubble-list.is-switching {
+  opacity: 0;
+}
+#configGuidePanel {
+  border-color: var(--dsh-ae-primary-border);
+}
+[data-reduced-motion="true"] .dsh-ae-mask-reveal,
+[data-reduced-motion="true"] .dsh-ae-stagger-char,
+[data-reduced-motion="true"] .dsh-ae-card-stagger,
+[data-reduced-motion="true"] .dsh-ae-connector-line,
+[data-reduced-motion="true"] .dsh-ae-wf-node,
+[data-reduced-motion="true"] .dsh-ae-view-title-active,
+[data-reduced-motion="true"] .dsh-chat-preview-bubble,
+[data-animations="off"] .dsh-ae-mask-reveal,
+[data-animations="off"] .dsh-ae-stagger-char,
+[data-animations="off"] .dsh-ae-card-stagger,
+[data-animations="off"] .dsh-ae-connector-line,
+[data-animations="off"] .dsh-ae-wf-node,
+[data-animations="off"] .dsh-ae-view-title-active,
+[data-animations="off"] .dsh-chat-preview-bubble {
+  animation: none !important;
+  transition: none !important;
+  clip-path: inset(0 0 0 0) !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+[data-reduced-motion="true"] .dsh-ae-theme-transition,
+[data-reduced-motion="true"] .dsh-ae-theme-transition *,
+[data-animations="off"] .dsh-ae-theme-transition,
+[data-animations="off"] .dsh-ae-theme-transition * {
+  transition: none !important;
+}
+
+/* AE7: Live /api/studio/skills grouped list & tri-state status */
+.dsh-skills-live-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--dsh-ae-secondary);
+  border: 1px solid var(--dsh-ae-primary-border);
+}
+.dsh-skills-status {
+  font-size: 11.5px;
+  color: var(--ink2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dsh-skills-status-err {
+  color: var(--dsh-ae-accent);
+}
+.dsh-skills-group-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dsh-ae-primary);
+  margin-top: 4px;
+}
+.dsh-skills-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.dsh-skill-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+.dsh-skill-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.dsh-skill-item-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.dsh-skill-item-desc {
+  font-size: 11px;
+  color: var(--ink2);
+  line-height: 1.4;
+}
+.dsh-skill-badge {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--dsh-ae-primary-border);
+  background: var(--dsh-ae-primary-soft);
+  color: var(--dsh-ae-primary);
+}
+.dsh-skill-badge-off {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink2);
+}
+.dsh-skill-toggle-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ink2);
+  cursor: pointer;
+}

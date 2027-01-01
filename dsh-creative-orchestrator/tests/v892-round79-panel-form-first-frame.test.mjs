@@ -5,12 +5,15 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { parseFieldBands, buildPanelFormModel, coercePanelFormValues } from '../lib/panel-form.js'
 import { extractFirstFrameThumbnail, buildFirstFrameArgs } from '../lib/render-thumbnail.js'
-import { buildPanelCatalog } from '../lib/panel-catalog.js'
+import { buildPanelCatalog, resolvePanelCatalogCapabilities } from '../lib/panel-catalog.js'
+import { createPanelComputeExecutor } from '../lib/panel-compute-registry.js'
+import { loadAllPanelTemplates } from '../lib/panel-template-loader.js'
 import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const libDir = new URL('../lib', import.meta.url)
 const libs = fs.readdirSync(libDir).filter((f) => f.endsWith('.js'))
 
@@ -49,7 +52,9 @@ await t('coerce: clamp, type, defaults, errors', async () => {
 await t('catalog: no-input compute panels carry form when libSources given', async () => {
   const libSources = {}
   for (const f of libs) libSources[f] = fs.readFileSync(new URL(`../lib/${f}`, import.meta.url), 'utf8')
-  const cat = buildPanelCatalog({ dashboardHtml: html, libFileNames: libs, libSources })
+  const panelTemplates = await loadAllPanelTemplates({ uiDir: new URL('../ui', import.meta.url).pathname })
+  const cat = buildPanelCatalog({ dashboardHtml: html, panelTemplates, libFileNames: libs, libSources })
+  await resolvePanelCatalogCapabilities(cat, createPanelExecutionAdapter({ computeExecutor: createPanelComputeExecutor() }))
   const withForm = cat.computeWired.filter((p) => p.form?.fields?.length)
   assert.ok(withForm.length > 200, `form panels ${withForm.length}`)
   const cc = cat.panels.find((p) => p.panelId === 'cloudCoverPanel')
@@ -80,8 +85,8 @@ await t('first-frame thumbnail: real ffmpeg extraction + loud failure', async ()
 })
 
 await t('dashboard: schema form + real thumbnail wiring, mirrors identical', async () => {
-  assert.ok(html.includes('data-panel-schema-form'))
-  assert.ok(html.includes("action: 'thumbnail'"))
+  assert.ok(core.includes('data-panel-schema-form'))
+  assert.ok(core.includes("action: 'thumbnail'"))
   const mirror = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
   assert.equal(mirror, html)
 })

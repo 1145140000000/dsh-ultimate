@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { buildPanelCatalog, classifyPanel, PANEL_MODULE_ALIASES } from '../lib/panel-catalog.js'
+import { buildPanelCatalog, classifyPanel, PANEL_MODULE_ALIASES, resolvePanelCatalogCapabilities } from '../lib/panel-catalog.js'
+import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
+import { loadAllPanelTemplates } from '../lib/panel-template-loader.js'
 import { createPanelComputeExecutor, summarizeComputeResult } from '../lib/panel-compute-registry.js'
 import { buildJobHealthSnapshot } from '../lib/job-health.js'
 import { buildNekoSnapshot } from '../lib/neko-assistant.js'
@@ -11,8 +13,15 @@ import { startCreativeWebUiServer } from '../lib/webui-server.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const libs = fs.readdirSync(new URL('../lib', import.meta.url)).filter((f) => f.endsWith('.js'))
-const cat = buildPanelCatalog({ dashboardHtml: html, libFileNames: libs })
+const panelTemplates = await loadAllPanelTemplates({ uiDir: new URL('../ui', import.meta.url).pathname })
+const catalogExecutor = createPanelComputeExecutor()
+const catalogAdapter = createPanelExecutionAdapter({
+  computeExecutor: catalogExecutor,
+})
+const cat = buildPanelCatalog({ dashboardHtml: html, panelTemplates, libFileNames: libs })
+await resolvePanelCatalogCapabilities(cat, catalogAdapter)
 
 await t('catalog: D class empty, only excluded updatePanel not executable', async () => {
   assert.equal(cat.counts.D, 0, JSON.stringify(cat.counts))
@@ -71,7 +80,7 @@ await t('summarizeComputeResult: scalars kept, nested summarized, capped', async
 })
 
 await t('dashboard: result preview element, no innerHTML, mirrored', async () => {
-  assert.match(html, /data-panel-compute-preview/)
+  assert.match(core, /data-panel-compute-preview/)
   const block = html.slice(html.indexOf('Round 76/77: generic compute submit'))
   assert.equal(/\.innerHTML\s*=/.test(block), false)
   const mirror = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
@@ -84,7 +93,8 @@ await t('webui: alias panel compute submit returns preview, catalog D=0', async 
   try {
     const base = srv.url.replace(/\/$/, '')
     const home = await (await fetch(base + '/')).text()
-    assert.match(home, /data-panel-compute-preview/)
+    assert.match(home, /dsh-core\.js/)
+    assert.match(core, /data-panel-compute-preview/)
     const csrf = home.match(/const csrfToken = "([a-f0-9]+)"/)[1]
     const catalog = await (await fetch(base + '/api/studio/panel-catalog')).json()
     assert.equal(catalog.counts.D, 0)

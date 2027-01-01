@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { extractOrderedSourceRange } from './helpers/source-adapters.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -7,6 +8,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r85-'))
@@ -59,13 +61,13 @@ await t('webui: history-export + delete-history-filtered actions', async () => {
 await t('dashboard: copy/export/select-all/invert/delete-filtered wired, mirrors identical, no innerHTML', async () => {
   assert.equal(html, htmlB)
   for (const attr of ['data-render-history-copy', 'data-render-history-export-one', 'data-render-history-select-all', 'data-render-history-invert', 'data-render-history-delete-filtered', 'data-render-history-export-selected']) {
-    assert.match(html, new RegExp(attr), attr)
+    assert.match(core, new RegExp(attr), attr)
   }
-  assert.match(html, /history-export/)
-  assert.match(html, /delete-history-filtered/)
+  assert.match(core, /history-export/)
+  assert.match(core, /delete-history-filtered/)
   assert.match(html, /navigator\.clipboard\.writeText/)
-  assert.match(html, /new Blob\(\[text\], \{ type: 'application\/json' \}\)/)
-  const block = html.slice(html.indexOf('function wireRenderHistory'), html.indexOf('function init()'))
+  assert.match(core, /new Blob\(\[text\], \{ type: 'application\/json' \}\)/)
+  const block = extractOrderedSourceRange(core, 'function wireRenderHistory', 'function init()', 'render history block')
   assert.equal(block.includes('innerHTML'), false)
 })
 console.log(`v988 round85: ${n} passed`)

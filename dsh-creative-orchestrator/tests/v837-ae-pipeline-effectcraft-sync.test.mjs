@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 import { AE_TO_EFFECTCRAFT_MAP, aePipelineCoverage, buildImpactChoreography, sampleSpeedCurve, translateAePipelineToJsx } from '../lib/ae-pipeline-effectcraft-sync.js'
-let n = 0; const t = (name, fn) => { fn(); n++; console.log('[PASS] ' + name) }
+let n = 0; const t = (name, fn) => { const r = fn(); if (r && typeof r.then === 'function') return r.then(() => { n++; console.log('[PASS] ' + name) }); n++; console.log('[PASS] ' + name) }
 t('coverage: every AE pipeline id mapped, none missing', () => {
   const c = aePipelineCoverage()
   assert.equal(c.missing.length, 0, JSON.stringify(c.missing))
@@ -52,9 +55,10 @@ t('translator: slice transition + partial loud degraded + unmapped loud', () => 
   const u = translateAePipelineToJsx({ id: 'nope' })
   assert.equal(u.ok, false); assert.equal(u.loud, true)
 })
-t('dashboard panel present in both mirrors', () => {
-  for (const p of ['../ui/production-dashboard.html', '../../ui/production-dashboard.html']) {
-    assert.match(readFileSync(new URL(p, import.meta.url), 'utf8'), /aePipelineSyncPanel/)
-  }
+await t('dashboard panel present in decoded panel template, mirrors byte-identical', async () => {
+  const dashA = readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+  const dashB = readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
+  assert.equal(dashA, dashB, 'dashboard mirrors byte-identical')
+  await assertDecodedPanelTemplate('aePipelineSyncPanel', { uiDir: path.join(path.dirname(fileURLToPath(import.meta.url)), '../ui') })
 })
 console.log(n + ' passed')

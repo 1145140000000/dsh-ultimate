@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { extractOrderedSourceRange } from './helpers/source-adapters.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -6,6 +7,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-r82-'))
@@ -74,10 +76,10 @@ await t('webui: rerun action route', async () => {
 })
 await t('dashboard: history panel wired, mirrors identical, no innerHTML in block', async () => {
   assert.equal(html, htmlB)
-  assert.match(html, /renderHistoryPanel/)
-  assert.match(html, /data-render-history-rerun/)
-  assert.match(html, /history=1/)
-  const block = html.slice(html.indexOf('function wireRenderHistory'), html.indexOf('function init()'))
+  assert.match(core, /renderHistoryPanel/)
+  assert.match(core, /data-render-history-rerun/)
+  assert.match(core, /history=1/)
+  const block = extractOrderedSourceRange(core, 'function wireRenderHistory', 'function init()', 'render history block')
   assert.equal(block.includes('innerHTML'), false)
 })
 console.log(`v942 round82: ${n} passed`)

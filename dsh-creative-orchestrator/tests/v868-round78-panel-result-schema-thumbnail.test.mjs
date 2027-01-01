@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { buildPanelCatalog } from '../lib/panel-catalog.js'
+import { loadAllPanelTemplates } from '../lib/panel-template-loader.js'
 import { createPanelComputeExecutor } from '../lib/panel-compute-registry.js'
 import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 import { buildPanelResultRenderModel, extractPanelParameterSchema, buildPanelThumbnailPreview } from '../lib/panel-result-render.js'
@@ -11,6 +12,7 @@ import { startCreativeWebUiServer } from '../lib/webui-server.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const libs = fs.readdirSync(new URL('../lib', import.meta.url)).filter((f) => f.endsWith('.js'))
 
 await t('renderModel: cards/warnings normalized, scalars fallback', async () => {
@@ -30,7 +32,8 @@ await t('parameter schema: typed fields from panel HTML', async () => {
   assert.deepEqual(schema.map((s) => s.name), ['gain', 'mode', 'enabled'])
   assert.equal(schema[0].max, 2); assert.equal(schema[0].default, 1)
   assert.deepEqual(schema[1].options, ['a', 'b']); assert.equal(schema[2].default, true)
-  const cat = buildPanelCatalog({ dashboardHtml: html, libFileNames: libs })
+  const panelTemplates = await loadAllPanelTemplates({ uiDir: new URL('../ui', import.meta.url).pathname })
+const cat = buildPanelCatalog({ dashboardHtml: html, panelTemplates, libFileNames: libs })
   assert.ok(cat.panels.every((p) => Array.isArray(p.parameters)))
   assert.ok(cat.panels.some((p) => p.parameters.length > 0), 'some panel exposes parameters')
 })
@@ -53,8 +56,8 @@ await t('executor + adapter: renderModel flows, A preview has thumbnail', async 
 })
 
 await t('dashboard: backfill + thumbnail wiring, no innerHTML, mirrored', async () => {
-  assert.match(html, /data-panel-result-cards/); assert.match(html, /data-panel-thumbnail/)
-  assert.match(html, /data-panel-result-backfilled/)
+  assert.match(core, /data-panel-result-cards/); assert.match(core, /data-panel-thumbnail/)
+  assert.match(core, /data-panel-result-backfilled/)
   const block = html.slice(html.indexOf('Round 76/77: generic compute submit'))
   assert.equal(/\.innerHTML\s*=/.test(block.slice(0, block.indexOf('</script>'))), false)
   const mirror = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')

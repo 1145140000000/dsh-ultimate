@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { assertDecodedPanelTemplate } from './helpers/source-adapters.mjs'
 import {
   GUOFENG_PALETTE_V3, SCENE_PRESETS, auditGuofengPalette,
   generateHatchStrokes, generateFoliageClusters, generateCloudBand,
@@ -66,11 +69,12 @@ test('bundle and snapshot are renderer-consumable', () => {
   assert.equal(snap.status, 'pass')
   assert.ok(snap.cards.length >= 7)
 })
-test('dashboard guofeng panel dark theme, both mirrors identical', () => {
+test('dashboard guofeng panel dark theme, both mirrors identical', async () => {
   const a = readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
   const b = readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
   assert.equal(a, b)
-  assert.ok(a.includes('id="guofengScenePanel"'))
-  assert.ok(a.includes('renderGuofengScenePanel'))
-  assert.ok(a.includes('国风场景生成 (v3.0.503)'))
+  const template = await assertDecodedPanelTemplate('guofengScenePanel', { uiDir: path.join(path.dirname(fileURLToPath(import.meta.url)), '../ui') })
+  assert.ok(template.includes('国风场景生成 (v3.0.503)'))
+  const shard = readFileSync(new URL('../ui/dsh-data-shard-0.js', import.meta.url), 'utf8')
+  assert.ok(shard.includes('renderGuofengScenePanel'))
 })
