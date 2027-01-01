@@ -9,6 +9,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 
@@ -122,9 +123,9 @@ await t('read receipts: corrupt history loud, adapter/webui/dashboard wiring, mi
   assert.equal(html, htmlB)
   assert.match(server, /history-backup-quota-alert-read-receipts/)
   assert.match(server, /transitions: parsed\.transitions/)
-  assert.match(html, /data-render-history-quota-alert-transition-filter/)
-  assert.match(html, /data-render-history-backup-quota-alert-read-receipts/)
-  assert.match(html, /history-backup-quota-alert-read-receipts/)
+  assert.match(core, /data-render-history-quota-alert-transition-filter/)
+  assert.match(core, /data-render-history-backup-quota-alert-read-receipts/)
+  assert.match(core, /history-backup-quota-alert-read-receipts/)
 })
 
 console.log(`\n${n} passed`)

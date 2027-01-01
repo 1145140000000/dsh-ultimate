@@ -10,6 +10,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 
@@ -133,7 +134,7 @@ await t('adapter + webui + dashboard wiring, dual mirror byte-identical', async 
     'data-quota-alert-quiet-unread-count', 'alertAlertingUnreadCount',
     'data-render-history-quota-alert-from', 'data-render-history-quota-alert-to',
     'alertHistoryFrom.value', 'alertHistoryTo.value']) {
-    assert.ok(html.includes(marker), marker)
+    assert.ok(core.includes(marker), marker)
   }
 })
 

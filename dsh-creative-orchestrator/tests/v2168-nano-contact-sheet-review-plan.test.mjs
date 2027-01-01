@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import vm from 'node:vm'
+import { readCssSource, extractOrderedCssRange, locateCssMarkersAcrossFiles, loadDataShardRuntime, getDataShardFunction, loadCoreModuleRuntime, panelTemplateOrder } from './helpers/source-adapters.mjs'
 import { fileURLToPath } from 'node:url'
 
 import {
@@ -17,6 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
 const dashA = path.join(rootDir, 'dsh-creative-orchestrator/ui/production-dashboard.html')
 const dashB = path.join(rootDir, 'ui/production-dashboard.html')
+const orchRoot = path.join(rootDir, 'dsh-creative-orchestrator')
 
 function createMockElement(tag, id = '') {
   return {
@@ -87,34 +88,27 @@ function run() {
     const htmlA = fs.readFileSync(dashA, 'utf8')
     const htmlB = fs.readFileSync(dashB, 'utf8')
     assert.equal(htmlA, htmlB)
-    const cssIdx = htmlA.indexOf('/* v3.0.1793 ')
-    const prevCssIdx = htmlA.indexOf('/* v3.0.1792 ')
-    assert.ok(cssIdx !== -1 && prevCssIdx !== -1 && cssIdx < prevCssIdx, 'CSS marker order')
-    const css = htmlA.slice(cssIdx, prevCssIdx)
+    const cssSource = readCssSource('ui/dsh-styles-panels.css', { root: orchRoot })
+    const css = extractOrderedCssRange(cssSource, { startMarker: '/* v3.0.1793 ', endMarker: '/* v3.0.1792 ', label: 'v2168-nano-contact-sheet-review-plan.test.mjs CSS' })
     assert.ok(css.includes('var(--surface-solid)') && css.includes('var(--ink)') && css.includes('var(--ink2)') && !css.includes('#ffffff'))
     assert.ok(!css.includes('linear-gradient'))
-    const p = htmlA.indexOf('id="nanoContactSheetReviewPlanPanel"')
-    const prev = htmlA.indexOf('id="nanoDeterminismSeedPlanPanel"')
-    assert.ok(p !== -1 && prev !== -1 && p < prev, 'panel order')
-    const anchor = htmlA.indexOf("document.getElementById('nanoContactSheetReviewPlanPanel')")
-    assert.ok(anchor !== -1)
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const body = htmlA.slice(scriptStart, scriptEnd)
+    const panelPosition = panelTemplateOrder('nanoContactSheetReviewPlanPanel', { uiDir: path.join(orchRoot, 'ui') })
+    const previousPosition = panelTemplateOrder('nanoDeterminismSeedPlanPanel', { uiDir: path.join(orchRoot, 'ui') })
+    assert.ok(panelPosition < previousPosition, 'panel order')
+    const shardSource = fs.readFileSync(path.join(orchRoot, 'ui/dsh-data-shard-3.js'), 'utf8')
+    const registrationStart = shardSource.indexOf('reg("nanoContactSheetReviewPlanPanel"')
+    assert.notEqual(registrationStart, -1, 'panel registration missing')
+    const nextRegistration = shardSource.indexOf('\n  reg(', registrationStart + 1)
+    const body = shardSource.slice(registrationStart, nextRegistration === -1 ? shardSource.length : nextRegistration)
     assert.ok(!body.includes('innerHTML'))
     assert.ok(!/https?:\/\/(cdn\.|unpkg\.|jsdelivr\.)/.test(body))
   })
 
   t('mock DOM smoke test', () => {
-    const htmlA = fs.readFileSync(dashA, 'utf8')
-    const anchor = htmlA.indexOf("document.getElementById('nanoContactSheetReviewPlanPanel')")
-    const scriptStart = htmlA.lastIndexOf('<script', anchor)
-    const tagClose = htmlA.indexOf('>', scriptStart)
-    const scriptEnd = htmlA.indexOf('</script>', anchor)
-    const code = htmlA.slice(tagClose + 1, scriptEnd)
     const mockDoc = createMockDocument()
-    const sandbox = { document: mockDoc, window: {} }
-    vm.runInNewContext(code, sandbox)
+    const runtime = loadDataShardRuntime({ shardId: 3, shardPath: 'ui/dsh-data-shard-3.js', root: orchRoot, createSandbox: () => ({ document: mockDoc, window: {} }), filename: 'dsh-data-shard-3.js' })
+    const renderFn = getDataShardFunction(runtime, { panelId: 'nanoContactSheetReviewPlanPanel', functionName: 'renderNanoContactSheetReviewPlanPanel' })
+    const sandbox = { window: { renderNanoContactSheetReviewPlanPanel: renderFn } }
     assert.equal(typeof sandbox.window.renderNanoContactSheetReviewPlanPanel, 'function')
     const snap = buildNanoContactSheetReviewPlanSnapshot({ coverageRatio: 0.1, errorRatio: 0.9 })
     const res = sandbox.window.renderNanoContactSheetReviewPlanPanel(snap)

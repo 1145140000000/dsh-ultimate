@@ -11,6 +11,7 @@ import { auditArtifactTopology, compileShotTable } from '../lib/artifact-topolog
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 
@@ -153,10 +154,10 @@ await t('receipt export + cleanup preview/real, corrupt loud, wiring', async () 
   assert.match(server, /history-cleanup-quota-alert-read-receipts/)
   assert.match(server, /directions: parsed\.directions/)
   assert.match(server, /quotaAlertReadReceiptMaxEntries: parsed\.quotaAlertReadReceiptMaxEntries/)
-  assert.match(html, /data-render-history-quota-alert-direction-filter/)
-  assert.match(html, /data-render-history-backup-quota-alert-read-receipt-export-' \+ format/)
-  assert.match(html, /data-render-history-cleanup-quota-alert-read-receipts/)
-  assert.match(html, /data-render-history-retention-read-receipt-max/)
+  assert.match(core, /data-render-history-quota-alert-direction-filter/)
+  assert.match(core, /data-render-history-backup-quota-alert-read-receipt-export-' \+ format/)
+  assert.match(core, /data-render-history-cleanup-quota-alert-read-receipts/)
+  assert.match(core, /data-render-history-retention-read-receipt-max/)
 })
 
 await t('nano topology gate: flat deliverable passes, bloat loud', async () => {

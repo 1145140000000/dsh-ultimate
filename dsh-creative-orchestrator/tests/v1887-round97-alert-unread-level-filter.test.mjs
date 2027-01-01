@@ -9,6 +9,7 @@ import { createPanelExecutionAdapter } from '../lib/panel-execution-adapter.js'
 let n = 0
 const t = async (name, fn) => { await fn(); n++; console.log('[PASS] ' + name) }
 const html = fs.readFileSync(new URL('../ui/production-dashboard.html', import.meta.url), 'utf8')
+const core = fs.readFileSync(new URL('../ui/dsh-core.js', import.meta.url), 'utf8')
 const htmlB = fs.readFileSync(new URL('../../ui/production-dashboard.html', import.meta.url), 'utf8')
 const server = fs.readFileSync(new URL('../lib/webui-server.js', import.meta.url), 'utf8')
 
@@ -115,7 +116,7 @@ await t('adapter + webui + dashboard wiring, dual mirror byte-identical', async 
     'history-mark-quota-alert-history-read', '__dshQuotaAlertPoll',
     'data-render-history-quota-alert-level-filter', 'alertUnreadCount',
     'position:fixed;left:16px;right:16px;bottom:16px']) {
-    assert.ok(html.includes(marker), marker)
+    assert.ok(core.includes(marker), marker)
   }
   assert.ok(!html.includes('backupControls.appendChild(quotaAlertBanner)'))
   assert.ok(historyPath.endsWith('render-job-history.json'))
