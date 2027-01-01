@@ -23,7 +23,8 @@ test('v3.0.11 dashboard mutating requests consistently carry CSRF token and surf
   assert.match(pd, /api\.post\('\/api\/studio\/cli-runs\/prune'\)/)
 
   // apiFetch uses b.req (not non-existent b.get), attaches CSRF header, and throws on !r.ok
-  const m = pd.match(/const apiFetch = async \(url, opts\) => \{[\s\S]*?\n  \};/)
+  const coreSrc = readText(path.join(pkgRoot, 'ui', 'dsh-core.js'))
+  const m = coreSrc.match(/const apiFetch = async \(url, opts\) => \{[\s\S]*?\n  \};/)
   assert.ok(m, 'apiFetch must exist')
   const body = m[0]
   assert.equal(body.includes('b.get('), false, 'apiFetch must not call non-existent bridge.get()')

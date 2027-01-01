@@ -18,7 +18,8 @@ test('v3.0.9 production-dashboard handles interrupted status in CSS, filter, lab
     assert.equal(Buffer.compare(a, b), 0, `${name} mirrors must stay byte-identical`)
   }
   const pd = readText(path.join(pkgRoot, 'ui', 'production-dashboard.html'))
-  assert.match(pd, /\.badge\.interrupted,\.badge\.stale/)
+  const styleSrc = readText(path.join(pkgRoot, 'ui', 'dsh-styles-core.css')) + '\n' + readText(path.join(pkgRoot, 'ui', 'dsh-styles-panels.css'))
+  assert.match(styleSrc, /\.badge\.interrupted\s*,\s*\.badge\.stale/)
   assert.match(pd, /<option value="interrupted">已中断<\/option>/)
   assert.match(pd, /fmtStatusLabel\s*=\s*\(s\)\s*=>\s*\(s === 'interrupted' \|\| s === 'stale'\)\s*\?\s*'已中断'/)
   assert.match(pd, /visCliRuns\.filter\(c => c\.status === 'running'\)\.length/)
