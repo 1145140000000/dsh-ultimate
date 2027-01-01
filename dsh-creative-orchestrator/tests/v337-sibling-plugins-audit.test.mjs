@@ -6,11 +6,11 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
-import { renderChatUiHtml } from '../../dsh-svg-motion/chat-ui-presets.js'
-import { createSvgMotionBridge } from '../../dsh-svg-motion/bridge.js'
-import { createAtomstudyRoutes, atomstudyEvents } from '../../dsh-atomstudy/src/webui.js'
-import { credentialExport, CONFIRM_TOKEN } from '../../dsh-atomstudy/src/credential.js'
-import { productMapping, tunnelAction } from '../../dsh-atomstudy/src/tunnel.js'
+import { renderChatUiHtml } from '../modules/svg-motion/chat-ui-presets.js'
+import { createSvgMotionBridge } from '../modules/svg-motion/bridge.js'
+import { createAtomstudyRoutes, atomstudyEvents } from '../modules/atomstudy/src/webui.js'
+import { credentialExport, CONFIRM_TOKEN } from '../modules/atomstudy/src/credential.js'
+import { productMapping, tunnelAction } from '../modules/atomstudy/src/tunnel.js'
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 

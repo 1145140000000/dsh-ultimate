@@ -31,7 +31,7 @@ function validateInlineScripts(label, html) {
 
 test('v3.0.28 static HTML pages have 100% valid inline scripts and byte-identical dual mirrors', () => {
   let total = 0;
-  for (const rel of ['dsh-atomstudy/webui/index.html', 'ui/preset-showcase.html', 'ui/production-dashboard.html']) {
+  for (const rel of ['dsh-creative-orchestrator/modules/atomstudy/webui/index.html', 'ui/preset-showcase.html', 'ui/production-dashboard.html']) {
     const html = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     const n = validateInlineScripts(rel, html);
     assert.ok(n > 0, `${rel} expected at least 1 inline script`);

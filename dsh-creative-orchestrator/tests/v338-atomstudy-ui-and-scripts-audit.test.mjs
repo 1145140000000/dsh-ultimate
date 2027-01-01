@@ -103,10 +103,10 @@ test('v338 ae-worker-server enforces 413, redacts errors, and refuses symlinked 
 })
 
 test('v338 atomstudy webui HTML script compiles cleanly, avoids innerHTML, and handles network errors', () => {
-  const html = readFileSync(join(REPO_ROOT, 'dsh-atomstudy/webui/index.html'), 'utf8')
+  const html = readFileSync(join(REPO_ROOT, 'dsh-creative-orchestrator/modules/atomstudy/webui/index.html'), 'utf8')
   const match = html.match(/<script>([\s\S]*?)<\/script>/)
   assert.ok(match)
-  assert.doesNotThrow(() => new vm.Script(match[1], { filename: 'dsh-atomstudy/webui/index.html' }))
+  assert.doesNotThrow(() => new vm.Script(match[1], { filename: 'dsh-creative-orchestrator/modules/atomstudy/webui/index.html' }))
   assert.equal(/\.innerHTML\s*=/.test(match[1]), false)
   assert.ok(match[1].includes('network-error'))
   assert.ok(match[1].includes('if (result && result.ok && (!result.data || result.data.ok !== false)) input.value = "";'))
