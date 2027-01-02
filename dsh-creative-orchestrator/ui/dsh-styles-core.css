@@ -809,3 +809,89 @@ details.panel{background:var(--surface-solid);color:var(--ink);border-color:var(
 .dsh-chat-bubble-list[data-chat-variant="chatgpt"] .dsh-chat-row-right { flex-direction: row; }
 .dsh-chat-bubble-list[data-chat-variant="chatgpt"] .dsh-chat-preview-bubble { max-width: 100%; width: 100%; border-radius: 8px; padding: 8px 12px; }
 .dsh-chat-bubble-list[data-chat-variant="chatgpt"] .dsh-chat-preview-bubble-left { background: var(--surface-solid); }
+
+/* AE23: Directional 8-view switch motion (transform + opacity only, GPU composited only) */
+@keyframes dshAeViewEnterForward {
+  0% { opacity: 0.92; transform: translateX(14px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes dshAeViewEnterBackward {
+  0% { opacity: 0.92; transform: translateX(-14px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+.dsh-ae-view-enter-forward {
+  animation: dshAeViewEnterForward 260ms var(--dsh-ease-enter) both;
+}
+.dsh-ae-view-enter-backward {
+  animation: dshAeViewEnterBackward 260ms var(--dsh-ease-enter) both;
+}
+[data-reduced-motion="true"] .dsh-ae-view-enter-forward,
+[data-reduced-motion="true"] .dsh-ae-view-enter-backward,
+[data-animations="off"] .dsh-ae-view-enter-forward,
+[data-animations="off"] .dsh-ae-view-enter-backward {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsh-ae-view-enter-forward,
+  .dsh-ae-view-enter-backward {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* AE25: Unified keyboard :focus-visible rings + on-demand <details>[open] AE enter reveal */
+.dsh-chat-variant-btn:focus-visible,
+.dsh-ae-preset-card:focus-visible,
+#dshPanelLoadMoreBtn:focus-visible,
+#dshPanelSearchInput:focus-visible,
+#dshPanelMountedList > details > summary:focus-visible,
+.dsh-skill-toggle-lbl input:focus-visible,
+#dshReplayWorkflowGraphBtn:focus-visible {
+  outline: 2px solid var(--dsh-ae-primary);
+  outline-offset: 2px;
+}
+@keyframes dshAePanelOpen {
+  0% { opacity: 0.88; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+#dshPanelMountedList > details[open] > *:not(summary) {
+  animation: dshAePanelOpen 220ms var(--dsh-ease-enter) both;
+}
+[data-reduced-motion="true"] #dshPanelMountedList > details[open] > *:not(summary),
+[data-animations="off"] #dshPanelMountedList > details[open] > *:not(summary) {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #dshPanelMountedList > details[open] > *:not(summary) {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* AE27: High-contrast (forced-colors) compatibility for active nav, tabs, presets & focus */
+@media (forced-colors: active) {
+  .nav-item.active,
+  .nav-item[aria-current="page"],
+  .dsh-chat-variant-btn[aria-selected="true"],
+  .dsh-ae-preset-card[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    forced-color-adjust: auto;
+  }
+  .dsh-chat-variant-btn:focus-visible,
+  .dsh-ae-preset-card:focus-visible,
+  #dshPanelLoadMoreBtn:focus-visible,
+  #dshPanelSearchInput:focus-visible,
+  #dshPanelMountedList > details > summary:focus-visible,
+  .dsh-skill-toggle-lbl input:focus-visible,
+  #dshReplayWorkflowGraphBtn:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
