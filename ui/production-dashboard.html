@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta name="dsh-dashboard-build" content="3.1.2-20270102-ae118">
+<meta name="dsh-dashboard-build" content="3.3.0-20270102-ae136">
 <title>DSH FilmWorks — Video Production Workstation</title>
 <style data-dsh-critical="20270101">:root{--bg:#0B0F17;--bg2:#101723;--surface:rgba(16,22,33,.72);--surface-solid:#101621;--surface2:rgba(255,255,255,.028);--ink:#F2F6FC;--ink2:#8D9CB0;--accent:#8AD0F8;--accent2:#CBE9FC;--silver:#E6EEF8;--star:#D2E4FF;--ok:#67C997;--warn:#E0B268;--danger:#DE7B7B;--line:rgba(214,230,248,.09);--line-strong:rgba(138,208,248,.38);--shadow:0 16px 44px rgba(2,6,14,.36);--blur:18px;--radius:16px;--motion-scale:0.85;--ease-expo:cubic-bezier(.16,1,.3,1)}*{box-sizing:border-box}html,body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:13.5px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","PingFang SC","Noto Sans CJK SC","Source Han Sans SC","WenQuanYi Zen Hei","Droid Sans Fallback","Noto Sans JP","Inter",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background .3s ease,color .25s ease}
 #effectCraftPanel { background: var(--surface-solid);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0}
@@ -2281,12 +2281,15 @@ html[data-theme-mode="dark"] .hw40-tab:hover {
 }
 .hw44-focus-btn:hover, .hw44-focus-btn:focus-visible { border-color: var(--dsh-accent); color: var(--dsh-accent); outline: none; }
 #view-monitor.hw44-focused > .panel:not(.hw44-focus-target):not(.hw44-focus-ancestor),
+#view-monitor.hw44-focused > .subpanel:not(.hw44-focus-target):not(.hw44-focus-ancestor),
 #view-monitor.hw44-focused > .hw40-tabs,
 #view-monitor.hw44-focused > .hw41-drawer {
   display: none !important;
 }
 #view-monitor.hw44-focused > .panel.hw44-focus-target,
-#view-monitor.hw44-focused > .panel.hw44-focus-ancestor {
+#view-monitor.hw44-focused > .panel.hw44-focus-ancestor,
+#view-monitor.hw44-focused > .subpanel.hw44-focus-target,
+#view-monitor.hw44-focused > .subpanel.hw44-focus-ancestor {
   display: block !important;
   border-color: var(--dsh-accent) !important;
 }
@@ -2306,7 +2309,7 @@ html, body { background: var(--bg) !important; color: var(--ink) !important; }
 .panel-sub, .muted, .hw39-center-panel p, .hw44-focus-sub { color: var(--ink2) !important; }
 .nav-item { color: var(--ink2) !important; border-color: transparent !important; }
 .nav-item:hover, .nav-item.active { color: var(--ink) !important; background: var(--surface2) !important; border-color: var(--line-strong) !important; }
-#themeCards .card.selected { border: 2px solid var(--accent) !important; background: var(--surface2) !important; }
+#themeCards .card.selected, #themeCards .subcard.selected { border: 2px solid var(--accent) !important; background: var(--surface2) !important; }
 button.primary, .primary { background: var(--accent) !important; color: var(--bg) !important; border-color: var(--accent) !important; font-weight: 600; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { background: var(--surface-solid) !important; color: var(--ink) !important; border-color: var(--line-strong) !important; }
 html[data-theme="sky-blue"] { color-scheme: light; }
@@ -2348,6 +2351,22 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   .mica-wash, .mica-noise, .ambient-grid, .starfield { max-width: 100vw !important; overflow: hidden !important; pointer-events: none !important; }
 }
 </style>
+
+/* ae135: flatten nested cards in monitor + theme (no gradient, no heavy shadow, 4px grid, radius 8-40px) */
+.subpanel{border:none;border-top:1px solid var(--line,#2A2A2A);border-radius:0;background:transparent;box-shadow:none;padding:16px 0;margin:16px 0;min-width:0;color:var(--ink,#EDEDED)}
+.subpanel.hw25-section,.subpanel.hw29-panel,.subpanel.hw30-panel,.subpanel.hw31-panel,.subpanel.hw32-panel,.subpanel.hw33-panel,.subpanel.hw34-panel,.subpanel.hw35-panel{border:none;border-top:1px solid var(--line,#2A2A2A);border-radius:0;background:transparent;box-shadow:none;padding:16px 0;margin:16px 0}
+#hw38HubBar.subpanel,#hw38VariantsSection.subpanel,#hw38PatternsSection.subpanel,#hw37HubBar.subpanel,#hw37ColabProgressSection.subpanel,#hw37CanvasRenderSection.subpanel,#hw36HubBar.subpanel,#hw36MotionRecognitionSection.subpanel,#hw36AudioEmotionSection.subpanel{border:none;border-top:1px solid var(--line,#2A2A2A);border-radius:0;background:transparent;box-shadow:none;padding:16px 0;margin:16px 0;color:var(--ink,#EDEDED)}
+#hw25EvidenceSection.subpanel{background:transparent}
+.subcard{padding:12px 16px;border-radius:8px;border:1px solid var(--line,#2A2A2A);background:var(--surface2,#181818);display:grid;gap:8px;min-width:0;color:var(--ink,#EDEDED);transition:border-color .2s ease,background .2s ease}
+.subcard.interactive{cursor:pointer}
+.subcard.interactive:hover{border-color:var(--line-strong,#3A3A3A);background:#181818}
+.subcard.selected{border-color:var(--accent,#8AD0F8);background:#181818}
+#themeCards .subcard.selected{border:2px solid var(--accent,#8AD0F8)!important;background:#181818!important}
+.subcard b,.subcard h3,.subcard h4{color:var(--ink,#EDEDED)}
+#view-monitor.hw44-focused .hw44-focus-target{border:1px solid var(--accent,#8AD0F8)!important}
+#view-monitor.hw44-focused > .subpanel.hw44-focus-ancestor{border-top-color:var(--accent,#8AD0F8)!important}
+@media (max-width:480px){.subpanel{padding:12px 0;margin:12px 0}.subcard{padding:12px}}
+@media (prefers-reduced-motion:reduce){.subcard{transition:none!important}}
 </head>
 <body>
 <div class="mica-wash" aria-hidden="true"></div>
@@ -2554,7 +2573,928 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 <div class="panel-head"><div><div class="panel-title">AI 导演与工作流模板</div><div class="panel-sub">已注册工作流预设与工具能力目录</div></div></div>
 <div id="workflowList" class="grid-2"><div class="empty">加载工作流中…</div></div>
 </div>
+<nav id="dshWfSubTabs" class="dsh-wf-subtabs" role="tablist" aria-label="导演工具分组">
+<button type="button" role="tab" id="dshWfTab-camera" data-dsh-wf-tab="camera" aria-selected="true" aria-controls="hw48bSplineSection hw48cAnchorSection">相机</button>
+<button type="button" role="tab" id="dshWfTab-material" data-dsh-wf-tab="material" aria-selected="false" tabindex="-1" aria-controls="pbraTexelSection pbrbMapSection pbrcWearSection pbrdLightingSection">材质</button>
+<button type="button" role="tab" id="dshWfTab-map" data-dsh-wf-tab="map" aria-selected="false" tabindex="-1" aria-controls="mapaMapSiteSection mapbOsmWhitemodelSection mapcDemTerrainSection mapdOptionalSourcesSection">地图</button>
+<button type="button" role="tab" id="dshWfTab-mix" data-dsh-wf-tab="mix" aria-selected="false" tabindex="-1" aria-controls="hw48dMixSection">混音</button>
+</nav>
+<section id="mapaMapSiteSection" class="panel" role="region" aria-label="地图选址" data-dsh-wf-group="map" hidden>
+  <style>
+    .mapa-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+    .mapa-title{margin:0;font-size:16px}.mapa-sub{margin:4px 0 0;font-size:12px;opacity:.8}
+    .mapa-grid{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+    .mapa-field{display:flex;flex-direction:column;gap:4px;font-size:12px}
+    .mapa-input{padding:6px 8px;border-radius:6px;border:1px solid rgba(127,127,127,.4);background:rgba(127,127,127,.08);color:inherit;min-width:120px}
+    .mapa-result{margin-top:10px;padding:10px;border-radius:6px;background:rgba(127,127,127,.08);font-family:monospace;font-size:12px;white-space:pre-wrap;word-break:break-word}
+    .mapa-result-err{color:#f87171}.mapa-terms{font-size:12px;opacity:.85;margin-top:8px}
+  </style>
+  <div class="mapa-head">
+    <div><h3 class="mapa-title">地图选址</h3><p class="mapa-sub">中心经纬度 + 宽高米数生成 WGS84 选框 · GCJ02/BD09 双坐标 · 谷歌流式参考帧计划（无 key 仅出计划）</p></div>
+    <button type="button" id="mapaValidateBtn" class="hw40-tab">合成选框一键校验</button>
+  </div>
+  <div class="mapa-grid">
+    <label class="mapa-field">中心经度 lng<input id="mapaCenterLng" class="mapa-input" type="number" step="0.000001" value="116.404"></label>
+    <label class="mapa-field">中心纬度 lat<input id="mapaCenterLat" class="mapa-input" type="number" step="0.000001" value="39.915"></label>
+    <label class="mapa-field">宽（米）<input id="mapaWidthM" class="mapa-input" type="number" min="1" value="1000"></label>
+    <label class="mapa-field">高（米）<input id="mapaHeightM" class="mapa-input" type="number" min="1" value="800"></label>
+    <label class="mapa-field">输入坐标系<select id="mapaCoordSystem" class="mapa-input"><option value="wgs84">WGS84</option><option value="gcj02">GCJ02（高德）</option><option value="bd09">BD09（百度）</option></select></label>
+  </div>
+  <div id="mapaSiteResult" class="mapa-result" aria-live="polite">尚未校验。点「合成选框一键校验」生成 bbox 与双坐标。</div>
+  <p class="mapa-terms">条款提示：谷歌 3D 仅流式预览截帧作 AI 构图参考，须带署名，不导出不缓存网格，成片不直接用谷歌网格渲染；无 key 时仅出截帧计划。</p>
+  <script id="mapaMapSiteScript">
+    (function(){
+      var btn=document.getElementById('mapaValidateBtn'), out=document.getElementById('mapaSiteResult');
+      if(!btn||!out||btn.dataset.mapaBound==='1')return; btn.dataset.mapaBound='1';
+      function csrf(){return (typeof window!=='undefined'&&window.__DSH_CSRF_TOKEN__)||(document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]')&&document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content'))||'';}
+      btn.addEventListener('click',async function(){
+        btn.disabled=true; out.classList.remove('mapa-result-err'); out.textContent='正在校验地图选址...';
+        try{
+          var body={action:'validate',centerLng:parseFloat(document.getElementById('mapaCenterLng').value),centerLat:parseFloat(document.getElementById('mapaCenterLat').value),widthM:parseFloat(document.getElementById('mapaWidthM').value),heightM:parseFloat(document.getElementById('mapaHeightM').value),coordSystem:document.getElementById('mapaCoordSystem').value,
+            cameraTrajectory:[{tSec:0,lng:116.400,lat:39.910,altitudeM:120,headingDeg:350,pitchDeg:-25,label:'起点'},{tSec:10,lng:116.408,lat:39.920,altitudeM:180,headingDeg:10,pitchDeg:-15,label:'终点'}],durationSec:10,sampleIntervalSec:5};
+          var headers={'Content-Type':'application/json'}; var tok=csrf(); if(tok)headers['x-dsh-csrf-token']=tok;
+          var resp=await fetch('/api/studio/map-site',{method:'POST',headers:headers,body:JSON.stringify(body)});
+          var data=null; try{data=await resp.json();}catch(e){data=null;}
+          if(!resp.ok||!data||!data.ok){out.classList.add('mapa-result-err');out.textContent='校验失败 (HTTP '+resp.status+'): '+(data&&data.error?data.error:'未知错误');return;}
+          var lines=['bbox(WGS84): '+JSON.stringify(data.bbox),'面积/边长: '+data.areaM2+'㎡，宽 '+data.widthM+'m × 高 '+data.heightM+'m',
+            '双坐标 中心: WGS84('+data.coordinates.wgs84.lng+','+data.coordinates.wgs84.lat+') / GCJ02('+data.coordinates.gcj02.lng+','+data.coordinates.gcj02.lat+') / BD09('+data.coordinates.bd09.lng+','+data.coordinates.bd09.lat+')',
+            '参考帧计划: '+(data.googleReferencePlan?data.googleReferencePlan.status+'，共 '+(data.referenceFrames?data.referenceFrames.length:0)+' 帧（用途=AI构图参考）':'无'),
+            '条款: 流式预览截帧、带署名、不导出不缓存网格、成片不直接用谷歌网格渲染；无key仅出计划。','key状态: '+JSON.stringify(data.keyStatus)];
+          out.textContent=lines.join('\n');
+        }catch(err){out.classList.add('mapa-result-err');out.textContent='校验异常: '+(err&&err.message?err.message:String(err));}
+        finally{btn.disabled=false;}
+      });
+    })();
+  </script>
 </section>
+<section id="mapbOsmWhitemodelSection" class="panel" role="region" aria-label="OSM 建筑白模" data-dsh-wf-group="map" hidden>
+  <style>
+    .mapb-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+    .mapb-title{margin:0;font-size:16px}.mapb-sub{margin:4px 0 0;font-size:12px;opacity:.8}
+    .mapb-grid{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+    .mapb-field{display:flex;flex-direction:column;gap:4px;font-size:12px}
+    .mapb-input{padding:6px 8px;border-radius:6px;border:1px solid rgba(127,127,127,.4);background:rgba(127,127,127,.08);color:inherit;min-width:120px}
+    .mapb-result{margin-top:10px;padding:10px;border-radius:6px;background:rgba(127,127,127,.08);font-family:monospace;font-size:12px;white-space:pre-wrap;word-break:break-word}
+    .mapb-result-err{color:#f87171}.mapb-terms{font-size:12px;opacity:.85;margin-top:8px}
+    .mapb-badge{display:inline-block;padding:1px 8px;border-radius:999px;background:rgba(245,158,11,.18);color:#fbbf24;font-size:11px;margin-right:8px}
+  </style>
+  <div class="mapb-head">
+    <div><h3 class="mapb-title">OSM 建筑白模</h3><p class="mapb-sub">OSM 建筑轮廓拉伸 + 高度缺失估算（四级标注）· Blender bpy 脚本生成（未真渲染）· ODbL 署名</p></div>
+    <button type="button" id="mapbGenerateBtn" class="hw40-tab">合成样本一键生成</button>
+  </div>
+  <div class="mapb-grid">
+    <label class="mapb-field">bbox 西 lng<input id="mapbMinLng" class="mapb-input" type="number" step="0.000001" value="116.398"></label>
+    <label class="mapb-field">bbox 南 lat<input id="mapbMinLat" class="mapb-input" type="number" step="0.000001" value="39.911"></label>
+    <label class="mapb-field">bbox 东 lng<input id="mapbMaxLng" class="mapb-input" type="number" step="0.000001" value="116.410"></label>
+    <label class="mapb-field">bbox 北 lat<input id="mapbMaxLat" class="mapb-input" type="number" step="0.000001" value="39.919"></label>
+    <label class="mapb-field">层高（米）<input id="mapbFloorHeightM" class="mapb-input" type="number" step="0.1" min="1.5" max="6" value="3"></label>
+  </div>
+  <div id="mapbWhitemodelResult" class="mapb-result" aria-live="polite">尚未生成。点「合成样本一键生成」用合成 OSM 样本生成白模拉伸计划与 Blender 脚本。</div>
+  <p class="mapb-terms">诚实标注：当前为合成样本（synthetic:true）时不得当作真实地图数据；高度来源 tag/levels/estimated/default 逐栋标注不编造；Blender 脚本仅生成字符串（blenderRender:false，未真渲染）；数据 © OpenStreetMap contributors（ODbL 1.0）。</p>
+  <script id="mapbOsmWhitemodelScript">
+    (function(){
+      var btn=document.getElementById('mapbGenerateBtn'), out=document.getElementById('mapbWhitemodelResult');
+      if(!btn||!out||btn.dataset.mapbBound==='1')return; btn.dataset.mapbBound='1';
+      function csrf(){return (typeof window!=='undefined'&&window.__DSH_CSRF_TOKEN__)||(document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]')&&document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content'))||'';}
+      btn.addEventListener('click',async function(){
+        btn.disabled=true; out.classList.remove('mapb-result-err'); out.textContent='正在生成 OSM 建筑白模（合成样本）...';
+        try{
+          var bbox={minLng:parseFloat(document.getElementById('mapbMinLng').value),minLat:parseFloat(document.getElementById('mapbMinLat').value),maxLng:parseFloat(document.getElementById('mapbMaxLng').value),maxLat:parseFloat(document.getElementById('mapbMaxLat').value)};
+          var body={action:'plan',synthetic:true,bbox:bbox,floorHeightM:parseFloat(document.getElementById('mapbFloorHeightM').value)};
+          var headers={'Content-Type':'application/json'}; var tok=csrf(); if(tok)headers['x-dsh-csrf-token']=tok;
+          var resp=await fetch('/api/studio/osm-whitemodel',{method:'POST',headers:headers,body:JSON.stringify(body)});
+          var data=null; try{data=await resp.json();}catch(e){data=null;}
+          if(!resp.ok||!data||!data.ok){out.classList.add('mapb-result-err');out.textContent='生成失败 (HTTP '+resp.status+'): '+(data&&data.error?data.error:'未知错误');return;}
+          var first=(data.buildings&&data.buildings[0])||{};
+          var lines=[
+            '数据来源: '+(data.synthetic?'合成样本 synthetic:true（诚实降级，未取得真实 OSM 数据，不得当作真实地图）':'真实/提供的 OSM 数据')+'；source='+data.source,
+            '建筑数: '+data.buildingCount+' 栋；总占地: '+data.totalFootprintM2+'㎡；最高: '+data.maxHeightM+'m',
+            '高度来源分布: '+JSON.stringify(data.heightSourceDistribution)+'（tag=高度标签 / levels=层数×层高 / estimated=类型估算 / default=默认值）',
+            'Blender 脚本: '+(data.scriptLineCount||data.blenderScriptLineCount||0)+' 行；blenderRender='+String(data.blenderRender)+'（仅生成 bpy 脚本字符串，未真渲染）',
+            '首栋示例: '+(first.id||'-')+' 高 '+(first.heightM!=null?first.heightM:'-')+'m（来源 '+((first.heightSource)||'-')+'，屋顶 '+(first.roofShape||'flat')+'，顶点 '+(first.vertexCount||'-')+'，面积 '+(first.areaM2!=null?first.areaM2:'-')+'㎡）',
+            '溯源(ODbL): '+(data.attribution||'© OpenStreetMap contributors（ODbL 1.0）'),
+            (data.note||'')
+          ];
+          out.textContent=lines.join('\n');
+        }catch(err){out.classList.add('mapb-result-err');out.textContent='生成异常: '+(err&&err.message?err.message:String(err));}
+        finally{btn.disabled=false;}
+      });
+    })();
+  </script>
+</section>
+<section id="mapcDemTerrainSection" class="panel" role="region" aria-label="DEM 地形" data-dsh-wf-group="map" hidden>
+  <style>
+    .mapc-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+    .mapc-title{margin:0;font-size:16px}.mapc-sub{margin:4px 0 0;font-size:12px;opacity:.8}
+    .mapc-grid{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+    .mapc-field{display:flex;flex-direction:column;gap:4px;font-size:12px}
+    .mapc-input{padding:6px 8px;border-radius:6px;border:1px solid rgba(127,127,127,.4);background:rgba(127,127,127,.08);color:inherit;min-width:120px}
+    .mapc-result{margin-top:10px;padding:10px;border-radius:6px;background:rgba(127,127,127,.08);font-family:monospace;font-size:12px;white-space:pre-wrap;word-break:break-word}
+    .mapc-result-err{color:#f87171}.mapc-terms{font-size:12px;opacity:.85;margin-top:8px}
+    .mapc-badge{display:inline-block;padding:1px 8px;border-radius:999px;background:rgba(245,158,11,.18);color:#fbbf24;font-size:11px;margin-right:8px}
+  </style>
+  <div class="mapc-head">
+    <div><h3 class="mapc-title">DEM 地形</h3><p class="mapc-sub">Copernicus DEM 高程采样 + grid 高度场（样条净空同一真源）· 卫星贴图计划 · Blender bpy 脚本（未真渲染）</p></div>
+    <button type="button" id="mapcGenerateBtn" class="hw40-tab">合成地形一键生成</button>
+  </div>
+  <div class="mapc-grid">
+    <label class="mapc-field">bbox 西 lng<input id="mapcMinLng" class="mapc-input" type="number" step="0.000001" value="116.398"></label>
+    <label class="mapc-field">bbox 南 lat<input id="mapcMinLat" class="mapc-input" type="number" step="0.000001" value="39.911"></label>
+    <label class="mapc-field">bbox 东 lng<input id="mapcMaxLng" class="mapc-input" type="number" step="0.000001" value="116.410"></label>
+    <label class="mapc-field">bbox 北 lat<input id="mapcMaxLat" class="mapc-input" type="number" step="0.000001" value="39.919"></label>
+    <label class="mapc-field">分辨率档位<select id="mapcTier" class="mapc-input"><option value="GLO-30">GLO-30（约30m）</option><option value="GLO-90">GLO-90（约90m）</option></select></label>
+  </div>
+  <div id="mapcDemTerrainResult" class="mapc-result" aria-live="polite">尚未生成。点「合成地形一键生成」用确定性合成山丘网格生成 DEM 地形计划（synthetic:true 诚实降级，非真实 Copernicus DEM）。</div>
+  <p class="mapc-terms">诚实标注：未取得真实 DEM 高程时为合成地形（synthetic:true），不得当作真实地形；Blender 脚本仅生成字符串（blenderRender:false，未真渲染）；卫星瓦片仅出计划不真下载。高程署名：Copernicus DEM © ESA；贴图署名：© Esri, Maxar, Earthstar Geographics。</p>
+  <script id="mapcDemTerrainScript">
+    (function(){
+      var btn=document.getElementById('mapcGenerateBtn'), out=document.getElementById('mapcDemTerrainResult');
+      if(!btn||!out||btn.dataset.mapcBound==='1')return; btn.dataset.mapcBound='1';
+      function csrf(){return (typeof window!=='undefined'&&window.__DSH_CSRF_TOKEN__)||(document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]')&&document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content'))||'';}
+      btn.addEventListener('click',async function(){
+        btn.disabled=true; out.classList.remove('mapc-result-err'); out.textContent='正在生成 DEM 地形（合成地形）...';
+        try{
+          var bbox={minLng:parseFloat(document.getElementById('mapcMinLng').value),minLat:parseFloat(document.getElementById('mapcMinLat').value),maxLng:parseFloat(document.getElementById('mapcMaxLng').value),maxLat:parseFloat(document.getElementById('mapcMaxLat').value)};
+          var body={action:'plan',synthetic:true,bbox:bbox,resolutionTier:document.getElementById('mapcTier').value};
+          var headers={'Content-Type':'application/json'}; var tok=csrf(); if(tok)headers['x-dsh-csrf-token']=tok;
+          var resp=await fetch('/api/studio/dem-terrain',{method:'POST',headers:headers,body:JSON.stringify(body)});
+          var data=null; try{data=await resp.json();}catch(e){data=null;}
+          if(!resp.ok||!data||!data.ok){out.classList.add('mapc-result-err');out.textContent='生成失败 (HTTP '+resp.status+'): '+(data&&data.error?data.error:(data&&data.message)||'未知错误');return;}
+          var sat=data.satellitePlan||{};
+          var lines=[
+            '数据来源: '+(data.synthetic?'合成地形 synthetic:true（诚实降级，未取得真实 DEM，不得当作真实地形）':'真实/提供的 DEM 高程')+'；source='+data.source+'；档位='+(data.resolutionTier||data.tier||'-'),
+            '网格行列: '+(data.rowCount||'-')+' × '+(data.colCount||'-')+'，cellSize '+(data.cellSizeM!=null?data.cellSizeM:'-')+'m，origin '+JSON.stringify(data.origin||'-'),
+            '高程: min '+(data.minM!=null?data.minM:'-')+'m / max '+(data.maxM!=null?data.maxM:'-')+'m / mean '+(data.meanM!=null?data.meanM:'-')+'m / relief '+(data.reliefM!=null?data.reliefM:'-')+'m',
+            '坡度: 最大 '+(data.maxSlopeDeg!=null?data.maxSlopeDeg:'-')+'° / 平均 '+(data.meanSlopeDeg!=null?data.meanSlopeDeg:'-')+'°',
+            '卫星瓦片: '+((data.satelliteTileCount!=null?data.satelliteTileCount:(sat.tileCount!=null?sat.tileCount:'-')))+' 块，zoom '+(sat.zoom!=null?sat.zoom:'-')+'（仅计划，未真下载）',
+            'Blender 脚本: '+(data.scriptLineCount||data.blenderScriptLineCount||0)+' 行；blenderRender='+String(data.blenderRender)+'（仅生成 bpy 脚本字符串，未真渲染）',
+            '署名: '+(data.attribution||'Copernicus DEM © ESA')+'；'+(data.satelliteAttribution||''),
+            (data.note||'')
+          ];
+          out.textContent=lines.join('\n');
+        }catch(err){out.classList.add('mapc-result-err');out.textContent='生成异常: '+(err&&err.message?err.message:String(err));}
+        finally{btn.disabled=false;}
+      });
+    })();
+  </script>
+</section>
+<section id="mapdOptionalSourcesSection" class="panel" role="region" aria-label="地图可选源" data-dsh-wf-group="map" hidden>
+  <style>
+    .mapd-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+    .mapd-title{margin:0;font-size:16px}.mapd-sub{margin:4px 0 0;font-size:12px;opacity:.8}
+    .mapd-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:10px 0}
+    .mapd-card{padding:12px;border-radius:10px;background:rgba(127,127,127,.08);font-size:12px;line-height:1.55}
+    .mapd-card h4{margin:0 0 6px;font-size:13px}
+    .mapd-grid{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:10px}
+    .mapd-field{display:flex;flex-direction:column;gap:4px;font-size:12px}
+    .mapd-input{padding:6px 8px;border-radius:6px;border:1px solid rgba(127,127,127,.4);background:rgba(127,127,127,.08);color:inherit;min-width:120px}
+    .mapd-result{margin-top:10px;padding:10px;border-radius:6px;background:rgba(127,127,127,.08);font-family:monospace;font-size:12px;white-space:pre-wrap;word-break:break-word}
+    .mapd-result-err{color:#f87171}.mapd-terms{font-size:12px;opacity:.85;margin-top:8px}
+    .mapd-badge{display:inline-block;padding:1px 8px;border-radius:999px;background:rgba(245,158,11,.18);color:#fbbf24;font-size:11px;margin-right:8px}
+    .mapd-badge-ok{background:rgba(34,197,94,.18);color:#86efac}
+  </style>
+  <div class="mapd-head">
+    <div><h3 class="mapd-title">地图可选源</h3><p class="mapd-sub">Google Elevation / Google 3D Tiles 流式预览 / 高德静态图（用户自备 key · 条款提示 · 流式预览不导出）· 无 key 诚实降级开放主线</p></div>
+    <button type="button" id="mapdQuotaSampleBtn" class="hw40-tab">配额估算样本</button>
+  </div>
+  <div class="mapd-cards">
+    <div class="mapd-card"><h4>Google Elevation API <span class="mapd-badge">key 未配置</span></h4><div>免费额度：5000 次/月（采样点）<br>价格：超额计费（材料包未核实单价，以官方为准）<br>配置位：googleMapsKey（用户自备，不内置）<br>署名：Google<br>用途：高程采样可转 MAP-C 同格式 grid heightfield</div></div>
+    <div class="mapd-card"><h4>Google Map Tiles API · Photorealistic 3D Tiles <span class="mapd-badge">key 未配置</span></h4><div>免费额度：1000 次/月（流式会话），超额 $6/千次（材料包核实值，以官方为准），需绑卡计费<br>配置位：googleMapsKey（用户自备）<br>署名：Google<br>条款：流式预览专用，禁止导出/缓存/离线提取网格；成片不直接用谷歌网格渲染；仅按相机轨迹截参考帧喂 AI 构图参考</div></div>
+    <div class="mapd-card"><h4>高德静态图 / 选址预览 <span class="mapd-badge">key 未配置</span></h4><div>免费额度/价格：材料包未核实，以高德官方为准<br>配置位：amapKey（用户自备）<br>署名：高德地图（GCJ-02）<br>提示：GCJ-02 偏移系，与 WGS84 混用须先转换；3D 楼块不可导出结构化轮廓/高度数据，仅选址预览</div></div>
+  </div>
+  <div class="mapd-grid">
+    <label class="mapd-field">可选源<select id="mapdSource" class="mapd-input"><option value="google-elevation">Google Elevation（采样点）</option><option value="google-3d-tiles">Google 3D Tiles（流式会话）</option><option value="amap-static">高德静态图（张数）</option></select></label>
+    <label class="mapd-field">计划用量<input id="mapdUsage" class="mapd-input" type="number" step="1" min="0" value="6000"></label>
+    <label class="mapd-field">已用量<input id="mapdUsed" class="mapd-input" type="number" step="1" min="0" value="0"></label>
+    <button type="button" id="mapdEstimateBtn" class="hw40-tab">一键估算</button>
+    <button type="button" id="mapdNoKeyBtn" class="hw40-tab">无 key 降级计划</button>
+  </div>
+  <div id="mapdOptionalResult" class="mapd-result" aria-live="polite">尚未估算。点「配额估算样本」看样本：Elevation 6000 点（超额 1000）、3D Tiles 800 会话（额度内）。无 key 时诚实降级 planned-only，回退 open-data OSM+Copernicus DEM 主线，绝不内置 key、绝不真发请求。</div>
+  <p class="mapd-terms">条款要点：Elevation 5000 次/月免费、超额计费、保留 Google 署名；3D Tiles 1000 次/月免费后 $6/千次（需绑卡）、流式预览专用禁止导出/缓存网格、成片不直接用谷歌网格、参考帧带署名喂 AI 构图；高德 Key 自备、GCJ-02 偏移提示、3D 楼块不可导出结构化数据。单价来源为材料包核实值，以官方公布为准。无 key 或未确认条款（termsAcknowledged）时仅出请求计划（planned-only），endpoint 模板脱敏不含 key 值。</p>
+  <script id="mapdOptionalSourcesScript">
+    (function(){
+      var estBtn=document.getElementById('mapdEstimateBtn'), sampleBtn=document.getElementById('mapdQuotaSampleBtn'), noKeyBtn=document.getElementById('mapdNoKeyBtn'), out=document.getElementById('mapdOptionalResult');
+      if(!estBtn||!out||estBtn.dataset.mapdBound==='1')return; estBtn.dataset.mapdBound='1';
+      function csrf(){return (typeof window!=='undefined'&&window.__DSH_CSRF_TOKEN__)||(document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]')&&document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content'))||'';}
+      async function call(body){
+        out.classList.remove('mapd-result-err'); out.textContent='正在估算地图可选源（仅计划，不发请求）...';
+        try{
+          var headers={'Content-Type':'application/json'}; var tok=csrf(); if(tok)headers['x-dsh-csrf-token']=tok;
+          var resp=await fetch('/api/studio/map-optional-sources',{method:'POST',headers:headers,body:JSON.stringify(body)});
+          var data=null; try{data=await resp.json();}catch(e){data=null;}
+          if(!resp.ok||!data||data.ok===false && !data.sources){out.classList.add('mapd-result-err');out.textContent='请求失败 (HTTP '+resp.status+'): '+((data&&data.error)||'未知错误');return null;}
+          return data;
+        }catch(err){out.classList.add('mapd-result-err');out.textContent='请求异常: '+(err&&err.message?err.message:String(err));return null;}
+      }
+      function showQuota(d){
+        if(!d)return;
+        var fee=d.estimatedFeeRangeUSD?('$'+d.estimatedFeeRangeUSD.low+'~$'+d.estimatedFeeRangeUSD.high+'（以官方为准）'):'以官方为准（材料包未核实单价）';
+        out.textContent=[
+          '可选源: '+(d.name||d.sourceId||'-')+'；计划用量 '+(d.plannedUsage!=null?d.plannedUsage:'-')+' '+(d.unitLabel||'')+'（已用 '+(d.alreadyUsed!=null?d.alreadyUsed:'-')+'）',
+          '免费额度: '+(d.freeQuota!=null?d.freeQuota:'未核实')+' '+(d.freeQuotaUnit||'')+'；额度内 '+(d.withinFree!=null?d.withinFree:'-')+'，超额 '+(d.overFreeQuota!=null?d.overFreeQuota:'-'),
+          '预估费用区间: '+fee+'；单价来源：材料包核实值，以官方为准',
+          '价格提示: '+(d.priceNote||'-'),
+          '建议: '+(d.recommendation||(d.suggestions||[]).join(' ')||'-'),
+          '署名: '+(d.attribution||'-')+'；回退: '+(d.fallback||'open-data OSM+Copernicus DEM 主线')+'；networkRequestSent='+String(d.networkRequestSent)
+        ].join('\n');
+      }
+      estBtn.addEventListener('click',async function(){
+        var body={action:'quota-estimate',sourceId:document.getElementById('mapdSource').value,plannedUsage:parseInt(document.getElementById('mapdUsage').value,10),alreadyUsed:parseInt(document.getElementById('mapdUsed').value,10)||0};
+        showQuota(await call(body));
+      });
+      if(sampleBtn)sampleBtn.addEventListener('click',async function(){
+        var a=await call({action:'quota-estimate',sourceId:'google-elevation',plannedUsage:6000,alreadyUsed:0});
+        var b=await call({action:'quota-estimate',sourceId:'google-3d-tiles',plannedUsage:800,alreadyUsed:0});
+        if(a&&b){out.textContent='样本1 Elevation 6000点: 超额 '+(a.overFreeQuota!=null?a.overFreeQuota:'-')+'（免费额度 '+a.freeQuota+'），'+(a.summary||a.recommendation||'')+'\n样本2 3D Tiles 800会话: 超额 '+(b.overFreeQuota!=null?b.overFreeQuota:'-')+'（免费额度 '+b.freeQuota+'，额度内='+(b.withinFreeQuota!=null?String(b.withinFreeQuota):'-')+'），'+(b.summary||b.recommendation||'');}
+      });
+      if(noKeyBtn)noKeyBtn.addEventListener('click',async function(){
+        var src=document.getElementById('mapdSource').value;
+        var body={action:'request-plan',sourceId:src,keyConfigured:false,plannedUsage:parseInt(document.getElementById('mapdUsage').value,10)||0,bbox:{minLng:116.398,minLat:39.911,maxLng:116.410,maxLat:39.919},cameraTrajectoryFrames:[{center:{lng:116.404,lat:39.915}}]};
+        var d=await call(body); if(!d)return;
+        out.textContent=['可选源: '+(d.name||d.sourceId||'-')+'；mode='+(d.mode||'-')+'（无 key 诚实降级 planned-only，未配置不发请求）','keyConfigured='+String(d.keyConfigured)+'；keyConfigKey='+(d.keyConfigKey||'-')+'（用户自备，包内不内置）','fallback: '+(d.fallback||'-'),'endpoint（脱敏）: '+(d.endpoint||d.endpointTemplate||'-'),'署名: '+(d.attribution||'-')+'；networkRequestSent='+String(d.networkRequestSent)].join('\n');
+      });
+    })();
+  </script>
+</section>
+<section class="panel glass hw48b-panel" id="hw48bSplineSection" data-dsh-wf-group="camera">
+<style>
+.hw48b-panel{margin-top:16px}
+.hw48b-actions{display:flex;align-items:center;gap:12px;margin:10px 0}
+.hw48b-btn{padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(56,189,248,.16);color:inherit;cursor:pointer;font-weight:600}
+.hw48b-btn:hover{background:rgba(56,189,248,.28)}
+.hw48b-result{margin-top:10px;padding:12px;border-radius:8px;background:rgba(0,0,0,.22);font-size:13px;line-height:1.55}
+.hw48b-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:600;font-size:12px;margin-right:8px}
+.hw48b-pass{background:rgba(34,197,94,.2);color:#86efac}
+.hw48b-fail{background:rgba(239,68,68,.2);color:#fca5a5}
+.hw48b-list{margin:8px 0 0;padding-left:18px}
+.hw48b-err{color:#fca5a5}
+</style>
+<div class="panel-head"><div><div class="panel-title">相机轨道 · 样条净空</div><div class="panel-sub">Catmull-Rom 样条轨迹、高度场、水面与地标包围体逐帧几何净空预检（纯 JS 几何计算，非 Blender 渲染）</div></div></div>
+<div class="hw48b-actions">
+<button type="button" class="hw48b-btn" id="hw48bSplineDemoBtn">运行合成轨道净空校验</button>
+</div>
+<div id="hw48bSplineResult" class="hw48b-result">点击按钮运行合成一镜到底轨道净空校验。</div>
+</section>
+<script>
+(function () {
+  var btn = document.getElementById('hw48bSplineDemoBtn');
+  var out = document.getElementById('hw48bSplineResult');
+  if (!btn || !out) return;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  btn.addEventListener('click', async function () {
+    out.textContent = '校验计算中…';
+    var csrf = (typeof window !== 'undefined' && window.__DSH_CSRF_TOKEN__) ||
+      (document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]') && document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content')) ||
+      '';
+    var payload = {
+      controlPoints: [
+        [0, 6.0, 0],
+        [10, 4.2, 5],
+        [20, 3.6, 10],
+        [30, 8.5, 14]
+      ],
+      fps: 24,
+      durationSec: 2,
+      minClearance: 1.5,
+      waterLevel: 1.2,
+      heightfield: {
+        type: 'analytic',
+        base: 1.0,
+        amplitude: 1.4,
+        frequencyX: 0.15,
+        frequencyZ: 0.15,
+        phase: 0
+      },
+      landmarks: [
+        { id: 'arch-tower', center: [15, 4.0, 7.5], radius: 3.2 }
+      ]
+    };
+    try {
+      var res = await fetch('/api/studio/spline-clearance', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-dsh-csrf-token': csrf
+        },
+        body: JSON.stringify(payload)
+      });
+      var data = await res.json();
+      if (!res.ok || !data || !data.ok) {
+        out.innerHTML = '<div class="hw48b-err">校验失败：' + esc((data && data.error) || ('HTTP ' + res.status)) + '</div>';
+        return;
+      }
+      var badgeCls = data.verdict === 'pass' ? 'hw48b-pass' : 'hw48b-fail';
+      var html = '<div><span class="hw48b-badge ' + badgeCls + '">' + esc(data.verdict.toUpperCase()) + '</span>' +
+        '引擎：' + esc(data.engine) + ' | blenderRender=' + esc(data.blenderRender) +
+        ' | 总帧数=' + esc(data.frameCount) +
+        ' | 碰撞帧=' + esc(data.summary.collisionFrames) +
+        ' | 过近帧=' + esc(data.summary.tooCloseFrames) +
+        ' | 最差净空=' + (data.summary.worstClearance === null ? 'null' : esc(data.summary.worstClearance.toFixed(2)) + 'm') +
+        '</div>';
+      if (Array.isArray(data.badFrames) && data.badFrames.length > 0) {
+        html += '<ul class="hw48b-list">';
+        for (var i = 0; i < data.badFrames.length; i++) {
+          var bf = data.badFrames[i];
+          var obs = bf.nearestObstacle ? (bf.nearestObstacle.kind + (bf.nearestObstacle.id ? ':' + bf.nearestObstacle.id : '')) : 'none';
+          html += '<li>帧 #' + esc(bf.frame) + ' [' + esc(bf.flags.join(',')) + '] 净空 ' +
+            esc(bf.minClearance.toFixed(2)) + 'm (' + esc(obs) + ') — ' +
+            esc((bf.suggestions || []).join('；')) + '</li>';
+        }
+        html += '</ul>';
+      }
+      out.innerHTML = html;
+    } catch (err) {
+      out.innerHTML = '<div class="hw48b-err">请求异常：' + esc(err && err.message ? err.message : String(err)) + '</div>';
+    }
+  });
+})();
+</script>
+</section>
+<section class="panel glass hw48c-panel" id="hw48cAnchorSection" data-dsh-wf-group="camera">
+<style>
+.hw48c-panel{margin-top:16px}
+.hw48c-actions{display:flex;align-items:center;gap:12px;margin:10px 0}
+.hw48c-btn{padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(56,189,248,.16);color:inherit;cursor:pointer;font-weight:600}
+.hw48c-btn:hover{background:rgba(56,189,248,.28)}
+.hw48c-result{margin-top:10px;padding:12px;border-radius:8px;background:rgba(0,0,0,.22);font-size:13px;line-height:1.55}
+.hw48c-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:600;font-size:12px;margin-right:8px}
+.hw48c-pass{background:rgba(34,197,94,.2);color:#86efac}
+.hw48c-fail{background:rgba(239,68,68,.2);color:#fca5a5}
+.hw48c-list{margin:8px 0 0;padding-left:18px}
+.hw48c-err{color:#fca5a5}
+.hw48c-note{opacity:.75;font-size:12px}
+</style>
+<div class="panel-head"><div><div class="panel-title">锚点帧 · 首尾帧接力</div><div class="panel-sub">白模一镜到底渲染剔除片头崛起/片尾定格等包装段，只抽地标锚点构图帧；相邻锚点按 clipDurationFrames 步进构成首尾帧接力链 End_i = Start_(i+1)，断链必须检出。风格母版图 + 构图图双图锁定画风与构图，提示词自动并入反微缩词。无生图/生视频模型时诚实降级：只输出规划规范与校验，不假装已生成。</div></div></div>
+<div class="hw48c-actions">
+<button type="button" class="hw48c-btn" id="hw48cAnchorDemoBtn">运行锚点接力合成校验</button>
+<span class="hw48c-note">合成自检：plan 抽锚点 → build 建链 → validate（含一处故意断链）</span>
+</div>
+<div id="hw48cAnchorResult" class="hw48c-result">点击按钮运行合成锚点接力校验。</div>
+</section>
+<script>
+(function () {
+  var btn = document.getElementById('hw48cAnchorDemoBtn');
+  var out = document.getElementById('hw48cAnchorResult');
+  if (!btn || !out) return;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function csrfToken() {
+    return (typeof window !== 'undefined' && window.__DSH_CSRF_TOKEN__) ||
+      (document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]') && document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content')) ||
+      '';
+  }
+
+  async function postAction(payload) {
+    var res = await fetch('/api/studio/anchor-relay', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-dsh-csrf-token': csrfToken()
+      },
+      body: JSON.stringify(payload)
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) {
+      throw new Error((data && data.error) || ('HTTP ' + res.status));
+    }
+    return data;
+  }
+
+  btn.addEventListener('click', async function () {
+    out.textContent = '锚点接力合成校验计算中…';
+    try {
+      var plan = await postAction({
+        action: 'plan',
+        fps: 24,
+        minGapFrames: 12,
+        segments: [
+          { id: 'intro-rise', kind: 'intro', startFrame: 0, endFrame: 47, label: '片头崛起' },
+          { id: 'narrative-1', kind: 'narrative', startFrame: 48, endFrame: 263 },
+          { id: 'narrative-2', kind: 'narrative', startFrame: 264, endFrame: 479 },
+          { id: 'outro-freeze', kind: 'outro', startFrame: 480, endFrame: 527, label: '片尾定格' }
+        ],
+        landmarks: [
+          { id: 'front-gate', frame: 120 },
+          { id: 'mid-tower', timeSec: 11.5 },
+          { id: 'in-packaging', frame: 20 }
+        ]
+      });
+
+      var built = await postAction({
+        action: 'build',
+        anchors: plan.anchors,
+        clipDurationFrames: 72
+      });
+
+      var syntheticClips = built.clips.map(function (clip, idx) {
+        var startHash = 'frame-' + clip.startFrame;
+        var endHash = 'frame-' + clip.endFrame;
+        return { index: idx, startHash: startHash, endHash: endHash };
+      });
+      var brokenAt = -1;
+      if (syntheticClips.length >= 3) {
+        brokenAt = 1;
+        syntheticClips[brokenAt].endHash = 'deliberate-break';
+      }
+      var validated = await postAction({
+        action: 'validate',
+        clips: syntheticClips
+      });
+
+      var badgeCls = validated.verdict === 'pass' ? 'hw48c-pass' : 'hw48c-fail';
+      var html = '<div><span class="hw48c-badge ' + badgeCls + '">' + esc(String(validated.verdict).toUpperCase()) + '</span>' +
+        '引擎：' + esc(plan.engine) +
+        ' | 锚点数=' + esc(plan.anchorCount) +
+        ' | clips=' + esc(built.clipCount) +
+        ' | relay 中继帧=' + esc((built.relayFrames || []).join(',')) +
+        ' | 断链=' + esc(validated.brokenLinks.map(function (l) { return l.from + '→' + l.to; }).join(', ') || '无') +
+        '</div>';
+      html += '<div style="margin-top:6px">剔除包装段：' + esc((plan.excludedSegments || []).map(function (s) { return s.id + '(' + s.kind + ')'; }).join('、') || '无') + '</div>';
+      html += '<ul class="hw48c-list">';
+      for (var i = 0; i < plan.anchors.length; i++) {
+        var a = plan.anchors[i];
+        html += '<li>锚点帧 #' + esc(a.frame) + ' [' + esc(a.source) + '] 段=' + esc(a.segmentId || '-') +
+          (a.landmarkId ? ' 地标=' + esc(a.landmarkId) : '') + '</li>';
+      }
+      html += '</ul>';
+      html += '<div class="hw48c-note" style="margin-top:6px">合成 hash 中第 ' + esc(brokenAt) + ' 段尾帧被故意篡改，validate 应检出该处断链（verdict=' + esc(validated.verdict) + '）。无生图/生视频模型时本面板只做规划与校验，不生成媒体。</div>';
+      out.innerHTML = html;
+    } catch (err) {
+      out.innerHTML = '<div class="hw48c-err">请求失败（诚实降级，未生成任何媒体）：' + esc(err && err.message ? err.message : String(err)) + '</div>';
+    }
+  });
+})();
+</script>
+<section class="panel glass hw48d-panel" id="hw48dMixSection" data-dsh-wf-group="mix" hidden>
+<style>
+.hw48d-panel{margin-top:16px}
+.hw48d-actions{display:flex;align-items:center;gap:12px;margin:10px 0}
+.hw48d-btn{padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(56,189,248,.16);color:inherit;cursor:pointer;font-weight:600}
+.hw48d-btn:hover{background:rgba(56,189,248,.28)}
+.hw48d-result{margin-top:10px;padding:12px;border-radius:8px;background:rgba(0,0,0,.22);font-size:13px;line-height:1.55}
+.hw48d-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:600;font-size:12px;margin-right:8px}
+.hw48d-pass{background:rgba(34,197,94,.2);color:#86efac}
+.hw48d-list{margin:8px 0 0;padding-left:18px}
+.hw48d-err{color:#fca5a5}
+.hw48d-note{opacity:.75;font-size:12px}
+</style>
+<div class="panel-head"><div><div class="panel-title">混音 · 接缝微融与对比</div><div class="panel-sub">接缝 4 帧余弦微融合、原生拟音包络 ducking 与 loudnorm 两遍归一、地标时刻对齐 vstack 对比。无真音频/视频时诚实降级：只输出参数计划，不假装已渲染。</div></div></div>
+<div class="hw48d-actions">
+<button type="button" class="hw48d-btn" id="hw48dMixDemoBtn">运行混音对比合成校验</button>
+<span class="hw48d-note">合成自检：seam → ducking → loudnorm → compare</span>
+</div>
+<div id="hw48dMixResult" class="hw48d-result">点击按钮运行混音对比合成校验。</div>
+</section>
+<script>
+(function () {
+  var btn = document.getElementById('hw48dMixDemoBtn');
+  var out = document.getElementById('hw48dMixResult');
+  if (!btn || !out) return;
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function csrfToken() {
+    return (typeof window !== 'undefined' && window.__DSH_CSRF_TOKEN__) ||
+      (document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]') && document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content')) ||
+      '';
+  }
+  async function postAction(payload) {
+    var res = await fetch('/api/studio/mix-compare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dsh-csrf-token': csrfToken() },
+      body: JSON.stringify(payload)
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+    return data;
+  }
+  function fmtN(n) { return typeof n === 'number' ? n.toFixed(4) : String(n); }
+  btn.addEventListener('click', async function () {
+    out.textContent = '混音对比合成校验计算中…';
+    try {
+      var seam = await postAction({ action: 'seam', fps: 24, blendFrames: 4, curve: 'cosine', seams: [{ id: 'seam-cut-1', frame: 240 }, { id: 'seam-cut-2', timeSec: 12.5 }] });
+      var ducking = await postAction({ action: 'ducking', musicLevelDb: -14, duckDb: 6, attackSec: 0.05, releaseSec: 0.3, thresholdDb: -24, events: [{ timeSec: 2.0, durationSec: 1.2, label: '脚步声', peakDb: -8 }, { timeSec: 7.5, durationSec: 0.8, label: '关门声', peakDb: -3 }] });
+      var loud = await postAction({ action: 'loudnorm', targetI: -14, targetTp: -1, targetLra: 11, measured: { input_i: -20.5, input_tp: -3.2, input_lra: 9.0, input_thresh: -31.0, target_offset: 0.5 } });
+      var loudNoMeas = await postAction({ action: 'loudnorm' });
+      var compare = await postAction({ action: 'compare', layout: 'vstack', referenceDurationSec: 100, replicaDurationSec: 110, landmarks: [{ id: 'entrance', timeSec: 10, label: '入场' }, { id: 'climax', timeSec: 80, label: '高潮' }] });
+      var s0 = seam.seams[0];
+      var html = '<div><span class="hw48d-badge hw48d-pass">PASS</span>引擎：' + esc(seam.engine) + ' | 接缝数=' + esc(seam.seams.length) + ' | blendFrames=' + esc(seam.blendFrames) + '</div>';
+      html += '<div style="margin-top:6px">权重曲线（' + esc(s0.id) + '）：首帧 in=' + esc(fmtN(s0.weights[0].inWeight)) + ' out=' + esc(fmtN(s0.weights[0].outWeight)) + '，末帧 in=' + esc(fmtN(s0.weights[s0.weights.length - 1].inWeight)) + ' out=' + esc(fmtN(s0.weights[s0.weights.length - 1].outWeight)) + '</div>';
+      html += '<div>ducking 包络数=' + esc(ducking.envelopes.length) + '，降幅=' + esc(ducking.params.duckDb) + 'dB，sidechaincompress：' + esc(ducking.ffmpeg.split(';')[0]) + '</div>';
+      html += '<div>loudnorm linear=' + esc(loud.linear) + '（pass2 filter：' + esc(loud.pass2.filter) + '）；无 measured 时 requiresMeasurement=' + esc(loudNoMeas.pass2.requiresMeasurement) + '</div>';
+      html += '<ul class="hw48d-list">';
+      for (var i = 0; i < compare.mappings.length; i++) {
+        var m = compare.mappings[i];
+        html += '<li>地标 ' + esc(m.id) + '：reference=' + esc(fmtN(m.referenceTimeSec)) + 's replica=' + esc(fmtN(m.replicaTimeSec)) + 's delta=' + esc(fmtN(m.deltaSec)) + 's</li>';
+      }
+      html += '</ul>';
+      html += '<div class="hw48d-note" style="margin-top:6px">ffmpeg 对比：' + esc(compare.ffmpeg) + '。无真音频/视频时本面板只出参数计划，不假装已渲染。</div>';
+      out.innerHTML = html;
+    } catch (err) {
+      out.innerHTML = '<div class="hw48d-err">请求失败（诚实降级，未渲染任何媒体）：' + esc(err && err.message ? err.message : String(err)) + '</div>';
+    }
+  });
+})();
+</script>
+<section class="panel glass pbra-panel" id="pbraTexelSection" data-dsh-wf-group="material" hidden>
+<style>
+.pbra-panel{margin-top:16px}
+.pbra-actions{display:flex;align-items:center;gap:12px;margin:10px 0}
+.pbra-btn{padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(56,189,248,.16);color:inherit;cursor:pointer;font-weight:600}
+.pbra-btn:hover{background:rgba(56,189,248,.28)}
+.pbra-result{margin-top:10px;padding:12px;border-radius:8px;background:rgba(0,0,0,.22);font-size:13px;line-height:1.55}
+.pbra-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:600;font-size:12px;margin-right:8px}
+.pbra-pass{background:rgba(34,197,94,.2);color:#86efac}
+.pbra-fail{background:rgba(239,68,68,.2);color:#fca5a5}
+.pbra-list{margin:8px 0 0;padding-left:18px}
+.pbra-err{color:#fca5a5}
+.pbra-note{opacity:.75;font-size:12px}
+</style>
+<div class="panel-head"><div><div class="panel-title">Texel Density · 贴图密度检查</div><div class="panel-sub">贴图分辨率(px)/模型物理长度(cm) = px/cm；同场景同层级物件密度须一致，近镜拉高、远景压低省显存。hero 近镜 / mid 中景 / background 远景三档统一标准，超 8192 建议拆 UV。</div></div></div>
+<div class="pbra-actions">
+<button type="button" class="pbra-btn" id="pbraTexelDemoBtn">运行贴图密度合成校验</button>
+<span class="pbra-note">合成自检：check（hero 箱子）→ recommend → scene（含同 tier 高低密度不一致样本）</span>
+</div>
+<div id="pbraTexelResult" class="pbra-result">点击按钮运行贴图密度合成校验。</div>
+</section>
+<script>
+(function () {
+  var btn = document.getElementById('pbraTexelDemoBtn');
+  var out = document.getElementById('pbraTexelResult');
+  if (!btn || !out) return;
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function csrfToken() {
+    return (typeof window !== 'undefined' && window.__DSH_CSRF_TOKEN__) ||
+      (document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]') && document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content')) ||
+      '';
+  }
+  async function postAction(payload) {
+    var res = await fetch('/api/studio/texel-density', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dsh-csrf-token': csrfToken() },
+      body: JSON.stringify(payload)
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+    return data;
+  }
+  function fmtN(n) { return typeof n === 'number' ? n.toFixed(2) : String(n); }
+  btn.addEventListener('click', async function () {
+    out.textContent = '贴图密度合成校验计算中…';
+    try {
+      var chk = await postAction({ action: 'check', tier: 'hero', textureWidthPx: 1024, textureHeightPx: 1024, modelLengthCm: 32, modelWidthCm: 32 });
+      var rec = await postAction({ action: 'recommend', tier: 'hero', modelLengthCm: 100 });
+      var scene = await postAction({
+        action: 'scene', toleranceRatio: 1.5,
+        items: [
+          { id: 'crate-a', tier: 'mid', textureWidthPx: 512, modelLengthCm: 32 },
+          { id: 'crate-b', tier: 'mid', textureWidthPx: 512, modelLengthCm: 30 },
+          { id: 'crate-blurry', tier: 'mid', textureWidthPx: 128, modelLengthCm: 32 }
+        ]
+      });
+      var badgeCls = scene.consistent ? 'pbra-pass' : 'pbra-fail';
+      var html = '<div><span class="pbra-badge ' + badgeCls + '">' + esc(scene.consistent ? 'CONSISTENT' : 'INCONSISTENT') + '</span>引擎：' + esc(chk.engine) + '</div>';
+      html += '<div style="margin-top:6px">hero 箱子：' + esc(fmtN(chk.pxPerCm)) + ' px/cm，verdict=' + esc(chk.verdict) + '，各向异性比=' + esc(fmtN(chk.anisotropyRatio)) + '，估算显存≈' + esc(fmtN(chk.estimatedVramMiB)) + ' MiB（估算）。建议：' + esc(chk.advice) + '</div>';
+      html += '<div>推荐尺寸：100cm hero 需 ' + esc(fmtN(rec.requiredPx)) + 'px → 建议 ' + esc(rec.recommendedPx) + 'px（实际 ' + esc(fmtN(rec.actualPxPerCm)) + ' px/cm，exceedsMax=' + esc(rec.exceedsMax) + '）</div>';
+      html += '<ul class="pbra-list">';
+      for (var i = 0; i < scene.items.length; i++) {
+        var it = scene.items[i];
+        html += '<li>' + esc(it.id) + '：' + esc(fmtN(it.pxPerCm)) + ' px/cm [' + esc(it.verdict) + ']</li>';
+      }
+      html += '</ul>';
+      var mid = scene.tiers && scene.tiers.mid;
+      html += '<div class="pbra-note" style="margin-top:6px">同 tier spreadRatio=' + esc(mid ? fmtN(mid.spreadRatio) : '-') + '，outliers=' + esc(mid ? (mid.outliers.join(', ') || '无') : '-') + '。' + esc(scene.summary) + '</div>';
+      out.innerHTML = html;
+    } catch (err) {
+      out.innerHTML = '<div class="pbra-err">请求失败（诚实显示，未生成任何贴图）：' + esc(err && err.message ? err.message : String(err)) + '</div>';
+    }
+  });
+})();
+</script>
+<section class="panel glass pbrb-panel" id="pbrbMapSection" data-dsh-wf-group="material" hidden>
+<style>
+.pbrb-panel{margin-top:16px}
+.pbrb-actions{display:flex;align-items:center;gap:12px;margin:10px 0}
+.pbrb-btn{padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(56,189,248,.16);color:inherit;cursor:pointer;font-weight:600}
+.pbrb-btn:hover{background:rgba(56,189,248,.28)}
+.pbrb-result{margin-top:10px;padding:12px;border-radius:8px;background:rgba(0,0,0,.22);font-size:13px;line-height:1.55}
+.pbrb-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:600;font-size:12px;margin-right:8px}
+.pbrb-pass{background:rgba(34,197,94,.2);color:#86efac}
+.pbrb-warn{background:rgba(234,179,8,.2);color:#fde68a}
+.pbrb-fail{background:rgba(239,68,68,.2);color:#fca5a5}
+.pbrb-list{margin:8px 0 0;padding-left:18px}
+.pbrb-err{color:#fca5a5}
+.pbrb-note{opacity:.75;font-size:12px}
+</style>
+<div class="panel-head"><div><div class="panel-title">PBR 三图规范校验</div><div class="panel-sub">albedo 不含光影且明度受限（过暗/过亮都不行）；albedo+metallic+roughness 三图齐全且尺寸一致；metallic 应近二值，中间值多为错误。本面板仅报告，不自动改图。</div></div></div>
+<div class="pbrb-actions">
+<button type="button" class="pbrb-btn" id="pbrbMapDemoBtn">运行 PBR 三图合成校验</button>
+<span class="pbrb-note">合成自检：①合格样本 ②问题样本（近黑近白 + metallic 全中间值 + roughness 尺寸不一致）</span>
+</div>
+<div id="pbrbMapResult" class="pbrb-result">点击按钮运行 PBR 三图合成校验。</div>
+</section>
+<script>
+(function () {
+  var btn = document.getElementById('pbrbMapDemoBtn');
+  var out = document.getElementById('pbrbMapResult');
+  if (!btn || !out) return;
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function csrfToken() {
+    return (typeof window !== 'undefined' && window.__DSH_CSRF_TOKEN__) ||
+      (document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]') && document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content')) ||
+      '';
+  }
+  function makeGray(w, h, fn) {
+    var data = [];
+    for (var i = 0; i < w * h; i++) data.push(fn(i));
+    return { width: w, height: h, data: data };
+  }
+  function fmtN(n) { return typeof n === 'number' ? n.toFixed(3) : String(n); }
+  function badge(v) {
+    var cls = v === 'pass' ? 'pbrb-pass' : v === 'warn' ? 'pbrb-warn' : 'pbrb-fail';
+    return '<span class="pbrb-badge ' + cls + '">' + esc(String(v).toUpperCase()) + '</span>';
+  }
+  function renderBlock(title, r) {
+    var html = '<div style="margin-top:8px">' + badge(r.verdict) + esc(title) + '：complete=' + esc(r.complete) + '，sizeConsistent=' + esc(r.sizeConsistent) + '</div>';
+    if (r.albedo && r.albedo.ok) html += '<div>albedo 明度：darkRatio=' + esc(fmtN(r.albedo.darkRatio)) + '，brightRatio=' + esc(fmtN(r.albedo.brightRatio)) + '，mean=' + esc(fmtN(r.albedo.mean)) + '，verdict=' + esc(r.albedo.verdict) + '</div>';
+    if (r.metallic && r.metallic.ok) html += '<div>metallic 二值化：midRatio=' + esc(fmtN(r.metallic.midRatio)) + '，lowRatio=' + esc(fmtN(r.metallic.lowRatio)) + '，highRatio=' + esc(fmtN(r.metallic.highRatio)) + '，verdict=' + esc(r.metallic.verdict) + '</div>';
+    if (r.roughness && r.roughness.ok) html += '<div>roughness：mean=' + esc(fmtN(r.roughness.mean)) + '，min=' + esc(fmtN(r.roughness.min)) + '，max=' + esc(fmtN(r.roughness.max)) + '，stdDev=' + esc(fmtN(r.roughness.stdDev)) + '</div>';
+    if ((r.issues || []).length) {
+      html += '<ul class="pbrb-list">';
+      for (var i = 0; i < r.issues.length; i++) html += '<li>' + esc(r.issues[i]) + '</li>';
+      html += '</ul>';
+    }
+    return html;
+  }
+  async function post(payload) {
+    var res = await fetch('/api/studio/pbr-map-check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dsh-csrf-token': csrfToken() },
+      body: JSON.stringify(payload)
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+    return data;
+  }
+  btn.addEventListener('click', async function () {
+    out.textContent = 'PBR 三图合成校验计算中…';
+    try {
+      var good = await post({
+        albedo: makeGray(64, 64, function (i) { return 110 + (i % 40); }),
+        metallic: makeGray(64, 64, function (i) { return (i % 2 === 0) ? 0 : 255; }),
+        roughness: makeGray(64, 64, function (i) { return 120 + (i % 30); })
+      });
+      var bad = await post({
+        albedo: makeGray(64, 64, function (i) { return i < 64 * 32 ? 4 : 251; }),
+        metallic: makeGray(64, 64, function () { return 128; }),
+        roughness: makeGray(32, 32, function () { return 150; })
+      });
+      var html = renderBlock('①合格样本', good);
+      html += renderBlock('②问题样本', bad);
+      html += '<div class="pbrb-note" style="margin-top:6px">②应为 fail：albedo 大面积近黑+近白、metallic 全中间值、roughness 尺寸不一致。本校验仅报告，不自动改图。</div>';
+      out.innerHTML = html;
+    } catch (err) {
+      out.innerHTML = '<div class="pbrb-err">请求失败（诚实显示，未改动任何贴图）：' + esc(err && err.message ? err.message : String(err)) + '</div>';
+    }
+  });
+})();
+</script>
+
+
+
+<section class="panel glass pbrc-panel" id="pbrcWearSection" data-dsh-wf-group="material" hidden>
+<style>
+.pbrc-panel{margin-top:16px}
+.pbrc-actions{display:flex;align-items:center;gap:12px;margin:10px 0}
+.pbrc-btn{padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(251,191,36,.16);color:inherit;cursor:pointer;font-weight:600}
+.pbrc-btn:hover{background:rgba(251,191,36,.28)}
+.pbrc-result{margin-top:10px;padding:12px;border-radius:8px;background:rgba(0,0,0,.22);font-size:13px;line-height:1.55}
+.pbrc-list{margin:8px 0 0;padding-left:18px}
+.pbrc-err{color:#fca5a5}
+.pbrc-note{opacity:.75;font-size:12px}
+.pbrc-block{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
+</style>
+<div class="panel-head"><div><div class="panel-title">脏旧 Noise 叠加预设</div><div class="panel-sub">贴图太干净是假的主因：roughness 叠加黑白 noise 打乱反光一致性；albedo 的脏污/刮痕/褪色/沾黏须体现在每张 PBR 图且合理。本面板只输出合成计划与 Blender 节点蓝图，不真渲染、不改图。</div></div></div>
+<div class="pbrc-actions">
+<button type="button" class="pbrc-btn" id="pbrcWearDemoBtn">运行脏旧预设合成计划</button>
+<span class="pbrc-note">合成自检：daily-wear 与 heavy-grime 两个预设（带 usage/scene/era）</span>
+</div>
+<div id="pbrcWearResult" class="pbrc-result">点击按钮运行脏旧预设合成计划。</div>
+</section>
+<script>
+(function () {
+  var btn = document.getElementById('pbrcWearDemoBtn');
+  var out = document.getElementById('pbrcWearResult');
+  if (!btn || !out) return;
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function csrfToken() {
+    return (typeof window !== 'undefined' && window.__DSH_CSRF_TOKEN__) ||
+      (document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]') && document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content')) ||
+      '';
+  }
+  async function post(payload) {
+    var res = await fetch('/api/studio/wear-noise', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dsh-csrf-token': csrfToken() },
+      body: JSON.stringify(payload)
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+    return data;
+  }
+  function renderBlock(title, r) {
+    var preset = r.preset || {};
+    var alb = (r.maps && r.maps.albedo && r.maps.albedo.operations) || [];
+    var rgh = (r.maps && r.maps.roughness && r.maps.roughness.operations) || [];
+    var met = (r.maps && r.maps.metallic && r.maps.metallic.operations) || [];
+    var nodes = (r.blenderNodes && r.blenderNodes.nodes) || [];
+    var html = '<div class="pbrc-block"><strong>' + esc(title) + '</strong>：preset=' + esc(preset.name || preset.id || '-') + '（' + esc(preset.id || '-') + '）</div>';
+    html += '<div>albedo operations=' + esc(alb.length) + '，roughness operations=' + esc(rgh.length) + '，metallic operations=' + esc(met.length) + '</div>';
+    html += '<div>blenderNodes 节点数=' + esc(nodes.length) + '（blenderRender=' + esc(r.blenderNodes ? r.blenderNodes.blenderRender : '-') + '，未真渲染）</div>';
+    if ((r.warnings || []).length) {
+      html += '<ul class="pbrc-list">';
+      for (var i = 0; i < r.warnings.length; i++) html += '<li>' + esc(r.warnings[i]) + '</li>';
+      html += '</ul>';
+    } else {
+      html += '<div class="pbrc-note">warnings：无</div>';
+    }
+    html += '<div class="pbrc-note" style="margin-top:6px">aiBrief 摘要：' + esc(String(r.aiBrief || '').slice(0, 220)) + '…</div>';
+    return html;
+  }
+  btn.addEventListener('click', async function () {
+    out.textContent = '脏旧预设合成计划计算中…';
+    try {
+      var daily = await post({ presetId: 'daily-wear', usage: '每日使用数月，有正常磨损与轻微刮痕', scene: '室内外日常工作场景', era: '现代当代' });
+      var heavy = await post({ presetId: 'heavy-grime', usage: '长期高强度使用且少清洁，污垢累积明显', scene: '工坊尘土环境', era: '近现代久置未维护' });
+      var html = renderBlock('①日常磨损 daily-wear', daily);
+      html += renderBlock('②重脏污 heavy-grime', heavy);
+      html += '<div class="pbrc-note" style="margin-top:6px">本面板仅输出合成计划与节点蓝图，未真渲染、未生成贴图文件。</div>';
+      out.innerHTML = html;
+    } catch (err) {
+      out.innerHTML = '<div class="pbrc-err">请求失败（诚实显示，未生成任何计划）：' + esc(err && err.message ? err.message : String(err)) + '</div>';
+    }
+  });
+})();
+</script>
+
+<section class="panel glass pbrd-panel" id="pbrdLightingSection" data-dsh-wf-group="material" hidden>
+<style>
+.pbrd-panel{margin-top:16px}
+.pbrd-actions{display:flex;align-items:center;gap:12px;margin:10px 0}
+.pbrd-btn{padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(251,191,36,.16);color:inherit;cursor:pointer;font-weight:600}
+.pbrd-btn:hover{background:rgba(251,191,36,.28)}
+.pbrd-result{margin-top:10px;padding:12px;border-radius:8px;background:rgba(0,0,0,.22);font-size:13px;line-height:1.55}
+.pbrd-list{margin:8px 0 0;padding-left:18px}
+.pbrd-err{color:#fca5a5}
+.pbrd-note{opacity:.75;font-size:12px}
+.pbrd-block{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
+</style>
+<div class="panel-head"><div><div class="panel-title">打光验收 · 白膜清单与引擎对照</div><div class="panel-sub">打光决定上限：灯光好，纯白膜也好看。跨引擎同模型同贴图效果不同（albedo 色差 + roughness 反光率），须以目标引擎效果为准验收。本面板先跑 Clay 门禁 + 打光清单，再登记目标引擎对照截图位，不真渲染。</div></div></div>
+<div class="pbrd-actions">
+<button type="button" class="pbrd-btn" id="pbrdLightingDemoBtn">运行打光验收合成校验</button>
+<span class="pbrd-note">合成自检：三点布光（key 4 / fill 1 / rim 2）+ clay 入参 + 双引擎双镜头对照</span>
+</div>
+<div id="pbrdLightingResult" class="pbrd-result">点击按钮运行打光验收合成校验。</div>
+</section>
+<script>
+(function () {
+  var btn = document.getElementById('pbrdLightingDemoBtn');
+  var out = document.getElementById('pbrdLightingResult');
+  if (!btn || !out) return;
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function csrfToken() {
+    return (typeof window !== 'undefined' && window.__DSH_CSRF_TOKEN__) ||
+      (document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]') && document.querySelector('meta[name="dsh-csrf-token"],meta[name="csrf-token"]').getAttribute('content')) ||
+      '';
+  }
+  async function post(payload) {
+    var res = await fetch('/api/studio/lighting-acceptance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dsh-csrf-token': csrfToken() },
+      body: JSON.stringify(payload)
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+    return data;
+  }
+  btn.addEventListener('click', async function () {
+    out.textContent = '打光验收合成校验计算中…';
+    try {
+      var data = await post({
+        action: 'plan',
+        lights: [
+          { role: 'key', intensity: 4, angleDeg: 45 },
+          { role: 'fill', intensity: 1 },
+          { role: 'rim', intensity: 2 },
+          { role: 'ambient', intensity: 0.3 }
+        ],
+        exposureEv: 0,
+        whiteBalanceK: 5500,
+        clay: { compositionScore: 0.8, floatGapCm: 1, figureHeightM: 1.75 },
+        engines: [{ id: 'blender', label: 'Blender' }, { id: 'unreal', label: 'Unreal' }],
+        shots: [{ id: 'shot-01', label: '全景定场' }, { id: 'shot-02', label: '近景特写' }],
+        referenceEngine: 'blender'
+      });
+      var lighting = data.lighting || {};
+      var checks = lighting.checks || [];
+      var counts = { pass: 0, warn: 0, fail: 0 };
+      checks.forEach(function (c) { if (counts[c.status] !== undefined) counts[c.status]++; });
+      var slots = (data.compare && data.compare.slots) || [];
+      var clayStatus = lighting.clayGate ? lighting.clayGate.status : '未跑 Clay 门禁';
+      var html = '<div class="pbrd-block"><strong>打光验收（plan）</strong>：verdict=' + esc(lighting.verdict || '-')
+        + '，keyFillRatio=' + esc(lighting.keyFillRatio === null || lighting.keyFillRatio === undefined ? 'null' : lighting.keyFillRatio)
+        + '，clayGate status=' + esc(clayStatus) + '</div>';
+      html += '<div>checks 计数 pass/warn/fail=' + counts.pass + '/' + counts.warn + '/' + counts.fail + '（共 ' + checks.length + ' 项，清单 ' + esc((lighting.checklist || []).length) + ' 项）</div>';
+      html += '<div>引擎对照截图位 slots=' + slots.length + '（双引擎×双镜头，目标引擎=' + esc((data.compare && data.compare.referenceEngine) || '-') + '），门禁顺序=' + esc((data.gateOrder || []).join(' → ')) + '</div>';
+      if (checks.length) {
+        html += '<ul class="pbrd-list">';
+        checks.forEach(function (c) { html += '<li>' + esc(c.status) + ' · ' + esc(c.id) + '：' + esc(c.message || '') + '</li>'; });
+        html += '</ul>';
+      }
+      html += '<div class="pbrd-note" style="margin-top:6px">' + esc(data.summary || '') + '</div>';
+      html += '<div class="pbrd-note" style="margin-top:6px">本面板仅做纯 JS 合成校验与截图位登记计划，未真渲染；跨引擎最终以目标引擎截图为准。</div>';
+      out.innerHTML = html;
+    } catch (err) {
+      out.innerHTML = '<div class="pbrd-err">请求失败（诚实显示，未生成任何验收入计划）：' + esc(err && err.message ? err.message : String(err)) + '</div>';
+    }
+  });
+})();
+</script>
+<script id="dshWfSubTabsScript">
+(function(){
+  var KEY='dsh-wf-subtab-v1';
+  var tabs=Array.prototype.slice.call(document.querySelectorAll('#dshWfSubTabs [data-dsh-wf-tab]'));
+  if(!tabs.length) return;
+  var groups={camera:['hw48bSplineSection','hw48cAnchorSection'],material:['pbraTexelSection','pbrbMapSection','pbrcWearSection','pbrdLightingSection'],map:['mapaMapSiteSection','mapbOsmWhitemodelSection','mapcDemTerrainSection','mapdOptionalSourcesSection'],mix:['hw48dMixSection']};
+  function current(){
+    var v=null; try{v=localStorage.getItem(KEY);}catch(e){}
+    return (v && groups[v]) ? v : 'camera';
+  }
+  function apply(g, focus){
+    tabs.forEach(function(t){
+      var on=t.getAttribute('data-dsh-wf-tab')===g;
+      t.setAttribute('aria-selected', on?'true':'false');
+      t.tabIndex=on?0:-1;
+      if(on && focus) t.focus();
+    });
+    Object.keys(groups).forEach(function(k){
+      var on=k===g;
+      groups[k].forEach(function(id){
+        var el=document.getElementById(id);
+        if(el){ el.hidden=!on; el.setAttribute('data-dsh-wf-visible', on?'1':'0'); }
+      });
+    });
+    try{localStorage.setItem(KEY,g);}catch(e){}
+  }
+  tabs.forEach(function(t,i){
+    t.addEventListener('click',function(){apply(t.getAttribute('data-dsh-wf-tab'),false);});
+    t.addEventListener('keydown',function(e){
+      var n=null;
+      if(e.key==='ArrowRight') n=tabs[(i+1)%tabs.length];
+      else if(e.key==='ArrowLeft') n=tabs[(i-1+tabs.length)%tabs.length];
+      else if(e.key==='Home') n=tabs[0];
+      else if(e.key==='End') n=tabs[tabs.length-1];
+      if(n){e.preventDefault();apply(n.getAttribute('data-dsh-wf-tab'),true);}
+    });
+  });
+  apply(current(),false);
+})();
+</script>
 <!-- Monitor -->
 <section class="view" id="view-monitor">
 <div id="hw44ParserFocusBar" class="hw44-focus-bar" role="region" aria-label="解析中心聚焦视图">
@@ -2584,6 +3524,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <summary>生产监控次要说明与折叠索引（默认收起 · 点击展开）</summary>
   <p>首屏仅保留主题导航与核心监控状态；各模块原始 DOM ID（HW29–HW38、HW22）全部保留在下方以确保零回归与 dupIds=0。</p>
 </details>
+
 
 <section id="hw48FrameScreeningSection" class="panel hw48-panel" role="region" aria-label="定量筛片">
   <style>
@@ -3640,7 +4581,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <div id="hw24IssueLocatorList" class="hw24-issues" aria-live="polite"></div>
   <div id="hw23DemoStatus" class="hw23-status" data-state="empty" aria-live="polite">空态：尚未载入演示种子（绝不保存密钥，演示数据 · 非真实外部接入）。</div>
 </section>
-<section id="hw25EvidenceSection" class="panel hw25-section" aria-label="HW25 截图证据视图">
+<section id="hw25EvidenceSection" class="subpanel hw25-section" aria-label="HW25 截图证据视图">
   <div class="hw25-head">
     <span class="hw25-title">截图证据视图（HW25 · 仅展示通过 PNG 魔数/尺寸/SHA256 校验的真实截图）</span>
     <span id="hw25EvidenceMeta" class="hw25-meta" aria-live="polite">未载入 index.json · 引擎：unavailable · 真实截图：0（缺实机截图不算真完成）</span>
@@ -3663,7 +4604,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <a id="hw29JumpSsh" class="hw29-chip" href="#hw29SshGuideSection">SSH 远程渲染引导</a>
   <a id="hw29JumpAudio" class="hw29-chip" href="#hw29AudioGuideSection">音源配置引导（网络·链接·本地）</a>
 </div>
-<section id="hw29ColabGuideSection" class="panel hw29-panel" aria-label="HW29 Colab 配置引导">
+<section id="hw29ColabGuideSection" class="subpanel hw29-panel" aria-label="HW29 Colab 配置引导">
   <div class="hw29-head">
     <span class="hw29-title">Colab 远端渲染配置引导（HW29）</span>
     <span id="hw29ColabBadge" class="hw29-badge" aria-live="polite">待用户填写 · 未连接</span>
@@ -3689,7 +4630,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   </div>
   <div id="hw29ColabStatus" class="hw29-status" aria-live="polite">状态：待用户填写（hasSecret=false）。</div>
 </section>
-<section id="hw29SshGuideSection" class="panel hw29-panel" aria-label="HW29 SSH 远程渲染配置引导">
+<section id="hw29SshGuideSection" class="subpanel hw29-panel" aria-label="HW29 SSH 远程渲染配置引导">
   <div class="hw29-head">
     <span class="hw29-title">SSH 远程渲染配置引导（HW29）</span>
     <span id="hw29SshBadge" class="hw29-badge" aria-live="polite">待用户填写 · 未连接</span>
@@ -3723,7 +4664,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   </div>
   <div id="hw29SshStatus" class="hw29-status" aria-live="polite">状态：待用户填写（hasSecret=false）。</div>
 </section>
-<section id="hw29AudioGuideSection" class="panel hw29-panel" aria-label="HW29 音源配置引导">
+<section id="hw29AudioGuideSection" class="subpanel hw29-panel" aria-label="HW29 音源配置引导">
   <div class="hw29-head">
     <span class="hw29-title">音源配置引导（HW29 · 网络 / 链接 / 本地三模式）</span>
     <span id="hw29AudioBadge" class="hw29-badge" aria-live="polite">待用户填写 · 未连接</span>
@@ -3768,7 +4709,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <a id="hw30JumpTester" class="hw30-chip" href="#hw30AnimeTestSection">动漫解析测试页</a>
 </div>
 
-<section id="hw30KazumiRulesSection" class="panel hw30-panel" aria-label="HW30 Kazumi 规则管理">
+<section id="hw30KazumiRulesSection" class="subpanel hw30-panel" aria-label="HW30 Kazumi 规则管理">
   <div class="hw30-head">
     <span class="hw30-title">Kazumi 规则框架（HW30 · 零内置来源）</span>
     <span id="hw30RulesBadge" class="hw30-badge" aria-live="polite">待用户自备导入 · 零内置来源</span>
@@ -3791,7 +4732,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   </ul>
 </section>
 
-<section id="hw30AnimeTestSection" class="panel hw30-panel" aria-label="HW30 动漫解析测试页">
+<section id="hw30AnimeTestSection" class="subpanel hw30-panel" aria-label="HW30 动漫解析测试页">
   <div class="hw30-head">
     <span class="hw30-title">动漫解析测试页（HW30 · 三段提取链）</span>
     <span id="hw30TestBadge" class="hw30-badge" aria-live="polite">待选择规则 · 未执行</span>
@@ -3821,7 +4762,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <a id="hw31JumpShortVideo" class="hw31-chip" href="#hw31ShortVideoSection">短视频解析与脚本框架</a>
 </div>
 
-<section id="hw31MusicParserSection" class="panel hw31-panel" aria-label="HW31 音乐解析页">
+<section id="hw31MusicParserSection" class="subpanel hw31-panel" aria-label="HW31 音乐解析页">
   <div class="hw31-head">
     <span class="hw31-title">音乐解析页（HW31 · MusicFree / 洛雪式 · 零内置音源）</span>
     <span id="hw31MusicBadge" class="hw31-badge" aria-live="polite">待用户自备导入 · 零内置音源</span>
@@ -3861,7 +4802,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   </ul>
 </section>
 
-<section id="hw31ShortVideoSection" class="panel hw31-panel" aria-label="HW31 短视频解析与脚本自选框架">
+<section id="hw31ShortVideoSection" class="subpanel hw31-panel" aria-label="HW31 短视频解析与脚本自选框架">
   <div class="hw31-head">
     <span class="hw31-title">短视频解析与脚本自选框架（HW31 · 零内置脚本）</span>
     <span id="hw31VideoBadge" class="hw31-badge" aria-live="polite">待用户自备导入 · 零内置脚本</span>
@@ -3900,7 +4841,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <a id="hw32JumpSfx" class="hw32-chip" href="#hw32SfxSection">音效扩展试听页（零内置音效库）</a>
 </div>
 
-<section id="hw32EnhanceSection" class="panel hw32-panel" aria-label="HW32 视频超分补帧页">
+<section id="hw32EnhanceSection" class="subpanel hw32-panel" aria-label="HW32 视频超分补帧页">
   <div class="hw32-head">
     <span class="hw32-title">视频超分补帧页（HW32 · 零内置引擎）</span>
     <span id="hw32EnhanceBadge" class="hw32-badge" aria-live="polite">待用户自备引擎 · 503</span>
@@ -3938,7 +4879,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <div id="hw32EnhanceStatus" class="hw32-status" aria-live="polite">当前状态：待用户自备引擎（builtInEnginesCount=0）。</div>
 </section>
 
-<section id="hw32SfxSection" class="panel hw32-panel" aria-label="HW32 音效扩展试听页">
+<section id="hw32SfxSection" class="subpanel hw32-panel" aria-label="HW32 音效扩展试听页">
   <div class="hw32-head">
     <span class="hw32-title">音效扩展试听页（HW32 · 零内置音效库）</span>
     <span id="hw32SfxBadge" class="hw32-badge" aria-live="polite">待用户自备导入 · 零内置音效库</span>
@@ -3979,7 +4920,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <a id="hw33JumpTools" class="hw33-chip" href="#hw33ToolTiersSection">工具三级分类（基础/进阶/高级）</a>
 </div>
 
-<section id="hw33AuxFlagsSection" class="panel hw33-panel" aria-label="HW33 辅助页功能开关">
+<section id="hw33AuxFlagsSection" class="subpanel hw33-panel" aria-label="HW33 辅助页功能开关">
   <div class="hw33-head">
     <span class="hw33-title">辅助页功能开关（HW33 · 关闭即返回 503 feature-disabled）</span>
     <span id="hw33FlagsBadge" class="hw33-badge" aria-live="polite">6 / 6 已开启</span>
@@ -3996,7 +4937,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <div id="hw33FlagsStatus" class="hw33-status" aria-live="polite">当前状态：全部 6 项视频制作辅助开关默认开启（未连接后端时仅展示本地态）。</div>
 </section>
 
-<section id="hw33ToolTiersSection" class="panel hw33-panel" aria-label="HW33 工具三级分类暴露控制">
+<section id="hw33ToolTiersSection" class="subpanel hw33-panel" aria-label="HW33 工具三级分类暴露控制">
   <div class="hw33-head">
     <span class="hw33-title">工具三级分类暴露控制（HW33 · 基础 / 进阶 / 高级）</span>
     <span id="hw33ToolsBadge" class="hw33-badge" aria-live="polite">暴露 12 / 12 · 节省 0 tok</span>
@@ -4034,7 +4975,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <a id="hw34JumpCatalog" class="hw34-chip" href="#hw34NamedCatalogSection">全量命名清单（JSON/MD 导出）</a>
 </div>
 
-<section id="hw34AnimationBrowseSection" class="panel hw34-panel" aria-label="HW34 动画展示细分">
+<section id="hw34AnimationBrowseSection" class="subpanel hw34-panel" aria-label="HW34 动画展示细分">
   <div class="hw34-head">
     <span class="hw34-title">动画展示细分（HW34 · 演示态 · 非真实成片）</span>
     <span id="hw34BrowseBadge" class="hw34-badge" aria-live="polite">共 18 项 · 演示态 · 非真实成片</span>
@@ -4066,7 +5007,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   </div>
 </section>
 
-<section id="hw34NamedCatalogSection" class="panel hw34-panel" aria-label="HW34 全量命名清单">
+<section id="hw34NamedCatalogSection" class="subpanel hw34-panel" aria-label="HW34 全量命名清单">
   <div class="hw34-head">
     <span class="hw34-title">全量命名清单（HW34 · 唯一编号与唯一命名）</span>
     <span id="hw34CatalogBadge" class="hw34-badge" aria-live="polite">18 / 18 零重复</span>
@@ -4186,7 +5127,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 }
 </style>
 
-<section id="hw38HubBar" class="panel" aria-label="HW38 AI 界面仿真与模式库导航">
+<section id="hw38HubBar" class="subpanel" aria-label="HW38 AI 界面仿真与模式库导航">
   <strong>HW38 AI 界面仿真模式库与健康检查修复（3.0.0-20270102-ae114）</strong>
   <div>
     <button type="button" id="hw38JumpVariants">AI 界面变体仿真</button>
@@ -4194,7 +5135,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   </div>
 </section>
 
-<section id="hw38VariantsSection" class="panel" aria-label="HW38 AI 界面仿真变体">
+<section id="hw38VariantsSection" class="subpanel" aria-label="HW38 AI 界面仿真变体">
   <h3>AI 界面仿真变体（HW38 · 仅结构仿真 / 零品牌素材）</h3>
   <p id="hw38VarHonesty" aria-live="polite">演示 fixture · 非真实模型回复（不含任何品牌商标或外部 SVG）</p>
   <div>
@@ -4217,7 +5158,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <p id="hw38VarStatus" aria-live="polite">变体 count=3 · 当前 VAR-01</p>
 </section>
 
-<section id="hw38PatternsSection" class="panel" aria-label="HW38 高仿真 UI 模式库">
+<section id="hw38PatternsSection" class="subpanel" aria-label="HW38 高仿真 UI 模式库">
   <h3>高仿真 UI 模式库登记与校验（HW38 · 5 要素必选）</h3>
   <p>必选布局要素：header / bubble / composer / thinking / toolcard（缺要素 400 / 缺 CSRF 403 / 未知 404）</p>
   <div class="hw38-table-wrap">
@@ -4324,7 +5265,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 }
 </style>
 
-<section id="hw37HubBar" class="panel" aria-label="HW37 Colab 进度与画布渲染导航">
+<section id="hw37HubBar" class="subpanel" aria-label="HW37 Colab 进度与画布渲染导航">
   <strong>HW37 Colab 渲染进度与画布能力增强（3.0.0-20270102-ae114）</strong>
   <div>
     <button type="button" id="hw37JumpColab">Colab 渲染进度可视化</button>
@@ -4332,7 +5273,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   </div>
 </section>
 
-<section id="hw37ColabProgressSection" class="panel" aria-label="HW37 Colab 渲染进度可视化">
+<section id="hw37ColabProgressSection" class="subpanel" aria-label="HW37 Colab 渲染进度可视化">
   <h3>Colab 渲染进度可视化（HW37 · 单调递增 / 诚实失败态）</h3>
   <p id="hw37ColabHonesty" aria-live="polite">演示 fixture · 非真实 Colab 会话（GPU 型号未连接 · 不编造会话状态）</p>
   <div class="hw37-bar-track" aria-label="渲染进度条"><div id="hw37ColabBarFill" class="hw37-bar-fill"></div></div>
@@ -4351,7 +5292,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <p id="hw37ColabStatus" aria-live="polite">stage=done · percent=100% · elapsedMs=12000 · etaMs=0</p>
 </section>
 
-<section id="hw37CanvasRenderSection" class="panel" aria-label="HW37 画布渲染能力与预设">
+<section id="hw37CanvasRenderSection" class="subpanel" aria-label="HW37 画布渲染能力与预设">
   <h3>画布 / 渲染能力增强与预设校验（HW37 · 字幕安全区标线）</h3>
   <p id="hw37CanvasHonesty" aria-live="polite">无真实渲染引擎时返回 503 feature-disabled，绝不假装出片。</p>
   <div id="hw37SafeFrame" class="hw37-safe-frame" aria-label="画布宽高比与字幕安全区预览">
@@ -4433,7 +5374,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 }
 </style>
 
-<section id="hw36HubBar" class="panel" aria-label="HW36 动态识别与音频情绪导航">
+<section id="hw36HubBar" class="subpanel" aria-label="HW36 动态识别与音频情绪导航">
   <strong>HW36 视频动态识别与音频情绪转场（3.0.0-20270102-ae114）</strong>
   <div>
     <button type="button" id="hw36JumpMotion">视频动态识别（连续读帧）</button>
@@ -4441,7 +5382,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   </div>
 </section>
 
-<section id="hw36MotionRecognitionSection" class="panel" aria-label="HW36 视频动态识别连续读帧">
+<section id="hw36MotionRecognitionSection" class="subpanel" aria-label="HW36 视频动态识别连续读帧">
   <h3>视频动态识别 · 连续读帧（HW36 · 非单张截图）</h3>
   <p id="hw36MotionHonesty" aria-live="polite">演示 fixture · 非真实成片（无真实视频时诚实空态）</p>
   <div class="hw36-timeline-strip" id="hw36TimelineStrip" role="list" aria-label="连续帧时间轴">
@@ -4458,7 +5399,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <p id="hw36MotionStatus" aria-live="polite">16 帧序列 · 切点 3 · 静止段 3 · 黑帧段 1</p>
 </section>
 
-<section id="hw36AudioEmotionSection" class="panel" aria-label="HW36 音频情绪分析与转场配合">
+<section id="hw36AudioEmotionSection" class="subpanel" aria-label="HW36 音频情绪分析与转场配合">
   <h3>音频情绪分析与转场配合（HW36 · RIFF/WAVE 分段能量）</h3>
   <p id="hw36AudioHonesty" aria-live="polite">演示 fixture · 非真实成片（无真实音频诚实空态，不编造情绪结论）</p>
   <div class="hw36-table-wrap">
@@ -4488,7 +5429,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <a id="hw35JumpPrinciples" class="hw35-chip" href="#hw35PrinciplesGateSection">十二/六原则门禁（18 项）</a>
 </div>
 
-<section id="hw35ThinkingFlowSection" class="panel hw35-panel" aria-label="HW35 思维流程开关">
+<section id="hw35ThinkingFlowSection" class="subpanel hw35-panel hw44-match" aria-label="HW35 思维流程开关">
   <div class="hw35-head">
     <span class="hw35-title">思维流程开关（HW35 · P0 先思考再制作）</span>
     <span id="hw35ThinkingBadge" class="hw35-badge" aria-live="polite">门禁开启 · 409 thinking-required</span>
@@ -4513,7 +5454,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <div id="hw35ThinkingStatus" class="hw35-status" aria-live="polite">当前状态：门禁已开启，请补齐 6 项清单与 18 项原则决策。</div>
 </section>
 
-<section id="hw35PrinciplesGateSection" class="panel hw35-panel" aria-label="HW35 十二/六原则门禁">
+<section id="hw35PrinciplesGateSection" class="subpanel hw35-panel" aria-label="HW35 十二/六原则门禁">
   <div class="hw35-head">
     <span class="hw35-title">十二 / 六原则进思维门禁（HW35 · 12 动画 + 6 剪辑叙事）</span>
     <span id="hw35PrinciplesBadge" class="hw35-badge" aria-live="polite">共 18 项 · 豁免必写理由</span>
@@ -8687,10 +9628,10 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 <div class="panel glass">
 <div class="panel-head"><div><div class="panel-title">动效控制与无障碍</div><div class="panel-sub">支持 prefers-reduced-motion 与低性能降级</div></div></div>
 <div class="grid-2">
-<label class="card" style="display:flex;justify-content:space-between;align-items:center"><span>启用背景星光与动效</span><input type="checkbox" id="optAnim" checked></label>
-<label class="card" style="display:flex;justify-content:space-between;align-items:center"><span>强制减少动态效果 (Reduced Motion)</span><input type="checkbox" id="optReduced"></label>
-<label class="card" style="display:flex;justify-content:space-between;align-items:center"><span>高对比度边框</span><input type="checkbox" id="optContrast"></label>
-<label class="card"><span>动效强度：<b id="intensityVal">0.85</b></span><input type="range" id="optIntensity" min="0" max="1" step="0.05" value="0.85"></label>
+<label class="subcard" style="display:flex;justify-content:space-between;align-items:center"><span>启用背景星光与动效</span><input type="checkbox" id="optAnim" checked></label>
+<label class="subcard" style="display:flex;justify-content:space-between;align-items:center"><span>强制减少动态效果 (Reduced Motion)</span><input type="checkbox" id="optReduced"></label>
+<label class="subcard" style="display:flex;justify-content:space-between;align-items:center"><span>高对比度边框</span><input type="checkbox" id="optContrast"></label>
+<label class="subcard"><span>动效强度：<b id="intensityVal">0.85</b></span><input type="range" id="optIntensity" min="0" max="1" step="0.05" value="0.85"></label>
 </div>
 </div>
 <div class="panel glass">
@@ -8757,7 +9698,18 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 
 <section class="view" id="view-config-center" aria-label="09 配置中心">
   <div class="panel hw39-center-panel">
-    <h2>09 配置中心 · DSH FilmWorks（3.1.2-20270102-ae118）</h2>
+    <h2>09 配置中心 · DSH FilmWorks（3.3.0-20270102-ae136）</h2>
+
+    <div class="mapa-keys" style="margin:12px 0">
+      <label style="display:block;font-size:12px;margin-bottom:6px">高德地图 Key（用户自备 · 存配置中心 · 脱敏不回显）
+        <input id="mapaAmapKey" type="password" autocomplete="off" placeholder="留空则不配置 / 保持不变">
+      </label>
+      <label style="display:block;font-size:12px">谷歌地图 Key（用户自备 · 存配置中心 · 脱敏不回显）
+        <input id="mapaGoogleMapsKey" type="password" autocomplete="off" placeholder="留空则不配置 / 仅出参考帧计划">
+      </label>
+      <p style="font-size:12px;opacity:.8;margin:6px 0 0">内置无任何 key；未配置谷歌 key 时地图选址仅输出流式参考帧计划（不截帧、不导出网格）。</p>
+    </div>
+
     <p>集中管理五类配置引导（Colab / 音源 / 动漫源 / 短视频脚本 / SSH）、模块独立 Provider 配置、辅助页功能开关与工具三级分类暴露控制。零内置盗版源，凭据零回显。</p>
     <div class="hw39-card-grid">
       <button type="button" class="hw39-entry-btn" data-hw39-view="monitor" data-hw39-target="hw29ColabGuideSection"><strong>Colab 配置引导</strong><span>HW29 远程算力与连接测试</span></button>
@@ -8824,7 +9776,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 </aside>
 </div>
 <footer class="bottom-drawer">
-<span>DSH FilmWorks · build 3.1.2-20270102-ae118</span>
+<span>DSH FilmWorks · build 3.3.0-20270102-ae136</span>
 <span id="bottomSummary" class="muted">等待同步…</span>
 </footer>
 </div>
@@ -9002,7 +9954,7 @@ function syncThemeUi(ts) {
   const cards = themeEngine.listThemes().map((t, idx) => {
     const sw = (swatchMap[t.id] || []).map(c => `<i class="swatch-dot" style="background:${c}"></i>`).join('');
     return `
-    <div class="card interactive stagger-item ${t.id === ts.themeId ? 'selected' : ''}" style="--stagger:${idx}" data-pick-theme="${esc(t.id)}" tabindex="0" role="button">
+    <div class="subcard interactive stagger-item ${t.id === ts.themeId ? 'selected' : ''}" style="--stagger:${idx}" data-pick-theme="${esc(t.id)}" tabindex="0" role="button">
       <div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(t.name)}</b><span class="badge">${esc(t.label)}</span></div>
       <div class="muted">${esc(t.description)}</div>
       <div class="swatch-row">${sw}</div>
@@ -9063,7 +10015,7 @@ function renderVideoPresetGallery() {
   const curHero = getActiveHeroRel();
   const curAvatar = getActiveAvatarRel();
   grid.innerHTML = VIDEO_PRESETS.map((vp, idx) => `
-    <div class="card video-preview-card stagger-item ${curHero === vp.rel ? 'selected' : ''}" style="--stagger:${idx}">
+    <div class="subcard video-preview-card stagger-item ${curHero === vp.rel ? 'selected' : ''}" style="--stagger:${idx}">
       <video src="${esc(nachoAsset(vp.rel))}" autoplay loop muted playsinline style="width:100%;height:142px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></video>
       <div><b>${esc(vp.label)}</b><div class="muted">${esc(vp.meta)}</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
@@ -9312,7 +10264,7 @@ function renderAll() {
     : emptyCard(hiddenProbeProjCount > 0 ? `暂无真实项目记录（已默认隐藏 ${hiddenProbeProjCount} 个测试探针）` : '暂无项目数据 · 可在「06 生产监控」配置工作目录或开始渲染');
 
   $('dashTasks').innerHTML = dedupTasks.length
-    ? dedupTasks.slice(0, 6).map((t, i) => `<div class="card interactive stagger-item" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between;gap:6px;align-items:center"><b>${esc(t.title || t.id)}${t.repeatCount > 1 ? ` <span class="badge">×${t.repeatCount}</span>` : ''}</b><span class="badge ${esc(t.status)}">${esc(fmtStatusLabel(t.status))}</span></div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
+    ? dedupTasks.slice(0, 6).map((t, i) => `<div class="subcard interactive stagger-item" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between;gap:6px;align-items:center"><b>${esc(t.title || t.id)}${t.repeatCount > 1 ? ` <span class="badge">×${t.repeatCount}</span>` : ''}</b><span class="badge ${esc(t.status)}">${esc(fmtStatusLabel(t.status))}</span></div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
     : emptyCard(hiddenProbeTaskCount > 0 ? `暂无真实任务记录（已默认隐藏 ${hiddenProbeTaskCount} 个测试探针）` : '暂无任务记录');
 
   const visJobsList = showProbes ? jobsList : jobsList.filter(j => !isProbeName(j.id || j.outputName || ''));
@@ -9348,7 +10300,7 @@ function renderAll() {
   const tf = $('taskFilter')?.value || 'all';
   const filteredTasks = dedupTasks.filter(t => (tf === 'all' || t.status === tf) && (!tq || `${t.title} ${t.id}`.toLowerCase().includes(tq)));
   $('taskList').innerHTML = filteredTasks.length
-    ? filteredTasks.map((t, i) => `<div class="card interactive stagger-item ${state.selectedTask === t.id ? 'selected' : ''}" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}${t.repeatCount > 1 ? ` <span class="badge">×${t.repeatCount}</span>` : ''}</b><span class="badge ${esc(t.status)}">${esc(fmtStatusLabel(t.status))}</span></div><div class="muted">${esc(t.id)} · ${esc(fmtTaskProgress(t.progress))}</div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
+    ? filteredTasks.map((t, i) => `<div class="subcard interactive stagger-item ${state.selectedTask === t.id ? 'selected' : ''}" style="--stagger:${i}" data-task="${esc(t.id)}"><div style="display:flex;justify-content:space-between"><b>${esc(t.title || t.id)}${t.repeatCount > 1 ? ` <span class="badge">×${t.repeatCount}</span>` : ''}</b><span class="badge ${esc(t.status)}">${esc(fmtStatusLabel(t.status))}</span></div><div class="muted">${esc(t.id)} · ${esc(fmtTaskProgress(t.progress))}</div><div class="bar"><i style="width:${t.progress?.percent || 0}%"></i></div></div>`).join('')
     : `<div class="empty">${hiddenProbeTaskCount > 0 && !showProbes ? `暂无真实任务记录（已默认隐藏 ${hiddenProbeTaskCount} 个测试探针，可勾选右上角「显示测试探针」查看）` : '没有匹配的任务'}</div>`;
   if (typeof window !== 'undefined' && window.DSH_AE_BACKEND_UI && typeof window.DSH_AE_BACKEND_UI.annotateTaskCards === 'function') {
     window.DSH_AE_BACKEND_UI.annotateTaskCards($('taskList'), filteredTasks);
