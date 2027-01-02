@@ -63,11 +63,24 @@ const normalizeEntry = (entry, previous = null) => {
   const interval = Number(entry.checkIntervalHours)
   const pinnedVersion = entry.pinnedVersion == null || entry.pinnedVersion === '' ? null : String(entry.pinnedVersion).trim().replace(/^v/i, '')
   if (pinnedVersion && !parseSemver(pinnedVersion)) throw new TypeError(`invalid pinnedVersion for ${id}`)
+  const rawAssetPattern = typeof entry.assetPattern === 'string'
+    ? entry.assetPattern.trim()
+    : ''
+  const assetPattern = rawAssetPattern ? rawAssetPattern.slice(0, 240) : null
+  if (assetPattern !== null) {
+    try {
+      new RegExp(assetPattern, 'i')
+    } catch (error) {
+      throw new TypeError(
+        `invalid assetPattern for ${id}: ${String(error?.message || error)}`,
+      )
+    }
+  }
   return {
     id, name, repo, kind: typeof entry.kind === 'string' && entry.kind ? entry.kind.slice(0, 80) : 'community-upstream',
     pinnedVersion, channel,
     checkIntervalHours: Number.isFinite(interval) ? Math.max(1, Math.min(24 * 30, Math.floor(interval))) : DEFAULT_CHECK_INTERVAL_HOURS,
-    assetPattern: typeof entry.assetPattern === 'string' ? entry.assetPattern.slice(0, 240) : null,
+    assetPattern,
     license: typeof entry.license === 'string' ? entry.license.slice(0, 120) : 'unknown',
     attribution: typeof entry.attribution === 'string' ? entry.attribution.slice(0, 240) : repo,
     autoUpdate: entry.autoUpdate === true,
@@ -117,6 +130,7 @@ export function createUpstreamRegistry({
   backoffBaseMs = DEFAULT_BACKOFF_BASE_MS,
   backoffMaxMs = DEFAULT_BACKOFF_MAX_MS,
   apiBase = GITHUB_API_BASE,
+  updateExecutor = null,
 } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function')
   const cache = new Map()
@@ -238,7 +252,7 @@ export function createUpstreamRegistry({
           latestVersion: latest ? String(latest.tag_name).replace(/^v/i, '') : null,
           pinnedVersion: pinned,
           updateAvailable: Boolean(latest && pinned && compareVersions(String(latest.tag_name).replace(/^v/i, ''), pinned) > 0),
-          release: latest ? { tag: latest.tag_name, name: latest.name || '', url: latest.html_url || '', publishedAt: latest.published_at || null, prerelease: latest.prerelease === true, body: latest.body || '', assets: (latest.assets || []).filter(asset => !entry.assetPattern || new RegExp(entry.assetPattern, 'i').test(asset.name || '')).map(asset => ({ name: asset.name, url: asset.browser_download_url || '', size: asset.size || 0 })) } : null,
+          release: latest ? { tag: latest.tag_name, name: latest.name || '', url: latest.html_url || '', publishedAt: latest.published_at || null, prerelease: latest.prerelease === true, body: latest.body || '', assets: (latest.assets || []).filter(asset => !entry.assetPattern || new RegExp(entry.assetPattern, 'i').test(asset.name || '')).map(asset => ({ name: asset.name, url: asset.browser_download_url || '', size: asset.size || 0, ...(typeof asset.digest === 'string' && asset.digest ? { digest: asset.digest } : {}) })) } : null,
           cached: false,
         }
         failures.delete(cacheKey)
@@ -265,9 +279,17 @@ export function createUpstreamRegistry({
     return { ok: results.every(item => item.ok), checkedAt, results }
   }
   const notImplemented = async ({ id = null } = {}) => ({ status: 501, body: { ok: false, error: 'not-implemented', ...(id ? { id } : {}) } })
+  const update = async (options = {}) => {
+    if (!updateExecutor || typeof updateExecutor.update !== 'function') return notImplemented(options)
+    return updateExecutor.update(options)
+  }
+  const rollback = async (options = {}) => {
+    if (!updateExecutor || typeof updateExecutor.rollback !== 'function') return notImplemented(options)
+    return updateExecutor.rollback(options)
+  }
 
   return Object.freeze({
-    status, check, configure, update: notImplemented, rollback: notImplemented,
+    status, check, configure, update, rollback,
     load: () => load(),
     clearCache: () => { cache.clear(); failures.clear(); return { ok: true } },
   })

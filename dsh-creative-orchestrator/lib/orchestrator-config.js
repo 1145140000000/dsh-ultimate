@@ -11,6 +11,11 @@ export const ORCHESTRATOR_DEFAULTS = Object.freeze({
   toolSurface: 'full',
   pipelineMode: 'guided',
   masterEnabled: true,
+  upstreamAdaptersEnabled: false,
+  upstreamStorageRoot: '',
+  upstreamMaxDownloadBytes: 512 * 1024 * 1024,
+  upstreamDownloadTimeoutMs: 120000,
+  upstreamRequiredFiles: [],
 })
 
 export function normalizeOrchestratorConfig(rawValues, defaults = ORCHESTRATOR_DEFAULTS) {
@@ -31,6 +36,24 @@ export function normalizeOrchestratorConfig(rawValues, defaults = ORCHESTRATOR_D
   merged.toolSurface = merged.toolSurface === 'compact' ? 'compact' : 'full'
   merged.pipelineMode = merged.pipelineMode === 'studio' ? 'studio' : 'guided'
   merged.masterEnabled = merged.masterEnabled !== false
+  merged.upstreamAdaptersEnabled = merged.upstreamAdaptersEnabled === true
+  merged.upstreamStorageRoot = typeof merged.upstreamStorageRoot === 'string'
+    ? merged.upstreamStorageRoot.trim()
+    : defaults.upstreamStorageRoot
+  merged.upstreamMaxDownloadBytes = posNum(
+    merged.upstreamMaxDownloadBytes,
+    defaults.upstreamMaxDownloadBytes,
+  )
+  merged.upstreamDownloadTimeoutMs = posNum(
+    merged.upstreamDownloadTimeoutMs,
+    defaults.upstreamDownloadTimeoutMs,
+  )
+  merged.upstreamRequiredFiles = Array.isArray(merged.upstreamRequiredFiles)
+    ? merged.upstreamRequiredFiles
+        .filter((value) => typeof value === 'string' && value.trim())
+        .map((value) => value.trim())
+        .slice(0, 100)
+    : []
   // Round19: operator-provisioned delegation policy; absent/invalid = human-only approval.
   const dp = merged.delegatedApprovalPolicy
   merged.delegatedApprovalPolicy = (dp && typeof dp === 'object' && dp.enabled === true) ? {

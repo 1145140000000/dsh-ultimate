@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
-import { cp, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
@@ -734,31 +734,165 @@ export async function readPackageVersion(dir) {
   }
 }
 
-async function replaceDirectoryContents(srcDir, destDir, options = {}) {
+async function copyEntryWithoutFollowingSymlinks(src, dst) {
+  const info = await lstat(src)
+
+  if (info.isSymbolicLink()) {
+    const target = await readlink(src)
+    await symlink(target, dst)
+    return
+  }
+
+  await cp(src, dst, {
+    recursive: true,
+    force: true,
+    dereference: false,
+    verbatimSymlinks: true,
+  })
+}
+
+/**
+ * Move an entry, falling back to copy-and-remove only across filesystems.
+ *
+ * renameImpl is intentionally injectable so tests can reproduce EXDEV
+ * deterministically without requiring multiple mounted filesystems.
+ * Production callers should omit it.
+ */
+async function moveEntry(src, dst, renameImpl = rename) {
+  try {
+    await renameImpl(src, dst)
+    return
+  } catch (error) {
+    if (error?.code !== 'EXDEV') throw error
+  }
+
+  try {
+    await copyEntryWithoutFollowingSymlinks(src, dst)
+  } catch (error) {
+    // A failed copy must not consume the original source.
+    // Remove any partially created destination on a best-effort basis.
+    await rm(dst, { recursive: true, force: true }).catch(() => {})
+    throw error
+  }
+
+  try {
+    await rm(src, { recursive: true, force: true })
+  } catch (error) {
+    // The copy completed, but source removal failed. Do not leave a
+    // duplicate destination that could make rollback state ambiguous.
+    await rm(dst, { recursive: true, force: true }).catch(() => {})
+    throw error
+  }
+}
+
+const SIBLING_TRASH_FALLBACK_CODES = new Set([
+  'EACCES',
+  'EPERM',
+  'EROFS',
+])
+
+async function createReplacementTrash(destDir) {
+  const parentDir = dirname(destDir)
+
+  // A filesystem root has no distinct parent in which to stage entries.
+  if (resolve(parentDir) === resolve(destDir)) {
+    const error = new Error(
+      `Cannot replace filesystem root directory: ${destDir}`,
+    )
+    error.code = 'EINVAL'
+    throw error
+  }
+
+  try {
+    return await mkdtemp(
+      join(parentDir, '.dsh-ultimate-update-old-'),
+    )
+  } catch (error) {
+    if (!SIBLING_TRASH_FALLBACK_CODES.has(error?.code)) {
+      throw error
+    }
+
+    // A temporary directory on another filesystem is acceptable here:
+    // moveEntry handles EXDEV in both directions.
+    return await mkdtemp(
+      join(tmpdir(), 'dsh-ultimate-update-old-'),
+    )
+  }
+}
+
+export async function replaceDirectoryContents(srcDir, destDir, options = {}) {
   const preserve = new Set(options.preserve || PRESERVE)
+  const renameImpl = options.renameImpl || rename
+
   await mkdir(destDir, { recursive: true })
+
   const oldEntries = await readdir(destDir)
-  const trash = await mkdtemp(join(tmpdir(), 'dsh-ultimate-update-old-'))
+  const trash = await createReplacementTrash(destDir)
+
   const movedOld = []
   const copiedNew = []
+
   try {
+    // Move old entries out first. Preserved entries remain untouched.
     for (const name of oldEntries) {
       if (preserve.has(name)) continue
-      await rename(join(destDir, name), join(trash, name))
+
+      await moveEntry(
+        join(destDir, name),
+        join(trash, name),
+        renameImpl,
+      )
+
       movedOld.push(name)
     }
+
+    // Copy new entries only after the old entries have been moved out.
     const newEntries = await readdir(srcDir)
+
     for (const name of newEntries) {
-      if (preserve.has(name) && existsSync(join(destDir, name))) continue
-      await cp(join(srcDir, name), join(destDir, name), { recursive: true, force: true })
+      if (preserve.has(name) && existsSync(join(destDir, name))) {
+        continue
+      }
+
+      // Record before copying so a partially copied entry is cleaned up
+      // if cp() fails.
       copiedNew.push(name)
+
+      await cp(
+        join(srcDir, name),
+        join(destDir, name),
+        {
+          recursive: true,
+          force: true,
+        },
+      )
     }
+
     await rm(trash, { recursive: true, force: true })
   } catch (error) {
-    for (const name of copiedNew) await rm(join(destDir, name), { recursive: true, force: true }).catch(() => {})
-    for (const name of movedOld) await rename(join(trash, name), join(destDir, name)).catch(() => {})
-    await rm(trash, { recursive: true, force: true }).catch(() => {})
+    // Remove all newly copied entries, including partially copied ones.
+    for (const name of copiedNew) {
+      await rm(
+        join(destDir, name),
+        { recursive: true, force: true },
+      ).catch(() => {})
+    }
+
+    // Restore old entries. This path also handles EXDEV.
+    for (const name of movedOld) {
+      await moveEntry(
+        join(trash, name),
+        join(destDir, name),
+        renameImpl,
+      ).catch(() => {})
+    }
+
     throw error
+  } finally {
+    // Covers both successful completion and failure, including failed
+    // rollback attempts. Cleanup is best-effort to preserve the original
+    // operation error.
+    await rm(trash, { recursive: true, force: true }).catch(() => {})
   }
 }
 

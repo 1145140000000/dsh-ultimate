@@ -119,6 +119,10 @@ import { listIntegrationContracts, validateIntegrationHandoff } from './lib/inte
 import { createGithubUpdater, DEFAULT_REPO as DEFAULT_UPDATE_REPO, performHotReload } from './lib/github-updater.js'
 import { createUpdateRoute } from './lib/update-route.js'
 import { createUpstreamRegistry } from './lib/upstream-registry.js'
+import { createDefaultUpstreamAdapters } from './lib/upstream-adapters.js'
+import { createUpstreamUpdateExecutor, createFileSystemUpstreamStorage } from './lib/upstream-update-executor.js'
+import { createArchiveInstaller } from './lib/upstream-installer.js'
+import { createUpstreamScheduler } from './lib/upstream-scheduler.js' // r187 GPT scheduler, ae130 mount (mechanical)
 import { buildAudioMotionPlan, sampleAudioMotionPlan } from './lib/audio-motion-director.js'
 import { createAudioTransport, commandAudioTransport, getAudioTransportPosition } from './lib/audio-transport.js'
 import { createAudioWaveformService } from './lib/audio-waveform.js'
@@ -539,12 +543,62 @@ const aeBackendManager = createAeBackendManager({
   const getToolRegistrationReport = (opts = {}) => registrationTracker.getReport(opts)
   const updater = createGithubUpdater({ dataRoot: root, packageRoot: dirname(fileURLToPath(import.meta.url)), ctx, repo: activeConfig.updaterRepo || DEFAULT_UPDATE_REPO })
   const upstreamConfigStore = createModuleConfigStore('upstream-registry', {}, join(root, 'modules'))
+  let mountedUpstreamExecutor = null
   const upstreamRegistry = createUpstreamRegistry({
     readConfig: async () => upstreamConfigStore.describe(),
     writeConfig: async (_partition, value, options = {}) => (
       upstreamConfigStore.mutate(value, options.expectedRevision)
     ),
+    updateExecutor: {
+      update: (options = {}) => mountedUpstreamExecutor
+        ? mountedUpstreamExecutor.update(options)
+        : Promise.resolve({
+            status: 501,
+            body: {
+              ok: false,
+              error: 'not-implemented',
+              ...(options.id ? { id: options.id } : {}),
+            },
+          }),
+      rollback: (options = {}) => mountedUpstreamExecutor
+        ? mountedUpstreamExecutor.rollback(options)
+        : Promise.resolve({
+            status: 501,
+            body: {
+              ok: false,
+              error: 'not-implemented',
+              ...(options.id ? { id: options.id } : {}),
+            },
+          }),
+    },
   })
+  if (activeConfig.upstreamAdaptersEnabled === true) {
+    const adapters = createDefaultUpstreamAdapters({
+      fetchFn: globalThis.fetch,
+      signatureVerifier: null,
+      requiredFiles: Array.isArray(activeConfig.upstreamRequiredFiles)
+        ? activeConfig.upstreamRequiredFiles
+        : [],
+      maxBytes: activeConfig.upstreamMaxDownloadBytes,
+      timeoutMs: activeConfig.upstreamDownloadTimeoutMs,
+    })
+    const configuredStorageRoot =
+      typeof activeConfig.upstreamStorageRoot === 'string' &&
+      activeConfig.upstreamStorageRoot.trim()
+        ? activeConfig.upstreamStorageRoot.trim()
+        : join(root, 'upstreams')
+    mountedUpstreamExecutor = createUpstreamUpdateExecutor({
+      registry: upstreamRegistry,
+      storage: createFileSystemUpstreamStorage({ root: configuredStorageRoot }),
+      downloader: adapters.downloader,
+      verifier: adapters.verifier,
+      installer: createArchiveInstaller(),
+      healthCheck: adapters.healthCheck,
+    })
+  }
+  const upstreamScheduler = createUpstreamScheduler({ registry: upstreamRegistry })
+  upstreamScheduler.start()
+  lifecycle.addDisposer(() => { try { upstreamScheduler.stop() } catch {} })
   const tools = createTools(store,activeConfig,ctx,ready,rendererRegistry,root,dispatcher,workers,renderScheduler,schedulerReady,externalProviders,getWebUiStatus,getToolRegistrationReport,(next,meta)=>dynamicConfig.applyUpdate(next,meta),updater,integrity)
   const nativeWorkflowToolNames = new Set(VIDEO_WORKFLOW_PRESETS.flatMap(workflow => workflow.steps.filter(item => item.type === 'tool' && (!item.integration || item.integration === 'native')).map(item => item.tool)).filter(Boolean))
   const nativeWriteTools = new Set(['creative_render_execute','creative_video_render_pipeline','creative_video_finalize','creative_asset_register','creative_prompt_version','creative_knowledge_save','creative_audio_project_export','creative_video_contact_sheet','creative_video_frame_extract','creative_audio_loudness_normalize','creative_video_transcode','creative_video_proxy_set','creative_video_trim','creative_video_rotate','creative_video_crop','creative_video_gif_create','creative_image_convert','creative_audio_fade','creative_quality_repair_tasks_create','creative_media_audio_extract','creative_video_subtitle_extract','creative_video_timeline_render','creative_video_timeline_preview'])

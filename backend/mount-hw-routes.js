@@ -17,6 +17,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { createMapaMapSiteRoutes } = require('./mapa-map-site-routes.js');
+const { createMapbOsmWhitemodelRoutes } = require('./mapb-osm-whitemodel-routes.js');
+const { createMapcDemTerrainRoutes } = require('./mapc-dem-terrain-routes.js');
+const { createMapdOptionalSourcesRoutes } = require('./mapd-optional-sources-routes.js');
 const { createHw7PerfRoutes } = require('./hw7-perf-routes.js');
 const { createHw9Routes } = require('./hw9-routes.js');
 const { createHw10RemoteRenderRoutes } = require('./hw10-remote-render-routes.js');
@@ -26,7 +30,7 @@ const { createHw13WorkflowGateRoutes } = require('./hw13-workflow-gate-routes.js
 const { createHw14SourcesColabRoutes } = require('./hw14-sources-colab-routes.js');
 const { createHw15MusicShortVideoFlagsRoutes } = require('./hw15-music-shortvideo-flags-routes.js');
 
-const MOUNT_ORDER = ['hw15', 'hw14', 'hw13', 'hw12', 'hw7', 'hw9', 'hw10', 'hw11'];
+const MOUNT_ORDER = ['mapd', 'mapc', 'mapb', 'mapa', 'hw15', 'hw14', 'hw13', 'hw12', 'hw7', 'hw9', 'hw10', 'hw11'];
 
 const ROUTE_OVERRIDES = [
   {
@@ -83,12 +87,20 @@ function createHwRoutesMount(options = {}) {
   const hw14 = createHw14SourcesColabRoutes(Object.assign({ stateFile: path.join(dataDir, 'hw14-sources-colab.json') }, common));
   const hw13 = createHw13WorkflowGateRoutes(Object.assign({ stateFile: path.join(dataDir, 'hw13-workflow-gate.json'), hw11StateFile }, common));
   const hw12 = createHw12MotionEmotionRoutes(Object.assign({ stateFile: path.join(dataDir, 'hw12-motion-emotion.json') }, common));
+  const mapa = createMapaMapSiteRoutes(Object.assign({}, common));
+  const mapb = createMapbOsmWhitemodelRoutes(Object.assign({}, common));
+  const mapc = createMapcDemTerrainRoutes(Object.assign({}, common));
+  const mapd = createMapdOptionalSourcesRoutes(Object.assign({}, common, typeof options.fetchFn === 'function' ? { fetchFn: options.fetchFn } : {}));
   const hw7 = createHw7PerfRoutes(Object.assign({ stateFile: path.join(dataDir, 'hw7-perf.json') }, common));
   const hw9 = createHw9Routes(Object.assign({ stateFile: path.join(dataDir, 'hw9-state.json') }, common));
   const hw10 = createHw10RemoteRenderRoutes(Object.assign({ stateFile: path.join(dataDir, 'hw10-remote-render.json') }, common));
   const hw11 = createHw11StudioRoutes(Object.assign({ stateFile: hw11StateFile }, common));
 
   const registry = [
+    { name: 'mapd', mod: mapd },
+    { name: 'mapc', mod: mapc },
+    { name: 'mapb', mod: mapb },
+    { name: 'mapa', mod: mapa },
     { name: 'hw15', mod: hw15 },
     { name: 'hw14', mod: hw14 },
     { name: 'hw13', mod: hw13 },
