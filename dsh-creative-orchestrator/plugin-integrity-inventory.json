@@ -1,6 +1,6 @@
 {
   "schema": "dsh-plugin-inventory/v1",
-  "version": "3.3.15",
+  "version": "3.3.16",
   "algorithm": "sha256",
   "files": [
     {
@@ -23170,5 +23170,5 @@
       "executable": false
     }
   ],
-  "digest": "731331197aa852c677dff14e3588870b61072b7ec4e8cb4b256b01e41f42acbd"
+  "digest": "557649d22242c4d922e77a4f94fbdad2644c8c043dd66b34a6a337c1fe814aa5"
 }

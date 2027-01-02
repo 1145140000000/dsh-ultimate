@@ -1,6 +1,6 @@
 {
   "name": "dsh-filmworks-workspace",
-  "version": "3.3.15",
+  "version": "3.3.16",
   "private": true,
   "type": "module",
   "description": "DSH FilmWorks 3.0 — DeepSeek Harness Native AI Video & Audio Production Plugin Ecosystem",
