@@ -155,6 +155,12 @@ export function parseSemver(version) {
   return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]), prerelease: match[4] || null }
 }
 
+function parseAeBuild(prerelease) {
+  if (typeof prerelease !== 'string') return null
+  const match = /^ae(\d+)$/i.exec(prerelease.trim())
+  return match ? Number(match[1]) : null
+}
+
 export function compareVersions(a, b) {
   const left = parseSemver(a)
   const right = parseSemver(b)
@@ -162,6 +168,14 @@ export function compareVersions(a, b) {
   for (const key of ['major', 'minor', 'patch']) {
     if (left[key] !== right[key]) return left[key] > right[key] ? 1 : -1
   }
+  const leftAe = parseAeBuild(left.prerelease)
+  const rightAe = parseAeBuild(right.prerelease)
+  if (leftAe !== null && rightAe !== null) {
+    if (leftAe === rightAe) return 0
+    return leftAe > rightAe ? 1 : -1
+  }
+  if (leftAe !== null) return 1
+  if (rightAe !== null) return -1
   if (left.prerelease === right.prerelease) return 0
   if (left.prerelease === null) return 1
   if (right.prerelease === null) return -1
@@ -170,7 +184,8 @@ export function compareVersions(a, b) {
 
 export function isPrerelease(version) {
   const parsed = parseSemver(version)
-  return Boolean(parsed?.prerelease)
+  if (!parsed?.prerelease) return false
+  return parseAeBuild(parsed.prerelease) === null
 }
 
 export function pickUpdateAsset(assets = []) {
@@ -340,6 +355,7 @@ async function fetchLatestRedirectFallback(repo, options = {}) {
 function normalizeRelease(release, repo) {
   const tag = release.tag_name || release.name || ''
   const version = normalizeTagVersion(tag)
+  const aeBuild = parseAeBuild(parseSemver(version)?.prerelease) !== null
   const base = `https://github.com/${repo}/releases`
   return {
     source: release.asset_upload_url || release.html_url === base ? 'release' : (release.source || 'release'),
@@ -348,7 +364,7 @@ function normalizeRelease(release, repo) {
     name: release.name || tag,
     htmlUrl: release.html_url || `${base}/tag/${encodeURIComponent(tag)}`,
     publishedAt: release.published_at || null,
-    prerelease: Boolean(release.prerelease),
+    prerelease: aeBuild ? false : Boolean(release.prerelease),
     draft: Boolean(release.draft),
     body: release.body || '',
     assets: (release.assets || []).map(asset => ({
@@ -383,7 +399,13 @@ async function resolveLatestRelease(repo, options = {}) {
       const listed = await githubJson(`https://api.github.com/repos/${repo}/releases?per_page=10`, options)
       if (listed.data && Array.isArray(listed.data)) {
         const candidates = listed.data
-          .filter(item => item && !item.draft && (allowPrerelease || !item.prerelease))
+          .filter(item => {
+            if (!item || item.draft) return false
+            if (allowPrerelease) return true
+            const ver = normalizeTagVersion(item.tag_name || item.name || '')
+            if (parseAeBuild(parseSemver(ver)?.prerelease) !== null) return true
+            return !item.prerelease && !isPrerelease(ver)
+          })
           .map(item => normalizeRelease(item, repo))
         const semverCandidates = candidates.filter(item => parseSemver(item.version))
         semverCandidates.sort((a, b) => compareVersions(b.version, a.version) || 0)
