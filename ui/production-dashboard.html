@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta name="dsh-dashboard-build" content="3.3.15-20270102-ae151">
+<meta name="dsh-dashboard-build" content="3.3.16-20270102-ae152">
 <title>DSH FilmWorks — Video Production Workstation</title>
 <style data-dsh-critical="20270101">:root{--bg:#0B0F17;--bg2:#101723;--surface:rgba(16,22,33,.72);--surface-solid:#101621;--surface2:rgba(255,255,255,.028);--ink:#F2F6FC;--ink2:#8D9CB0;--accent:#8AD0F8;--accent2:#CBE9FC;--silver:#E6EEF8;--star:#D2E4FF;--ok:#67C997;--warn:#E0B268;--danger:#DE7B7B;--line:rgba(214,230,248,.09);--line-strong:rgba(138,208,248,.38);--shadow:0 16px 44px rgba(2,6,14,.36);--blur:18px;--radius:16px;--motion-scale:0.85;--ease-expo:cubic-bezier(.16,1,.3,1)}*{box-sizing:border-box}html,body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:13.5px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","PingFang SC","Noto Sans CJK SC","Source Han Sans SC","WenQuanYi Zen Hei","Droid Sans Fallback","Noto Sans JP","Inter",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background .3s ease,color .25s ease}
 #effectCraftPanel { background: var(--surface-solid);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0}
@@ -5028,6 +5028,37 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   </div>
 </section>
 
+<section id="hw33Ae152OnDemandSection" class="subpanel" aria-label="AE152 内存 Token / 解析按需启停 P5 登记与实测">
+  <h3>内存 Token / 解析按需启停 P5 登记与实测（AE152 · 本页JS堆 ≠ 插件进程内存 ≠ Token消耗）</h3>
+  <p class="ae152-honest">无后端用量日志，当前为人工回填层；无后端真启停 / 真内存 / 真 Token 统计接口。本表读取的 <code>performance.memory</code> 仅反映<strong>本页 JS 堆 ≠ 插件进程内存 ≠ Token 消耗</strong>；不可用时诚实保持「未测」，严禁编造 MB 或 Token 数字。</p>
+  <div class="ae152-bar">
+    <span id="ae152GateBadge" class="ae152-badge is-blocked" aria-live="polite">按需启停未闭环</span>
+    <span id="ae152LiveStats" class="ae152-meta" style="margin:0" aria-live="polite">已登记 0 / 待定未决 1 / 实际状态未知 1 / 未实测 1 · 矛盾待核 0 · 登记未执行 0 · 登记与回填不一致 0</span>
+  </div>
+  <div class="ae152-bar">
+    <button type="button" id="ae152AddRowBtn" class="ae152-btn">+ 新增能力行</button>
+    <button type="button" id="ae152CopyBtn" class="ae152-btn ae152-btn-subtle">复制按需启停摘要</button>
+    <button type="button" id="ae152ResetBtn" class="ae152-btn ae152-btn-subtle">重置本轮登记</button>
+    <span id="ae152CopyStatus" class="ae152-meta" style="margin:0" aria-live="polite"></span>
+  </div>
+  <div class="ae152-table-wrap">
+    <table class="ae152-table">
+      <thead>
+        <tr>
+          <th>能力名 / 制作环节</th>
+          <th>关联 ae147 / ae148</th>
+          <th>本轮决策 / 期望 / 实际</th>
+          <th>停用理由或启用用途</th>
+          <th>本页 JS 堆实测（performance.memory）</th>
+          <th>人工回填（无后端用量日志）</th>
+        </tr>
+      </thead>
+      <tbody id="ae152RowsBody"></tbody>
+    </table>
+  </div>
+  <ul id="ae152Blockers" class="ae152-blockers" aria-live="polite"></ul>
+</section>
+
 <div id="hw34HubBar" class="hw34-hub" role="navigation" aria-label="HW34 动画展示细分与命名清单入口">
   <span class="hw34-title">HW34 动画细分与全量命名清单</span>
   <a id="hw34JumpBrowse" class="hw34-chip" href="#hw34AnimationBrowseSection">动画展示细分（6 类 18 项）</a>
@@ -10007,7 +10038,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 
 <section class="view" id="view-config-center" aria-label="09 配置中心">
   <div class="panel hw39-center-panel">
-    <h2>09 配置中心 · DSH FilmWorks（3.3.15-20270102-ae151）</h2>
+    <h2>09 配置中心 · DSH FilmWorks（3.3.16-20270102-ae152）</h2>
 
     <div class="mapa-keys" style="margin:12px 0">
       <label style="display:block;font-size:12px;margin-bottom:6px">高德地图 Key（用户自备 · 存配置中心 · 脱敏不回显）
@@ -10085,7 +10116,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 </aside>
 </div>
 <footer class="bottom-drawer">
-<span>DSH FilmWorks · build 3.3.15-20270102-ae151</span>
+<span>DSH FilmWorks · build 3.3.16-20270102-ae152</span>
 <span id="bottomSummary" class="muted">等待同步…</span>
 </footer>
 </div>
@@ -31190,6 +31221,28 @@ setTimeout(renderSoundStudio, 340);
 .ae151-warn-note{font-size:11px;color:#f59e0b;margin-top:2px;display:block}
 .ae151-blockers{margin:8px 0 0;padding-left:18px;font-size:11px;color:#f59e0b}
 @media (max-width:480px){#hw38Ae151FluencySection{padding:8px}.ae151-table th,.ae151-table td{padding:4px 6px;font-size:11px}}
+
+/* ae152 on-demand memory/token registry & performance.memory sampler (flat neutral 90/10, no gradients) */
+#hw33Ae152OnDemandSection{margin:12px 0;padding:12px;border:1px solid var(--line,rgba(148,163,184,.28));border-radius:4px;background:var(--panel,transparent)}
+#hw33Ae152OnDemandSection h3{margin:0 0 6px;font-size:14px;font-weight:600}
+.ae152-meta{margin:0 0 8px;font-size:12px;color:var(--muted,#94a3b8);line-height:1.5}
+.ae152-honest{margin:0 0 8px;padding:6px 8px;border:1px solid var(--line,rgba(148,163,184,.25));border-radius:4px;font-size:11px;color:var(--muted,#94a3b8);line-height:1.5}
+.ae152-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.ae152-badge{display:inline-block;padding:2px 8px;border:1px solid var(--line,rgba(148,163,184,.35));border-radius:4px;font-size:11px;font-weight:600}
+.ae152-badge.is-blocked{border-color:#d97706;color:#f59e0b}
+.ae152-badge.is-ok{border-color:#15803d;color:#22c55e}
+.ae152-badge.is-opt{color:var(--muted,#94a3b8)}
+.ae152-btn{padding:4px 8px;border:1px solid var(--line,rgba(148,163,184,.35));border-radius:4px;background:transparent;color:inherit;font-size:11px;cursor:pointer}
+.ae152-btn:focus-visible{outline:2px solid #94a3b8;outline-offset:1px}
+.ae152-btn-subtle{font-size:11px;opacity:.85}
+.ae152-table-wrap{width:100%;overflow-x:auto;margin-top:8px;-webkit-overflow-scrolling:touch}
+.ae152-table{width:100%;border-collapse:collapse;font-size:12px;min-width:920px}
+.ae152-table th,.ae152-table td{border-bottom:1px solid var(--line,rgba(148,163,184,.2));padding:6px 8px;text-align:left;vertical-align:top}
+.ae152-select,.ae152-input{width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--line,rgba(148,163,184,.35));border-radius:4px;background:transparent;color:inherit;font-size:11px;margin-bottom:4px}
+.ae152-row-note{font-size:11px;color:var(--muted,#94a3b8);margin-top:2px;display:block;line-height:1.4}
+.ae152-warn-note{font-size:11px;color:#f59e0b;margin-top:2px;display:block}
+.ae152-blockers{margin:8px 0 0;padding-left:18px;font-size:11px;color:#f59e0b}
+@media (max-width:480px){#hw33Ae152OnDemandSection{padding:8px}.ae152-table th,.ae152-table td{padding:4px 6px;font-size:11px}}
 </style>
 <style id="hw26BottomDrawerCascadeFix">
 @media (max-width:480px){
@@ -36204,6 +36257,621 @@ setTimeout(renderSoundStudio, 340);
   }
 })();
 </script>
+
+<script id="dshAe152OnDemandScript">
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'dsh.ae152.onDemandRegistry.v1';
+
+  var NEED_STATES = [
+    { value: 'undecided', label: '待定' },
+    { value: 'needed', label: '本轮需要' },
+    { value: 'unneeded', label: '不需要' }
+  ];
+
+  var EXPECTED_STATES = [
+    { value: 'enable', label: '期望：启用' },
+    { value: 'disable', label: '期望：停用' }
+  ];
+
+  var ACTUAL_STATES = [
+    { value: 'unknown', label: '实际：未知' },
+    { value: 'enabled', label: '实际：已启用' },
+    { value: 'disabled', label: '实际：已停用' }
+  ];
+
+  var BACKFILL_STATES = [
+    { value: 'unfilled', label: '未回填' },
+    { value: 'used', label: '实际用上' },
+    { value: 'unused', label: '实际没用上' },
+    { value: 'mid_enabled', label: '中途才启用' }
+  ];
+
+  function makeDefaultRows() {
+    return [
+      {
+        id: 'OD-01',
+        capability: '短视频解析框架（HW31）',
+        stage: '素材解析',
+        ae147Id: 'EC-01',
+        ae148Id: '',
+        needStatus: 'undecided',
+        expectedStatus: 'disable',
+        actualStatus: 'unknown',
+        reason: '',
+        memorySample: null,
+        backfillStatus: 'unfilled',
+        midEnableReason: ''
+      }
+    ];
+  }
+
+  var nextSeq = 2;
+  var rows = loadRows();
+
+  function loadRows() {
+    try {
+      if (typeof localStorage === 'undefined') return makeDefaultRows();
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return makeDefaultRows();
+      var parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+        nextSeq = Number(parsed.nextSeq) || (parsed.rows.length + 1);
+        return parsed.rows;
+      }
+    } catch (e) {}
+    return makeDefaultRows();
+  }
+
+  function saveRows() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ nextSeq: nextSeq, rows: rows }));
+      }
+    } catch (e) {}
+  }
+
+  function readAe147Data() {
+    var items = [];
+    var stateMap = {};
+    try {
+      if (typeof window !== 'undefined' && window.DSH_AE147_ECOSYSTEM && Array.isArray(window.DSH_AE147_ECOSYSTEM.ITEMS)) {
+        items = window.DSH_AE147_ECOSYSTEM.ITEMS;
+      }
+      if (typeof localStorage !== 'undefined') {
+        var raw = localStorage.getItem('dsh.ae147.ecosystemUsage.v1');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') stateMap = parsed;
+        }
+      }
+    } catch (e) {}
+    return { items: items, stateMap: stateMap };
+  }
+
+  function readAe148Rows() {
+    try {
+      if (typeof window !== 'undefined' && window.DSH_AE148_SHOT_DISPATCH && typeof window.DSH_AE148_SHOT_DISPATCH.getRows === 'function') {
+        var r = window.DSH_AE148_SHOT_DISPATCH.getRows();
+        if (Array.isArray(r)) return r;
+      }
+      if (typeof localStorage !== 'undefined') {
+        var raw = localStorage.getItem('dsh.ae148.shotDispatch.v1');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+          if (parsed && Array.isArray(parsed.rows)) return parsed.rows;
+        }
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  function isSelectedInAe147(ae147Id, data) {
+    if (!ae147Id) return false;
+    var d = data || readAe147Data();
+    var entry = d.stateMap && d.stateMap[ae147Id];
+    if (!entry) return false;
+    var st = String(entry.status || '').toLowerCase();
+    return st === 'selected' || st === 'used' || st === 'chosen' || st === '已选用' || st === '实际已用';
+  }
+
+  function isCalledInAe148(ae148Id, list) {
+    if (!ae148Id) return false;
+    var rows148 = list || readAe148Rows();
+    for (var i = 0; i < rows148.length; i++) {
+      if (rows148[i].id === ae148Id) {
+        var act = String(rows148[i].actual || '').toLowerCase();
+        return act === 'used' || act === 'called' || act === '实际已调用' || act === '实际已用';
+      }
+    }
+    return false;
+  }
+
+  function detectContradiction(row, ae147Data, ae148Rows) {
+    if (!row) return '';
+    var wantsOff = (row.needStatus === 'unneeded' || row.expectedStatus === 'disable');
+    if (!wantsOff) return '';
+    var hits = [];
+    if (isSelectedInAe147(row.ae147Id, ae147Data)) hits.push('ae147 已选用 ' + row.ae147Id);
+    if (isCalledInAe148(row.ae148Id, ae148Rows)) hits.push('ae148 实际已调用 ' + row.ae148Id);
+    if (hits.length) return '矛盾待核（' + hits.join('、') + '，但本表登记为不需要/停用）';
+    return '';
+  }
+
+  function isBackfillInconsistent(row) {
+    if (!row || row.backfillStatus === 'unfilled') return '';
+    if (row.needStatus === 'needed' && row.backfillStatus === 'unused') return '登记需要但实际没用上';
+    if (row.needStatus === 'unneeded' && (row.backfillStatus === 'used' || row.backfillStatus === 'mid_enabled')) return '登记不需要但实际用上/中途启用';
+    if (row.expectedStatus === 'disable' && (row.backfillStatus === 'used' || row.backfillStatus === 'mid_enabled')) return '期望停用但实际用上/中途启用';
+    return '';
+  }
+
+  function samplePerformanceMemory() {
+    if (typeof performance !== 'undefined' && performance.memory && typeof performance.memory.usedJSHeapSize === 'number') {
+      var mem = performance.memory;
+      return {
+        ok: true,
+        usedJSHeapSize: mem.usedJSHeapSize,
+        totalJSHeapSize: mem.totalJSHeapSize,
+        jsHeapSizeLimit: mem.jsHeapSizeLimit,
+        sampledAt: new Date().toISOString(),
+        note: '本页JS堆 ≠ 插件进程内存 ≠ Token消耗'
+      };
+    }
+    return {
+      ok: false,
+      reason: '当前浏览器不支持 performance.memory（仅部分 Chromium 内核提供），保持未测'
+    };
+  }
+
+  function formatMb(bytes) {
+    if (typeof bytes !== 'number' || !isFinite(bytes)) return '未测';
+    return (Math.round((bytes / (1024 * 1024)) * 100) / 100) + ' MB';
+  }
+
+  function isThinkingFlowOn() {
+    try {
+      if (typeof window !== 'undefined' && window.DSH_AE141_THINKING) {
+        if (typeof window.DSH_AE141_THINKING.isEnabled === 'function') return !!window.DSH_AE141_THINKING.isEnabled();
+        if (typeof window.DSH_AE141_THINKING.getState === 'function') {
+          var st = window.DSH_AE141_THINKING.getState();
+          return !!(st && st.enabled);
+        }
+      }
+      if (typeof localStorage !== 'undefined') {
+        var raw = localStorage.getItem('dsh.ae141.thinkingFlow.v1');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (typeof parsed.enabled === 'boolean') return parsed.enabled;
+        }
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  function computeStats() {
+    var ae147Data = readAe147Data();
+    var ae148Rows = readAe148Rows();
+    var registered = 0, undecided = 0, unknownActual = 0, unmeasured = 0;
+    var missingReason = 0, midNoReason = 0, contradictionCount = 0;
+    var unexecuted = 0, inconsistentCount = 0;
+    var blockers = [];
+
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var tag = r.id + ' ' + (r.capability || '未命名能力');
+      var rowBlocked = false;
+
+      if (r.needStatus === 'undecided') {
+        undecided++; rowBlocked = true;
+        blockers.push(tag + '（待定未决）');
+      }
+      if (r.actualStatus === 'unknown') {
+        unknownActual++; rowBlocked = true;
+        blockers.push(tag + '（实际状态未知，不得默认当已停用）');
+      }
+      if (!String(r.reason || '').trim()) {
+        missingReason++; rowBlocked = true;
+        blockers.push(tag + '（缺停用理由或启用用途）');
+      }
+      if (!r.memorySample) {
+        unmeasured++;
+      }
+      if (r.backfillStatus === 'mid_enabled' && !String(r.midEnableReason || '').trim()) {
+        midNoReason++; rowBlocked = true;
+        blockers.push(tag + '（中途才启用但未填原因）');
+      }
+      if (detectContradiction(r, ae147Data, ae148Rows)) {
+        contradictionCount++;
+      }
+      if (!rowBlocked) registered++;
+      if (r.needStatus === 'needed' && r.backfillStatus === 'unfilled') unexecuted++;
+      if (isBackfillInconsistent(r)) inconsistentCount++;
+    }
+
+    var switchOn = isThinkingFlowOn();
+    var cleared = switchOn && rows.length >= 1 && blockers.length === 0;
+    var gateStatus = 'optional';
+    var gateLabel = '可选参考';
+    if (switchOn) {
+      if (rows.length === 0) {
+        gateStatus = 'blocked';
+        gateLabel = '按需启停未闭环';
+        blockers.push('至少需要登记 1 条能力行');
+      } else if (blockers.length > 0) {
+        gateStatus = 'blocked';
+        gateLabel = '按需启停未闭环';
+      } else {
+        gateStatus = 'cleared';
+        gateLabel = '前端按需启停登记已闭环';
+      }
+    }
+
+    return {
+      total: rows.length,
+      registered: registered,
+      undecided: undecided,
+      unknownActual: unknownActual,
+      unmeasured: unmeasured,
+      missingReason: missingReason,
+      midNoReason: midNoReason,
+      contradictionCount: contradictionCount,
+      unexecuted: unexecuted,
+      inconsistentCount: inconsistentCount,
+      blockers: blockers,
+      switchOn: switchOn,
+      cleared: cleared,
+      gateStatus: gateStatus,
+      gateLabel: gateLabel
+    };
+  }
+
+  function addRow(custom) {
+    var id = 'OD-' + (nextSeq < 10 ? '0' : '') + nextSeq;
+    nextSeq++;
+    var row = Object.assign({
+      id: id,
+      capability: '新能力 ' + id,
+      stage: '',
+      ae147Id: '',
+      ae148Id: '',
+      needStatus: 'undecided',
+      expectedStatus: 'disable',
+      actualStatus: 'unknown',
+      reason: '',
+      memorySample: null,
+      backfillStatus: 'unfilled',
+      midEnableReason: ''
+    }, custom || {});
+    rows.push(row);
+    saveRows();
+    render();
+    return row;
+  }
+
+  function removeRow(id) {
+    var before = rows.length;
+    rows = rows.filter(function (r) { return r.id !== id; });
+    if (rows.length !== before) {
+      saveRows();
+      render();
+      return true;
+    }
+    return false;
+  }
+
+  function updateRow(id, patch) {
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].id === id) {
+        rows[i] = Object.assign({}, rows[i], patch || {});
+        saveRows();
+        render();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function measureMemoryForRow(id) {
+    var res = samplePerformanceMemory();
+    if (res.ok) {
+      updateRow(id, { memorySample: res });
+    }
+    return res;
+  }
+
+  function resetAll() {
+    nextSeq = 2;
+    rows = makeDefaultRows();
+    saveRows();
+    render();
+    return computeStats();
+  }
+
+  function buildSummaryText() {
+    var st = computeStats();
+    var ae147Data = readAe147Data();
+    var ae148Rows = readAe148Rows();
+    var lines = [
+      'AE152 内存 Token / 解析按需启停 P5 登记摘要（仅登记与本页JS堆采样，非后端真停用/真省Token证明；无后端用量日志）',
+      '联动 ae141 开关：' + (st.switchOn ? 'ON' : 'OFF') + ' · 状态：' + st.gateLabel,
+      '汇总：已登记 ' + st.registered + ' / 待定未决 ' + st.undecided + ' / 实际状态未知 ' + st.unknownActual + ' / 未实测 ' + st.unmeasured + ' · 矛盾待核 ' + st.contradictionCount + ' · 登记未执行 ' + st.unexecuted + ' · 登记与回填不一致 ' + st.inconsistentCount
+    ];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var memTxt = r.memorySample ? ('used ' + formatMb(r.memorySample.usedJSHeapSize) + ' / total ' + formatMb(r.memorySample.totalJSHeapSize) + ' (本页JS堆)') : '未测';
+      var con = detectContradiction(r, ae147Data, ae148Rows);
+      var inc = isBackfillInconsistent(r);
+      lines.push(
+        r.id + ' ' + r.capability + ' | 需要:' + r.needStatus + ' | 期望:' + r.expectedStatus + ' | 实际:' + r.actualStatus +
+        ' | 内存:' + memTxt + ' | 回填:' + r.backfillStatus +
+        (r.midEnableReason ? '（' + r.midEnableReason + '）' : '') +
+        (con ? ' | ' + con : '') + (inc ? ' | 不一致:' + inc : '')
+      );
+    }
+    if (st.blockers.length) lines.push('卡项：' + st.blockers.join('；'));
+    return lines.join('\n');
+  }
+
+  function fallbackCopy(content, reason) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = content;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+      document.body.removeChild(ta);
+      if (ok) return { ok: true, method: 'execCommand' };
+    } catch (e) {}
+    return { ok: false, reason: reason || 'clipboard unavailable' };
+  }
+
+  function copySummaryText(text) {
+    var content = String(text || '');
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(content).then(function () {
+        return { ok: true, method: 'clipboard' };
+      }).catch(function (err) {
+        return fallbackCopy(content, err && err.message ? err.message : 'clipboard rejected');
+      });
+    }
+    return Promise.resolve(fallbackCopy(content, 'clipboard API unavailable'));
+  }
+
+  function makeEl(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+  }
+
+  function render() {
+    if (typeof document === 'undefined') return;
+    var badge = document.getElementById('ae152GateBadge');
+    var statsEl = document.getElementById('ae152LiveStats');
+    var body = document.getElementById('ae152RowsBody');
+    var blockersEl = document.getElementById('ae152Blockers');
+    if (!body) return;
+
+    var st = computeStats();
+    var ae147Data = readAe147Data();
+    var ae148Rows = readAe148Rows();
+
+    if (badge) {
+      badge.textContent = st.gateLabel + (st.gateStatus === 'cleared' ? '（非后端真停用/真省Token证明）' : '');
+      badge.className = 'ae152-badge ' + (st.gateStatus === 'cleared' ? 'is-ok' : (st.gateStatus === 'blocked' ? 'is-blocked' : 'is-opt'));
+    }
+    if (statsEl) {
+      statsEl.textContent = '已登记 ' + st.registered + ' / 待定未决 ' + st.undecided + ' / 实际状态未知 ' + st.unknownActual + ' / 未实测 ' + st.unmeasured + ' · 矛盾待核 ' + st.contradictionCount + ' · 登记未执行 ' + st.unexecuted + ' · 登记与回填不一致 ' + st.inconsistentCount;
+    }
+
+    while (body.firstChild) body.removeChild(body.firstChild);
+
+    for (var i = 0; i < rows.length; i++) {
+      (function (r) {
+        var tr = makeEl('tr');
+
+        // Col 1: capability / stage
+        var td1 = makeEl('td');
+        td1.appendChild(makeEl('span', 'ae152-row-note', r.id));
+        var capIn = makeEl('input', 'ae152-input');
+        capIn.type = 'text'; capIn.value = r.capability || ''; capIn.placeholder = '能力名';
+        capIn.addEventListener('change', function () { updateRow(r.id, { capability: capIn.value }); });
+        var stgIn = makeEl('input', 'ae152-input');
+        stgIn.type = 'text'; stgIn.value = r.stage || ''; stgIn.placeholder = '对应制作环节';
+        stgIn.addEventListener('change', function () { updateRow(r.id, { stage: stgIn.value }); });
+        td1.appendChild(capIn); td1.appendChild(stgIn);
+        tr.appendChild(td1);
+
+        // Col 2: ae147 / ae148 refs + contradiction badge
+        var td2 = makeEl('td');
+        var sel147 = makeEl('select', 'ae152-select');
+        var n147 = makeEl('option', '', '不关联 ae147'); n147.value = ''; sel147.appendChild(n147);
+        for (var a = 0; a < ae147Data.items.length; a++) {
+          var it = ae147Data.items[a];
+          var o = makeEl('option', '', it.id + ' ' + it.name);
+          o.value = it.id;
+          if (it.id === r.ae147Id) o.selected = true;
+          sel147.appendChild(o);
+        }
+        sel147.addEventListener('change', function () { updateRow(r.id, { ae147Id: sel147.value }); });
+        td2.appendChild(sel147);
+
+        var sel148 = makeEl('select', 'ae152-select');
+        var n148 = makeEl('option', '', '不关联 ae148'); n148.value = ''; sel148.appendChild(n148);
+        for (var s = 0; s < ae148Rows.length; s++) {
+          var sr = ae148Rows[s];
+          var so = makeEl('option', '', sr.id + ' ' + (sr.name || ''));
+          so.value = sr.id;
+          if (sr.id === r.ae148Id) so.selected = true;
+          sel148.appendChild(so);
+        }
+        sel148.addEventListener('change', function () { updateRow(r.id, { ae148Id: sel148.value }); });
+        td2.appendChild(sel148);
+
+        var con = detectContradiction(r, ae147Data, ae148Rows);
+        if (con) td2.appendChild(makeEl('span', 'ae152-warn-note', con));
+        tr.appendChild(td2);
+
+        // Col 3: need / expected / actual
+        var td3 = makeEl('td');
+        var needSel = makeEl('select', 'ae152-select');
+        NEED_STATES.forEach(function (x) {
+          var o = makeEl('option', '', x.label); o.value = x.value;
+          if (r.needStatus === x.value) o.selected = true;
+          needSel.appendChild(o);
+        });
+        needSel.addEventListener('change', function () { updateRow(r.id, { needStatus: needSel.value }); });
+        td3.appendChild(needSel);
+
+        var expSel = makeEl('select', 'ae152-select');
+        EXPECTED_STATES.forEach(function (x) {
+          var o = makeEl('option', '', x.label); o.value = x.value;
+          if (r.expectedStatus === x.value) o.selected = true;
+          expSel.appendChild(o);
+        });
+        expSel.addEventListener('change', function () { updateRow(r.id, { expectedStatus: expSel.value }); });
+        td3.appendChild(expSel);
+
+        var actSel = makeEl('select', 'ae152-select');
+        ACTUAL_STATES.forEach(function (x) {
+          var o = makeEl('option', '', x.label); o.value = x.value;
+          if (r.actualStatus === x.value) o.selected = true;
+          actSel.appendChild(o);
+        });
+        actSel.addEventListener('change', function () { updateRow(r.id, { actualStatus: actSel.value }); });
+        td3.appendChild(actSel);
+        tr.appendChild(td3);
+
+        // Col 4: reason / purpose
+        var td4 = makeEl('td');
+        var rIn = makeEl('input', 'ae152-input');
+        rIn.type = 'text'; rIn.value = r.reason || ''; rIn.placeholder = '必填：停用理由或启用用途';
+        rIn.addEventListener('change', function () { updateRow(r.id, { reason: rIn.value }); });
+        td4.appendChild(rIn);
+        if (!String(r.reason || '').trim()) td4.appendChild(makeEl('span', 'ae152-warn-note', '未填理由/用途'));
+        tr.appendChild(td4);
+
+        // Col 5: performance.memory sampler
+        var td5 = makeEl('td');
+        if (r.memorySample && r.memorySample.ok) {
+          td5.appendChild(makeEl('span', 'ae152-row-note', 'used: ' + formatMb(r.memorySample.usedJSHeapSize)));
+          td5.appendChild(makeEl('span', 'ae152-row-note', 'total: ' + formatMb(r.memorySample.totalJSHeapSize)));
+          td5.appendChild(makeEl('span', 'ae152-row-note', 'limit: ' + formatMb(r.memorySample.jsHeapSizeLimit)));
+          td5.appendChild(makeEl('span', 'ae152-row-note', '本页JS堆 ≠ 插件进程内存 ≠ Token消耗'));
+        } else {
+          td5.appendChild(makeEl('span', 'ae152-badge is-opt', '未测'));
+        }
+        var memBtn = makeEl('button', 'ae152-btn ae152-btn-subtle', '采样 JS 堆内存');
+        memBtn.type = 'button';
+        memBtn.style.marginTop = '4px';
+        memBtn.addEventListener('click', function () {
+          var res = measureMemoryForRow(r.id);
+          var statusEl = document.getElementById('ae152CopyStatus');
+          if (statusEl) {
+            statusEl.textContent = res.ok
+              ? ('已采样 ' + r.id + '：used ' + formatMb(res.usedJSHeapSize) + '（本页JS堆 ≠ 插件进程内存 ≠ Token消耗）')
+              : ('不可采样：' + res.reason);
+          }
+        });
+        td5.appendChild(memBtn);
+        tr.appendChild(td5);
+
+        // Col 6: manual backfill + inconsistent + remove
+        var td6 = makeEl('td');
+        var bfSel = makeEl('select', 'ae152-select');
+        BACKFILL_STATES.forEach(function (x) {
+          var o = makeEl('option', '', x.label); o.value = x.value;
+          if (r.backfillStatus === x.value) o.selected = true;
+          bfSel.appendChild(o);
+        });
+        bfSel.addEventListener('change', function () { updateRow(r.id, { backfillStatus: bfSel.value }); });
+        td6.appendChild(bfSel);
+
+        var midIn = makeEl('input', 'ae152-input');
+        midIn.type = 'text'; midIn.value = r.midEnableReason || '';
+        midIn.placeholder = r.backfillStatus === 'mid_enabled' ? '必填：中途启用原因' : '备注（可选）';
+        midIn.addEventListener('change', function () { updateRow(r.id, { midEnableReason: midIn.value }); });
+        td6.appendChild(midIn);
+
+        var inc = isBackfillInconsistent(r);
+        if (inc) td6.appendChild(makeEl('span', 'ae152-warn-note', '不一致：' + inc));
+
+        var delBtn = makeEl('button', 'ae152-btn ae152-btn-subtle', '删除');
+        delBtn.type = 'button';
+        delBtn.addEventListener('click', function () { removeRow(r.id); });
+        td6.appendChild(delBtn);
+        tr.appendChild(td6);
+
+        body.appendChild(tr);
+      })(rows[i]);
+    }
+
+    if (blockersEl) {
+      while (blockersEl.firstChild) blockersEl.removeChild(blockersEl.firstChild);
+      if (st.switchOn && st.blockers.length) {
+        for (var j = 0; j < st.blockers.length; j++) {
+          blockersEl.appendChild(makeEl('li', '', '卡项：' + st.blockers[j]));
+        }
+      }
+    }
+  }
+
+  function bindControls() {
+    if (typeof document === 'undefined') return;
+    var addBtn = document.getElementById('ae152AddRowBtn');
+    var copyBtn = document.getElementById('ae152CopyBtn');
+    var resetBtn = document.getElementById('ae152ResetBtn');
+    var statusEl = document.getElementById('ae152CopyStatus');
+
+    if (addBtn) addBtn.addEventListener('click', function () { addRow(); });
+    if (resetBtn) resetBtn.addEventListener('click', function () {
+      resetAll();
+      if (statusEl) statusEl.textContent = '已重置本轮登记';
+    });
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+      copySummaryText(buildSummaryText()).then(function (res) {
+        if (!statusEl) return;
+        statusEl.textContent = res.ok ? ('已复制摘要（' + res.method + '）') : ('复制失败：' + res.reason);
+      });
+    });
+  }
+
+  if (typeof window !== 'undefined') {
+    window.DSH_AE152_ON_DEMAND = {
+      STORAGE_KEY: STORAGE_KEY,
+      addRow: addRow,
+      removeRow: removeRow,
+      updateRow: updateRow,
+      resetAll: resetAll,
+      getRows: function () { return JSON.parse(JSON.stringify(rows)); },
+      getStats: computeStats,
+      detectContradiction: detectContradiction,
+      isBackfillInconsistent: isBackfillInconsistent,
+      samplePerformanceMemory: samplePerformanceMemory,
+      measureMemoryForRow: measureMemoryForRow,
+      isThinkingFlowOn: isThinkingFlowOn,
+      buildSummaryText: buildSummaryText,
+      copySummary: function () { return copySummaryText(buildSummaryText()); }
+    };
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () { bindControls(); render(); });
+    } else {
+      bindControls();
+      render();
+    }
+  }
+})();
+</script>
+
 
 
 
