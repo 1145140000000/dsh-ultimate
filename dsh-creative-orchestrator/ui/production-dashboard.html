@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta name="dsh-dashboard-build" content="3.1.1-20270102-ae117">
+<meta name="dsh-dashboard-build" content="3.1.2-20270102-ae118">
 <title>DSH FilmWorks — Video Production Workstation</title>
 <style data-dsh-critical="20270101">:root{--bg:#0B0F17;--bg2:#101723;--surface:rgba(16,22,33,.72);--surface-solid:#101621;--surface2:rgba(255,255,255,.028);--ink:#F2F6FC;--ink2:#8D9CB0;--accent:#8AD0F8;--accent2:#CBE9FC;--silver:#E6EEF8;--star:#D2E4FF;--ok:#67C997;--warn:#E0B268;--danger:#DE7B7B;--line:rgba(214,230,248,.09);--line-strong:rgba(138,208,248,.38);--shadow:0 16px 44px rgba(2,6,14,.36);--blur:18px;--radius:16px;--motion-scale:0.85;--ease-expo:cubic-bezier(.16,1,.3,1)}*{box-sizing:border-box}html,body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:13.5px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","PingFang SC","Noto Sans CJK SC","Source Han Sans SC","WenQuanYi Zen Hei","Droid Sans Fallback","Noto Sans JP","Inter",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background .3s ease,color .25s ease}
 #effectCraftPanel { background: var(--surface-solid);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0}
@@ -2577,12 +2577,87 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
   <button type="button" class="hw40-tab" data-hw40-jump="hw36MotionRecognitionSection">动态识别与音频</button>
   <button type="button" class="hw40-tab" data-hw40-jump="hw37ColabProgressSection">Colab 与画布</button>
   <button type="button" class="hw40-tab" data-hw40-jump="hw38VariantsSection">AI 界面仿真</button>
+  <button type="button" class="hw40-tab" data-hw40-jump="hw48FrameScreeningSection">定量筛片</button>
 </nav>
 
 <details id="hw41MonitorDrawer" class="panel hw41-drawer">
   <summary>生产监控次要说明与折叠索引（默认收起 · 点击展开）</summary>
   <p>首屏仅保留主题导航与核心监控状态；各模块原始 DOM ID（HW29–HW38、HW22）全部保留在下方以确保零回归与 dupIds=0。</p>
 </details>
+
+<section id="hw48FrameScreeningSection" class="panel hw48-panel" role="region" aria-label="定量筛片">
+  <style>
+    .hw48-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .hw48-title { margin: 0; font-size: 16px; }
+    .hw48-sub { margin: 4px 0 0; font-size: 12px; opacity: 0.8; }
+    .hw48-result { margin-top: 10px; padding: 10px; border-radius: 6px; background: rgba(127, 127, 127, 0.08); font-family: monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+    .hw48-result-err { color: #f87171; }
+  </style>
+  <div class="hw48-head">
+    <div>
+      <h3 class="hw48-title">定量筛片</h3>
+      <p class="hw48-sub">直方图差 / 运动方差 / 黑帧冻结 / 接缝检测（纯 JS 诚实降级）</p>
+    </div>
+    <button type="button" id="hw48ScreenDemoBtn" class="hw40-tab">运行合成样本筛片</button>
+  </div>
+  <div id="hw48ScreenResult" class="hw48-result" aria-live="polite">尚未运行定量筛片。</div>
+  <script id="hw48FrameScreeningScript">
+    (function () {
+      var btn = document.getElementById('hw48ScreenDemoBtn');
+      var out = document.getElementById('hw48ScreenResult');
+      if (!btn || !out || btn.dataset.hw48Bound === '1') return;
+      btn.dataset.hw48Bound = '1';
+      btn.addEventListener('click', async function () {
+        btn.disabled = true;
+        out.classList.remove('hw48-result-err');
+        out.textContent = '正在执行合成样本定量筛片...';
+        try {
+          var frames = [
+            { index: 0, meanLuma: 120, motionVariance: 12.4, histogram: [0, 0, 0, 0, 0, 0, 0.4, 0.4, 0.2, 0, 0, 0, 0, 0, 0, 0] },
+            { index: 1, meanLuma: 122, motionVariance: 10.8, histogram: [0, 0, 0, 0, 0, 0, 0.38, 0.42, 0.2, 0, 0, 0, 0, 0, 0, 0] },
+            { index: 2, meanLuma: 210, motionVariance: 45.2, histogram: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.3, 0.4, 0.3, 0] },
+            { index: 3, meanLuma: 4, motionVariance: 0.2, histogram: [0.95, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+            { index: 4, meanLuma: 120, motionVariance: 14.0, histogram: [0, 0, 0, 0, 0, 0, 0.4, 0.4, 0.2, 0, 0, 0, 0, 0, 0, 0] }
+          ];
+          var csrf = (typeof window.__DSH_CSRF_TOKEN__ === 'string' && window.__DSH_CSRF_TOKEN__) || (typeof window.__DSH_CSRF__ === 'string' && window.__DSH_CSRF__) || (typeof document !== 'undefined' && document.querySelector && (document.querySelector('meta[name="csrf-token"]') || {}).content) || '';
+          if (!csrf) {
+            var meta = document.querySelector('meta[name="dsh-csrf-token"], meta[name="csrf-token"]');
+            if (meta) csrf = meta.getAttribute('content') || '';
+          }
+          var headers = { 'Content-Type': 'application/json' };
+          if (csrf) headers['x-dsh-csrf-token'] = csrf;
+          var resp = await fetch('/api/studio/frame-screening', {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify({ frames: frames })
+          });
+          var data = null;
+          try {
+            data = await resp.json();
+          } catch (_parseErr) {
+            data = null;
+          }
+          if (!resp.ok || !data || !data.ok) {
+            out.classList.add('hw48-result-err');
+            out.textContent = '筛片请求失败 (HTTP ' + resp.status + '): ' + (data && data.error ? data.error : '未知错误');
+            return;
+          }
+          var lines = [
+            'verdict: ' + data.verdict + ' (engine=' + data.engine + ', opencv=' + data.opencv + ', frames=' + data.frameCount + ')',
+            'badFrames (' + (data.badFrames ? data.badFrames.length : 0) + '): ' + JSON.stringify(data.badFrames || []),
+            'seams: ' + JSON.stringify(data.seams || [])
+          ];
+          out.textContent = lines.join('\n');
+        } catch (err) {
+          out.classList.add('hw48-result-err');
+          out.textContent = '筛片请求异常: ' + (err && err.message ? err.message : String(err));
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</section>
 
 
 <div id="triPanelStatusOverviewSection" class="panel" role="region" aria-label="三面板真机验收状态总览" tabindex="-1">
@@ -8682,7 +8757,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 
 <section class="view" id="view-config-center" aria-label="09 配置中心">
   <div class="panel hw39-center-panel">
-    <h2>09 配置中心 · DSH FilmWorks（3.1.1-20270102-ae117）</h2>
+    <h2>09 配置中心 · DSH FilmWorks（3.1.2-20270102-ae118）</h2>
     <p>集中管理五类配置引导（Colab / 音源 / 动漫源 / 短视频脚本 / SSH）、模块独立 Provider 配置、辅助页功能开关与工具三级分类暴露控制。零内置盗版源，凭据零回显。</p>
     <div class="hw39-card-grid">
       <button type="button" class="hw39-entry-btn" data-hw39-view="monitor" data-hw39-target="hw29ColabGuideSection"><strong>Colab 配置引导</strong><span>HW29 远程算力与连接测试</span></button>
@@ -8749,7 +8824,7 @@ html[data-high-contrast="true"] .panel, html[data-high-contrast="true"] .card, h
 </aside>
 </div>
 <footer class="bottom-drawer">
-<span>DSH FilmWorks · build 3.1.1-20270102-ae117</span>
+<span>DSH FilmWorks · build 3.1.2-20270102-ae118</span>
 <span id="bottomSummary" class="muted">等待同步…</span>
 </footer>
 </div>
