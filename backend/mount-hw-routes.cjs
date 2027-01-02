@@ -22,6 +22,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
+const { createRenderJobsRoutes } = require('./render-jobs-routes.cjs');
 const { createMapaMapSiteRoutes } = require('./mapa-map-site-routes.cjs');
 const { createMapbOsmWhitemodelRoutes } = require('./mapb-osm-whitemodel-routes.cjs');
 const { createMapcDemTerrainRoutes } = require('./mapc-dem-terrain-routes.cjs');
@@ -57,7 +58,7 @@ const { createHw13WorkflowGateRoutes } = require('./hw13-workflow-gate-routes.cj
 const { createHw14SourcesColabRoutes } = require('./hw14-sources-colab-routes.cjs');
 const { createHw15MusicShortVideoFlagsRoutes } = require('./hw15-music-shortvideo-flags-routes.cjs');
 
-const MOUNT_ORDER = ['mapd', 'mapc', 'mapb', 'mapa', 'pbrd', 'pbrc', 'pbrb', 'pbra', 'hw48d', 'hw48c', 'hw48b', 'hw48', 'hw41', 'hw40', 'hw39', 'hw38', 'hw37', 'hw36', 'hw35', 'hw34', 'hw33', 'hw32', 'hw31', 'hw30', 'hw29', 'hw22', 'hw15', 'hw14', 'hw13', 'hw12', 'hw7', 'hw9', 'hw10', 'hw11'];
+const MOUNT_ORDER = ['render-jobs', 'mapd', 'mapc', 'mapb', 'mapa', 'pbrd', 'pbrc', 'pbrb', 'pbra', 'hw48d', 'hw48c', 'hw48b', 'hw48', 'hw41', 'hw40', 'hw39', 'hw38', 'hw37', 'hw36', 'hw35', 'hw34', 'hw33', 'hw32', 'hw31', 'hw30', 'hw29', 'hw22', 'hw15', 'hw14', 'hw13', 'hw12', 'hw7', 'hw9', 'hw10', 'hw11'];
 
 const FIVE_FLAGS = [
   'musicParser',
@@ -108,6 +109,21 @@ function sendDisabled(res, feature) {
   res.end(body);
 }
 
+let renderJobAdapterPromise = null
+
+function getRenderJobAdapter(options) {
+  if (!renderJobAdapterPromise) {
+    renderJobAdapterPromise = import('../dsh-creative-orchestrator/lib/render-job-renderer.js')
+      .then(({ createRenderJobRenderer }) => createRenderJobRenderer({
+        baeBinaryPath: options.baeBinaryPath,
+        effectCraftBinaryPath: options.effectCraftBinaryPath,
+        projectRoot: options.renderProjectRoot,
+        env: options.renderEnv || process.env,
+      }))
+  }
+  return renderJobAdapterPromise
+}
+
 function createHwRoutesMount(options = {}) {
   const dataDir = options.dataDir || path.join(process.cwd(), 'data');
   const csrfToken = options.csrfToken || '';
@@ -119,6 +135,33 @@ function createHwRoutesMount(options = {}) {
   const common = verifyCsrf ? { verifyCsrf } : { csrfToken };
 
   const hw22StateFile = options.hw22StateFile || path.join(dataDir, 'hw22-providers.json');
+  const hasRendererOverride = typeof options.renderJobRenderer === 'function'
+
+  const productionRenderer = hasRendererOverride
+    ? options.renderJobRenderer
+    : async (job, context) => {
+        const adapter = await getRenderJobAdapter(options)
+        return adapter.renderer(job, context)
+      }
+
+  const isRendererAvailable = hasRendererOverride
+    ? (typeof options.isRenderJobRendererAvailable === 'function'
+        ? options.isRenderJobRendererAvailable
+        : async () => true)
+    : async () => {
+        const adapter = await getRenderJobAdapter(options)
+        const health = await adapter.health()
+        return health.available
+      }
+
+  const renderJobs = createRenderJobsRoutes(Object.assign(
+    {},
+    common,
+    {
+      renderer: productionRenderer,
+      isRendererAvailable,
+    },
+  ))
   const mapa = createMapaMapSiteRoutes(Object.assign({}, common));
   const mapb = createMapbOsmWhitemodelRoutes(Object.assign({}, common));
   const mapc = createMapcDemTerrainRoutes(Object.assign({}, common));
@@ -155,6 +198,7 @@ function createHwRoutesMount(options = {}) {
   const hw11 = createHw11StudioRoutes(Object.assign({ stateFile: hw11StateFile }, common));
 
   const registry = [
+    { name: 'render-jobs', mod: renderJobs },
     { name: 'mapd', mod: mapd },
     { name: 'mapc', mod: mapc },
     { name: 'mapb', mod: mapb },

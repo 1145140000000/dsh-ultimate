@@ -273,13 +273,207 @@ function resolveToken(options = {}) {
   return options.token || process.env.DSH_ULTIMATE_GITHUB_TOKEN || process.env.GITHUB_TOKEN || process.env.GH_TOKEN || ''
 }
 
+const UPDATER_PROXY_HOSTS = new Set([
+  'api.github.com',
+  'github.com',
+  'codeload.github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+])
+
+const UPDATER_PROXY_ENV_KEYS = [
+  'https_proxy',
+  'HTTPS_PROXY',
+  'all_proxy',
+  'ALL_PROXY',
+]
+
+function hasUpdaterProxy(env) {
+  return UPDATER_PROXY_ENV_KEYS.some((key) => {
+    return typeof env?.[key] === 'string' && env[key].trim().length > 0
+  })
+}
+
+function isUpdaterNetworkFailure(error) {
+  const code = String(error?.code || '')
+  if (
+    code === 'EPROTO' ||
+    code === 'ECONNRESET' ||
+    code === 'ECONNREFUSED' ||
+    code === 'ETIMEDOUT' ||
+    code === 'ENOTFOUND' ||
+    code === 'EAI_AGAIN' ||
+    code.startsWith('UND_ERR_')
+  ) {
+    return true
+  }
+
+  return /^egress refused:/i.test(String(error?.message || ''))
+}
+
+function isProxyFallbackRequestAllowed(url, init) {
+  let parsed
+  try {
+    parsed = new URL(String(url))
+  } catch {
+    return false
+  }
+
+  if (parsed.protocol !== 'https:') return false
+  if (!UPDATER_PROXY_HOSTS.has(parsed.hostname.toLowerCase())) return false
+
+  const method = String(init?.method || 'GET').toUpperCase()
+  return method === 'GET'
+}
+
+async function readProxyFallbackBody(response, maxBodyBytes) {
+  const limit = Number.isFinite(maxBodyBytes) && maxBodyBytes > 0
+    ? maxBodyBytes
+    : MAX_ARCHIVE_BYTES
+
+  const contentLength = Number(response.headers?.get?.('content-length'))
+  if (Number.isFinite(contentLength) && contentLength > limit) {
+    throw Object.assign(
+      new Error('Updater proxy fallback response exceeds the configured body limit'),
+      { code: 'UPDATER_PROXY_BODY_TOO_LARGE' },
+    )
+  }
+
+  const chunks = []
+  let total = 0
+
+  function appendChunk(chunk) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+    total += buffer.length
+
+    if (total > limit) {
+      throw Object.assign(
+        new Error('Updater proxy fallback response exceeds the configured body limit'),
+        { code: 'UPDATER_PROXY_BODY_TOO_LARGE' },
+      )
+    }
+
+    chunks.push(buffer)
+  }
+
+  if (response.body && typeof response.body.getReader === 'function') {
+    const reader = response.body.getReader()
+    try {
+      while (true) {
+        const item = await reader.read()
+        if (item.done) break
+        appendChunk(item.value)
+      }
+    } catch (error) {
+      try { await reader.cancel(error) } catch {}
+      throw error
+    } finally {
+      try { reader.releaseLock() } catch {}
+    }
+  } else if (
+    response.body &&
+    typeof response.body[Symbol.asyncIterator] === 'function'
+  ) {
+    for await (const chunk of response.body) appendChunk(chunk)
+  } else if (typeof response.arrayBuffer === 'function') {
+    appendChunk(Buffer.from(await response.arrayBuffer()))
+  }
+
+  return Buffer.concat(chunks, total)
+}
+
+async function normalizeProxyFallbackResponse(response, maxBodyBytes) {
+  const body = await readProxyFallbackBody(response, maxBodyBytes)
+  const headers = response.headers
+
+  return {
+    status: response.status,
+    ok: response.ok,
+    headers: {
+      get(name) {
+        return headers?.get?.(name) ?? null
+      },
+    },
+    // Deliberately null: Buffer is async-iterable over numbers, which is
+    // not a safe chunk stream for the updater's binary download path.
+    body: null,
+    async arrayBuffer() {
+      return body.buffer.slice(
+        body.byteOffset,
+        body.byteOffset + body.byteLength,
+      )
+    },
+    async text() {
+      return body.toString('utf8')
+    },
+    async json() {
+      return JSON.parse(body.toString('utf8'))
+    },
+  }
+}
+
+export function createProxyAwareUpdaterFetch(options = {}) {
+  const guardedFetchImpl = options.guardedFetchImpl ||
+    guardedFetchAdapter({
+      purpose: 'github-updater',
+      timeoutMs: 300000,
+      maxBodyBytes: options.maxBodyBytes || MAX_ARCHIVE_BYTES,
+    })
+
+  const proxyFallbackFetch = options.proxyFallbackFetch ||
+    globalThis.fetch?.bind(globalThis)
+
+  const env = options.env === undefined ? process.env : options.env
+  const maxBodyBytes = options.maxBodyBytes || MAX_ARCHIVE_BYTES
+
+  return async function proxyAwareUpdaterFetch(url, init = {}) {
+    try {
+      return await guardedFetchImpl(url, init)
+    } catch (guardedError) {
+      if (
+        !isUpdaterNetworkFailure(guardedError) ||
+        !hasUpdaterProxy(env) ||
+        !isProxyFallbackRequestAllowed(url, init) ||
+        typeof proxyFallbackFetch !== 'function'
+      ) {
+        throw guardedError
+      }
+
+      try {
+        const response = await proxyFallbackFetch(url, init)
+        return await normalizeProxyFallbackResponse(response, maxBodyBytes)
+      } catch (fallbackError) {
+        const guardedCode = guardedError?.code || 'UNKNOWN'
+        const fallbackMessage = String(
+          fallbackError?.message || fallbackError,
+        )
+        const combined = new Error(
+          'Guarded updater transport failed (' + guardedCode + '): ' +
+          String(guardedError?.message || guardedError) +
+          '; proxy fallback failed: ' + fallbackMessage,
+        )
+
+        // Prefer the fallback's code because it describes the final
+        // attempted transport; otherwise retain the guarded failure code.
+        combined.code = fallbackError?.code || guardedError?.code || null
+        combined.cause = fallbackError
+        throw combined
+      }
+    }
+  }
+}
+
 function resolveFetch(options = {}) {
-  // Default transport (Round 13): guarded egress (permit+DNS pin+per-hop
-  // re-authorization); injected fetchImpl remains an explicit test seam.
-  // Manual-redirect callers re-enter resolveFetch per hop, so each hop
-  // is independently authorized. Body cap = archive cap.
+  // Preserve the existing explicit injection contract: custom fetchImpl
+  // bypasses both guarded transport construction and proxy fallback.
   if (options.fetchImpl) return options.fetchImpl
-  return guardedFetchAdapter({ purpose: 'github-updater', timeoutMs: 300000, maxBodyBytes: MAX_ARCHIVE_BYTES })
+
+  return createProxyAwareUpdaterFetch({
+    guardedFetchImpl: options.guardedFetchImpl,
+    proxyFallbackFetch: options.proxyFallbackFetch,
+    env: options.env,
+    maxBodyBytes: MAX_ARCHIVE_BYTES,
+  })
 }
 
 async function githubJson(url, options = {}) {
@@ -501,7 +695,27 @@ export async function checkForUpdate(options = {}) {
         hint: '可在环境变量中设置可选 GITHUB_TOKEN（或 GH_TOKEN）以提高 GitHub API 配额，或稍后重试。',
       }
     }
-    throw error
+    const code = error?.code || null
+    const message = redactSecrets(error?.message || error, resolveToken(options))
+    let hint = 'Check GitHub connectivity, repository access, and updater network configuration, then retry.'
+
+    if (code === 'ERR_INVALID_IP_ADDRESS') {
+      hint = 'Check the updater pinned-DNS lookup and egress configuration, then retry.'
+    } else if (/\bHTTP\s+5\d\d\b/i.test(String(message || ''))) {
+      hint = 'GitHub returned a server error; retry later and verify GitHub API availability.'
+    } else if (/\bHTTP\s+4\d\d\b/i.test(String(message || ''))) {
+      hint = 'Verify the repository name, repository visibility, and GitHub API access.'
+    }
+
+    return {
+      ok: false,
+      repo,
+      currentVersion,
+      updateAvailable: false,
+      error: message,
+      code,
+      hint,
+    }
   }
   if (!release) {
     return {

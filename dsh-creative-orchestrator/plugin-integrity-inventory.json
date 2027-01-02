@@ -1,6 +1,6 @@
 {
   "schema": "dsh-plugin-inventory/v1",
-  "version": "3.3.0",
+  "version": "3.3.15",
   "algorithm": "sha256",
   "files": [
     {
@@ -8513,8 +8513,8 @@
     },
     {
       "path": "lib/github-updater.js",
-      "sha256": "784d621c7ccbfcaeed4767c55e28ddbc36c18f9fb75ef37d7386efee8bd50cfa",
-      "bytes": 52363,
+      "sha256": "ab5bbbe812ca9b72d9312e1b7b6069de3c0bc5ebddb9c41cc9d4864b6eaf30ed",
+      "bytes": 58494,
       "executable": false
     },
     {
@@ -16360,6 +16360,12 @@
       "executable": false
     },
     {
+      "path": "lib/render-job-renderer.js",
+      "sha256": "2b6fd8dfbcb0edc2c4da2d8a71e9dfde88e79e1c5a33fa82f90c246a225689d9",
+      "bytes": 15454,
+      "executable": false
+    },
+    {
       "path": "lib/render-layer-override.js",
       "sha256": "213e9d2cdccf4c5a4889b529f688177355498b7e06f58741396b01fa24bf87bc",
       "bytes": 2972,
@@ -18143,8 +18149,8 @@
     },
     {
       "path": "lib/side-effect-boundary.js",
-      "sha256": "1fcc687b6ecaf7b4114e844555a39d27a939fd6209e1d229441e70c8ca6b8241",
-      "bytes": 24799,
+      "sha256": "cf8c6eb181d72a2057a26387995e18c9066cab3450caa3673000925482a47867",
+      "bytes": 25291,
       "executable": false
     },
     {
@@ -23164,5 +23170,5 @@
       "executable": false
     }
   ],
-  "digest": "44f8ebdfdf74b7dd46676a4d761b500b53aa0bf6d6bafc17e2e013b737750889"
+  "digest": "731331197aa852c677dff14e3588870b61072b7ec4e8cb4b256b01e41f42acbd"
 }

@@ -185,7 +185,30 @@
           var linked = createLinkedAbort(options && options.signal, timeoutMs || DEFAULT_FETCH_TIMEOUT_MS);
           var reqOpts = Object.assign({ cache: "no-store", credentials: "same-origin" }, options || {}, { signal: linked.signal });
           return fetch(url, reqOpts).then(function (r) {
-            if (!r.ok) throw new Error("HTTP " + r.status);
+            if (!r.ok) {
+              return r.text().then(function (text) {
+                var reason = '';
+                if (text) {
+                  try {
+                    var body = JSON.parse(text);
+                    if (body && typeof body.error === 'string') {
+                      reason = body.error;
+                    } else if (body && typeof body.message === 'string') {
+                      reason = body.message;
+                    } else if (body && typeof body.code === 'string') {
+                      reason = body.code;
+                    } else {
+                      reason = text.slice(0, 240);
+                    }
+                  } catch (e) {
+                    reason = text.slice(0, 240);
+                  }
+                }
+                throw new Error(
+                  'HTTP ' + r.status + (reason ? ': ' + reason : '')
+                );
+              });
+            }
             return r.json();
           }).finally(linked.cleanup);
         }

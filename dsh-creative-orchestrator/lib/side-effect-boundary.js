@@ -386,12 +386,33 @@ export function validateArchiveEntries({ root, entries = [], maxEntries = 10000,
 // address. Hostname is preserved by the HTTP layer for Host/SNI/cert checks
 // when the request URL keeps the hostname and only lookup is pinned.
 import { isIP } from 'node:net'
+function createPinnedLookup(address, family) {
+  return function pinnedLookup(_hostname, options, callback) {
+    // Support both Node lookup callback signatures:
+    // lookup(hostname, callback)
+    // lookup(hostname, options, callback)
+    if (typeof options === 'function') {
+      callback = options
+      options = {}
+    }
+
+    if (options && options.all === true) {
+      callback(null, [{
+        address,
+        family,
+      }])
+      return
+    }
+
+    callback(null, address, family)
+  }
+}
 export async function resolvePinnedEgress({ url, lookupFn, allowPrivateNetwork = false, allowHttp = false, purpose = 'egress', audit: sink = null } = {}) {
   const egress = assertEgress({ url, purpose, allowPrivateNetwork, allowHttp, audit: sink })
   if (!egress.ok) return egress
   const host = egress.url.hostname.replace(/^\[|\]$/g, '')
   if (allowPrivateNetwork) return { ok: true, url: egress.url, pinned: null, lookup: null }
-  if (isIP(host)) return { ok: true, url: egress.url, pinned: { address: host, family: isIP(host) }, lookup: (_h, _o, cb) => cb(null, host, isIP(host)) }
+  if (isIP(host)) return { ok: true, url: egress.url, pinned: { address: host, family: isIP(host) }, lookup: createPinnedLookup(host, isIP(host)) }
   if (typeof lookupFn !== 'function') return { ok: false, code: 'egress-dns-unavailable' }
   let records
   try { records = await lookupFn(host, { all: true }) } catch { return { ok: false, code: 'egress-dns-failed' } }
@@ -404,5 +425,5 @@ export async function resolvePinnedEgress({ url, lookupFn, allowPrivateNetwork =
   }
   const chosen = records[0]
   const pinned = { address: chosen.address, family: chosen.family || isIP(chosen.address) || 4 }
-  return { ok: true, url: egress.url, pinned, lookup: (_h, _o, cb) => cb(null, pinned.address, pinned.family) }
+  return { ok: true, url: egress.url, pinned, lookup: createPinnedLookup(pinned.address, pinned.family) }
 }

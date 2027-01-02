@@ -15,18 +15,87 @@
     }
   }
 
+  /* AE137: session-scoped 501 circuit breaker for POST /api/studio/render-jobs */
+  var __dshRenderJobs501 = {
+    tripped: false,
+    status: null,
+    reason: null,
+    message: null,
+    at: null,
+  };
+  function __dshIsRenderJobsPost(url, opts) {
+    var method = String((opts && opts.method) || 'GET').toUpperCase();
+    if (method !== 'POST') return false;
+    var u = String(url || '');
+    return u === '/api/studio/render-jobs' || u.indexOf('/api/studio/render-jobs?') === 0 || /\/api\/studio\/render-jobs(?:\?|$)/.test(u);
+  }
+  function __dshMake501Response(reasonText, circuitBroken) {
+    var msg = '渲染任务后端未挂载（501）' + (reasonText ? '：' + reasonText : '');
+    var body = JSON.stringify({
+      ok: false,
+      status: 501,
+      code: 'not-implemented',
+      error: msg,
+      message: msg,
+      circuitBroken: Boolean(circuitBroken),
+    });
+    if (typeof Response === 'function') {
+      return new Response(body, {
+        status: 501,
+        statusText: 'Not Implemented',
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      });
+    }
+    return {
+      ok: false,
+      status: 501,
+      statusText: 'Not Implemented',
+      headers: { get: function (k) { return String(k).toLowerCase() === 'content-type' ? 'application/json; charset=utf-8' : null; } },
+      json: function () { return Promise.resolve(JSON.parse(body)); },
+      text: function () { return Promise.resolve(body); },
+    };
+  }
+  function __dshResetRenderJobs501() {
+    __dshRenderJobs501.tripped = false;
+    __dshRenderJobs501.status = null;
+    __dshRenderJobs501.reason = null;
+    __dshRenderJobs501.message = null;
+    __dshRenderJobs501.at = null;
+  }
+  if (typeof window !== 'undefined') {
+    window.__dshRenderJobsCircuit = {
+      isTripped: function () { return __dshRenderJobs501.tripped; },
+      getState: function () { return Object.assign({}, __dshRenderJobs501); },
+      reset: __dshResetRenderJobs501,
+    };
+  }
+
   /* AE42: unified timeout wrapper for all 57 dsh-core.js fetch() calls */
   function __dshCoreFetchWithTimeout(url, init, timeoutMs) {
     var ms = (typeof timeoutMs === 'number' && timeoutMs > 0) ? timeoutMs : 10000;
     var opts = Object.assign({}, init || {});
+    var isRenderJobsPost = __dshIsRenderJobsPost(url, opts);
+    if (isRenderJobsPost && __dshRenderJobs501.tripped) {
+      return Promise.resolve(__dshMake501Response(__dshRenderJobs501.reason || '已熔断，未重复请求', true));
+    }
+    var track501 = function (res) {
+      if (isRenderJobsPost && res && res.status === 501) {
+        __dshRenderJobs501.tripped = true;
+        __dshRenderJobs501.status = 501;
+        __dshRenderJobs501.reason = 'HTTP 501 Not Implemented';
+        __dshRenderJobs501.message = '渲染任务后端未挂载（501）';
+        __dshRenderJobs501.at = Date.now();
+      }
+      return res;
+    };
     if (opts.signal || typeof AbortController !== 'function') {
-      return Promise.resolve(fetch(url, opts));
+      return Promise.resolve(fetch(url, opts)).then(track501);
     }
     var ctrl = new AbortController();
     opts.signal = ctrl.signal;
     var tid = setTimeout(function () { try { ctrl.abort(); } catch (_ae42e) {} }, ms);
     try {
-      return Promise.resolve(fetch(url, opts)).finally(function () { clearTimeout(tid); });
+      return Promise.resolve(fetch(url, opts)).then(track501).finally(function () { clearTimeout(tid); });
     } catch (syncErr) {
       clearTimeout(tid);
       return Promise.reject(syncErr);
@@ -163,15 +232,72 @@
     window.addEventListener('pagehide', _stopLogPoll);
   } else if (typeof EventSource === 'function') {
     let _logEs = null;
+    let _logStreamDegraded = false;
+    let _logStreamProbing = false;
+    const _removeLogNotice = () => {
+      const existing = document.getElementById('dshLogStreamNotice');
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    };
+    const _renderLogDegradedNotice = (reasonText) => {
+      const logEl = document.getElementById('dshToolLogs');
+      if (!logEl || !logEl.parentNode) return;
+      let notice = document.getElementById('dshLogStreamNotice');
+      if (!notice) {
+        notice = document.createElement('div');
+        notice.id = 'dshLogStreamNotice';
+        notice.className = 'ae137-notice';
+        notice.setAttribute('role', 'status');
+        notice.setAttribute('data-state', 'degraded');
+        logEl.parentNode.insertBefore(notice, logEl);
+      }
+      notice.textContent = '';
+      const txt = document.createElement('span');
+      txt.className = 'ae137-notice-text';
+      txt.textContent = '实时日志不可用，已降级（' + String(reasonText || '非 text/event-stream') + '）';
+      const retryBtn = document.createElement('button');
+      retryBtn.id = 'dshLogStreamRetryBtn';
+      retryBtn.type = 'button';
+      retryBtn.className = 'ae137-retry-btn';
+      retryBtn.textContent = '重试';
+      retryBtn.addEventListener('click', () => {
+        retryBtn.disabled = true;
+        _logStreamDegraded = false;
+        _probeAndOpenLogStream(true).finally(() => { retryBtn.disabled = false; });
+      });
+      notice.appendChild(txt);
+      notice.appendChild(retryBtn);
+    };
     const _closeLogStream = () => {
       if (_logEs) {
         try { _logEs.close(); } catch {}
         _logEs = null;
       }
     };
-    const _openLogStream = () => {
-      if (_logEs || document.hidden) return;
+    const _probeAndOpenLogStream = async (isManualRetry) => {
+      if (_logEs || _logStreamProbing || document.hidden) return;
+      if (_logStreamDegraded && !isManualRetry) return;
+      _logStreamProbing = true;
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
       try {
+        const res = await __dshCoreFetchWithTimeout('/api/studio/logs-stream', {
+          method: 'GET',
+          headers: { Accept: 'text/event-stream' },
+          cache: 'no-store',
+          signal: ctrl ? ctrl.signal : undefined,
+        }, 4000);
+        const ct = String((res && res.headers && typeof res.headers.get === 'function') ? (res.headers.get('content-type') || '') : '');
+        const status = res ? res.status : 0;
+        const okSse = Boolean(res && res.ok && ct.toLowerCase().includes('text/event-stream'));
+        if (ctrl) { try { ctrl.abort(); } catch {} }
+        if (!okSse) {
+          _logStreamDegraded = true;
+          _closeLogStream();
+          const detail = 'HTTP ' + status + (ct ? ' · Content-Type: ' + ct : ' · 缺少 text/event-stream');
+          _renderLogDegradedNotice(detail);
+          return;
+        }
+        _logStreamDegraded = false;
+        _removeLogNotice();
         const es = new EventSource('/api/studio/logs-stream');
         _logEs = es;
         es.onmessage = (ev) => {
@@ -180,17 +306,32 @@
             if (payload?.logs) { sseOpened = true; renderToolLogRows(payload.logs); }
           } catch {}
         };
-        es.onerror = () => { _closeLogStream(); };
-      } catch {
+        es.onerror = () => {
+          _closeLogStream();
+          _logStreamDegraded = true;
+          _renderLogDegradedNotice('连接中断，已停止自动重连');
+        };
+      } catch (err) {
+        if (ctrl) { try { ctrl.abort(); } catch {} }
+        _logStreamDegraded = true;
         _closeLogStream();
+        _renderLogDegradedNotice(String((err && err.message) || 'probe-failed'));
+      } finally {
+        _logStreamProbing = false;
       }
     };
-    _openLogStream();
+    _probeAndOpenLogStream(false);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) _closeLogStream();
-      else _openLogStream();
+      else if (!_logStreamDegraded) _probeAndOpenLogStream(false);
     });
     window.addEventListener('pagehide', _closeLogStream);
+    if (typeof window !== 'undefined') {
+      window.__dshLogStreamControl = {
+        retry: () => { _logStreamDegraded = false; return _probeAndOpenLogStream(true); },
+        isDegraded: () => _logStreamDegraded,
+      };
+    }
   }
   setTimeout(loadUnifiedCenter, 450);
 })();
@@ -8677,15 +8818,50 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     var preview = document.createElement('pre');
     preview.setAttribute('data-panel-compute-preview', panelId);
     preview.style.cssText = 'display:none;width:100%;margin:0;padding:8px 12px;border:1px solid var(--line,#d4d4d4);border-radius:8px;background:var(--surface2,#f7f7f7);color:var(--ink,#181818);font-size:12px;white-space:pre-wrap;word-break:break-all;max-height:240px;overflow:auto';
-    btn.addEventListener('click', function () {
+    function show501Notice(targetOut, targetBar, msg, retryCb) {
+      targetOut.textContent = msg || '渲染任务后端未挂载（501）';
+      var oldNotice = targetBar.querySelector('[data-render-501-notice]');
+      if (oldNotice && oldNotice.parentNode) oldNotice.parentNode.removeChild(oldNotice);
+      var notice = document.createElement('div');
+      notice.setAttribute('data-render-501-notice', '1');
+      notice.className = 'ae137-notice';
+      notice.setAttribute('role', 'status');
+      var t = document.createElement('span');
+      t.className = 'ae137-notice-text';
+      t.textContent = (msg || '渲染任务后端未挂载（501）') + ' · 会话已熔断，不自动重复请求';
+      var rb = document.createElement('button');
+      rb.type = 'button';
+      rb.className = 'ae137-retry-btn';
+      rb.textContent = '重试';
+      rb.addEventListener('click', function () {
+        if (window.__dshRenderJobsCircuit && typeof window.__dshRenderJobsCircuit.reset === 'function') {
+          window.__dshRenderJobsCircuit.reset();
+        }
+        if (notice.parentNode) notice.parentNode.removeChild(notice);
+        retryCb();
+      });
+      notice.appendChild(t);
+      notice.appendChild(rb);
+      targetBar.appendChild(notice);
+    }
+    function runCompute() {
       btn.disabled = true;
       out.textContent = '计算中…';
+      var httpStatus = 0;
       __dshCoreFetchWithTimeout('/api/studio/render-jobs', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ panelId: panelId, operation: 'compute', parameters: collectParameters(panel) })
-      }).then(function (r) { return r.json(); }).then(function (r) {
+      }).then(function (resp) {
+        httpStatus = resp ? resp.status : 0;
+        return resp.json().catch(function () { return null; });
+      }).then(function (r) {
         btn.disabled = false;
+        if (httpStatus === 501 || (r && r.status === 501)) {
+          preview.style.display = 'none';
+          show501Notice(out, bar, (r && (r.message || r.error)) || '渲染任务后端未挂载（501）', runCompute);
+          return;
+        }
         if (r && r.ok) {
           var keys = r.result && typeof r.result === 'object' ? Object.keys(r.result).slice(0, 6).join(', ') : '';
           out.textContent = '完成 ' + (r.entry || '') + (r.durationMs != null ? ' · ' + r.durationMs + 'ms' : '') + (keys ? ' · ' + keys : '');
@@ -8701,13 +8877,14 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
           backfillResult(panel, panelId, r);
         } else {
           preview.style.display = 'none';
-          out.textContent = '失败：' + ((r && r.error) || 'unknown');
+          out.textContent = '失败' + (httpStatus ? '（HTTP ' + httpStatus + '）' : '') + '：' + ((r && (r.error || r.message)) || 'unknown');
         }
       }).catch(function (e) {
         btn.disabled = false;
         out.textContent = '失败：' + e.message;
       });
-    });
+    }
+    btn.addEventListener('click', runCompute);
     var cap = (capability && typeof capability === 'object') ? capability : null;
     var capStatus = (cap && typeof cap.status === 'string') ? cap.status : '';
     var capReason = (cap && typeof cap.reason === 'string') ? cap.reason : '';
@@ -8830,13 +9007,48 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
         pollTimer = setTimeout(function () { pollJob(jobId, attempts + 1); }, 1500);
       }).catch(function (e) { status.textContent = '状态查询失败：' + e.message; stopPolling(); });
     }
-    renderBtn.addEventListener('click', function () {
+    function showRender501Notice(msg) {
+      stopPolling();
+      status.textContent = msg || '渲染任务后端未挂载（501）';
+      var oldNotice = bar.querySelector('[data-render-501-notice]');
+      if (oldNotice && oldNotice.parentNode) oldNotice.parentNode.removeChild(oldNotice);
+      var notice = document.createElement('div');
+      notice.setAttribute('data-render-501-notice', '1');
+      notice.className = 'ae137-notice';
+      notice.setAttribute('role', 'status');
+      var t = document.createElement('span');
+      t.className = 'ae137-notice-text';
+      t.textContent = (msg || '渲染任务后端未挂载（501）') + ' · 会话已熔断，不自动重复请求';
+      var rb = document.createElement('button');
+      rb.type = 'button';
+      rb.className = 'ae137-retry-btn';
+      rb.textContent = '重试';
+      rb.addEventListener('click', function () {
+        if (window.__dshRenderJobsCircuit && typeof window.__dshRenderJobsCircuit.reset === 'function') {
+          window.__dshRenderJobsCircuit.reset();
+        }
+        if (notice.parentNode) notice.parentNode.removeChild(notice);
+        submitRenderJob();
+      });
+      notice.appendChild(t);
+      notice.appendChild(rb);
+      bar.appendChild(notice);
+    }
+    function submitRenderJob() {
       renderBtn.disabled = true;
       status.textContent = '提交渲染…';
+      var httpStatus = 0;
       __dshCoreFetchWithTimeout('/api/studio/render-jobs', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ panelId: panelId, operation: 'render', parameters: collectParameters(panel) })
-      }).then(function (r) { return r.json(); }).then(function (r) {
+      }).then(function (resp) {
+        httpStatus = resp ? resp.status : 0;
+        return resp.json().catch(function () { return null; });
+      }).then(function (r) {
+        if (httpStatus === 501 || (r && r.status === 501)) {
+          showRender501Notice((r && (r.message || r.error)) || '渲染任务后端未挂载（501）');
+          return;
+        }
         if (r && r.ok && r.jobId) {
           panel.setAttribute('data-render-job-id', r.jobId);
           window.__dshLastRenderJobId = r.jobId;
@@ -8853,7 +9065,8 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
           status.textContent = '提交失败：' + ((r && r.error) || 'unknown');
         }
       }).catch(function (e) { stopPolling(); status.textContent = '提交失败：' + e.message; });
-    });
+    }
+    renderBtn.addEventListener('click', submitRenderJob);
     btn.addEventListener('click', function () {
       /* Round 79: real first frame when a render job finished, else SVG. */
       var jobId = panel.getAttribute('data-render-job-id') || window.__dshLastRenderJobId;
