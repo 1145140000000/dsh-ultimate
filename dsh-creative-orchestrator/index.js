@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createStore } from './lib/store.js'
+import { createModuleConfigStore } from './lib/module-config-store.js'
 import { resolveRoute, chooseFallback } from './lib/router.js'
 import { buildDirectorPlan, matchDirectorShotsToAssets, buildDirectorProductionPacket } from './lib/director.js'
 import { listRegisteredPlugins, checkPluginCapability } from './lib/plugin-registry.js'
@@ -82,6 +83,7 @@ import { validateBlenderSceneSpec, buildBlenderCameraArcAuditPlan } from './lib/
 import { MOTION_CANVAS_PRESETS, buildMotionCanvasProject, createMotionCanvasRendererAdapter } from './lib/motion-canvas-adapter.js'
 import { BLENDER_HERO_PRESETS, buildBlenderPythonScript, createBlenderRendererAdapter } from './lib/blender-renderer.js'
 import { AE_EDIT_TRANSITIONS, buildAeEditTimelineScript, buildAeExtendScript, buildAeRenderCommand } from './lib/ae-extendscript.js'
+import { createAeBackendManager } from './lib/ae-backend-manager.js'
 import { createRemoteJobPacket, signRemotePacket } from './lib/remote-worker-protocol.js'
 import { createEffectCraftRendererAdapter as ecAdapter } from './lib/effectcraft-job-manager.js'
 import { createPanelExecutionAdapter as panelAdapter } from './lib/panel-execution-adapter.js'
@@ -116,6 +118,7 @@ import { createMediaToolkit } from './lib/media-toolkit.js'
 import { listIntegrationContracts, validateIntegrationHandoff } from './lib/integration-contracts.js'
 import { createGithubUpdater, DEFAULT_REPO as DEFAULT_UPDATE_REPO, performHotReload } from './lib/github-updater.js'
 import { createUpdateRoute } from './lib/update-route.js'
+import { createUpstreamRegistry } from './lib/upstream-registry.js'
 import { buildAudioMotionPlan, sampleAudioMotionPlan } from './lib/audio-motion-director.js'
 import { createAudioTransport, commandAudioTransport, getAudioTransportPosition } from './lib/audio-transport.js'
 import { createAudioWaveformService } from './lib/audio-waveform.js'
@@ -408,6 +411,68 @@ export function apply(ctx, config={}) {
     ['blender-cycles', createBlenderRendererAdapter({ blenderPath: activeConfig.externalRuntimePaths?.blender || 'blender', ffmpegPath: activeConfig.ffmpegPath || 'ffmpeg' })],
     ['effectcraft', ecAdapter({ binaryPath: activeConfig.externalRuntimePaths?.effectcraft || process.env.EFFECTCRAFT_CLI || '', workDir: join(root, 'ec-jobs'), dataRoot: root })],
   ])
+// One shared AE backend selector for the plugin runtime and WebUI.
+// The EC adapter is resolved lazily from the completed renderer registry.
+const aeBackendManager = createAeBackendManager({
+  baePath: activeConfig.aeBackend?.baePath || '',
+  renderTimeoutMs: activeConfig.aeBackend?.renderTimeoutMs || 120000,
+  preferred: activeConfig.aeBackend?.preferred || 'auto',
+
+  ecBackend: {
+    async capabilities() {
+      const adapter = rendererRegistry.get('effectcraft')
+      if (!adapter || typeof adapter.capabilities !== 'function') {
+        return {
+          backend: 'ec',
+          available: false,
+          render: false,
+          exportAep: false
+        }
+      }
+
+      const capabilities = await adapter.capabilities()
+      return {
+        ...capabilities,
+        backend: 'ec',
+        available: capabilities?.available !== false,
+        render: typeof adapter.renderFrame === 'function',
+        // EffectCraft adapter has no exportProject API.
+        exportAep: false
+      }
+    },
+
+    async renderFrame(input = {}) {
+      const adapter = rendererRegistry.get('effectcraft')
+      if (!adapter || typeof adapter.renderFrame !== 'function') {
+        const error = new Error('EffectCraft adapter does not implement renderFrame()')
+        error.code = 'ec_render_unsupported'
+        throw error
+      }
+
+      const fps = Number(input.fps) > 0 ? Number(input.fps) : 30
+      const frame = Number(input.frame ?? 0)
+      const timeSec = Number.isFinite(Number(input.timeSec))
+        ? Number(input.timeSec)
+        : (Number.isFinite(frame) ? frame / fps : 0)
+
+      // EffectCraft's adapter contract is renderFrame(timeSec, request).
+      // Pass the original request through so its existing job mapping remains intact.
+      return adapter.renderFrame(timeSec, {
+        ...input,
+        timeSec
+      })
+    },
+
+    async exportProject() {
+      const error = new Error(
+        'EffectCraft adapter does not support exportProject/AEP export'
+      )
+      error.code = 'ec_export_unsupported'
+      error.failureReason = 'ec_export_unsupported'
+      throw error
+    }
+  }
+})
   const renderScheduler = createRenderScheduler({ store, staleLeaseMs: activeConfig.renderLeaseMs || 90000 })
   const schedulerReady = async () => { await ready; for (const rendererId of rendererRegistry.keys()) if (!renderScheduler.hasResource(rendererId)) await renderScheduler.registerResource({ rendererId, capabilities: [], maxConcurrency: 1 }) }
   const dispatcher = createToolDispatcher({ defaultTimeoutMs: activeConfig.toolDispatchTimeoutMs || 1800000, maxInputBytes: activeConfig.toolDispatchMaxInputBytes || 1024 * 1024 })
@@ -448,6 +513,15 @@ export function apply(ctx, config={}) {
       rendererRegistry.set("chromium-webgl", createChromiumWebGLRendererAdapter({ chromiumPath: nextCfg.chromiumPath || "chromium", ffmpegPath: nextCfg.ffmpegPath || "ffmpeg" }))
       rendererRegistry.set("threejs-webgl", createThreeJsRendererAdapter({ chromiumPath: nextCfg.chromiumPath || "chromium", ffmpegPath: nextCfg.ffmpegPath || "ffmpeg" }))
     }
+    // GPT r138: ae-backend persisted module-config is source of truth;
+    // dynamic-config sync is best-effort only when the field survives normalize.
+    if (
+      nextCfg?.aeBackend &&
+      typeof nextCfg.aeBackend.preferred === 'string' &&
+      ['auto', 'bae', 'ec'].includes(nextCfg.aeBackend.preferred)
+    ) {
+      aeBackendManager.setPreferred(nextCfg.aeBackend.preferred)
+    }
   }))
   const workers = new Map()
   lifecycle.addDisposer(() => {
@@ -464,6 +538,13 @@ export function apply(ctx, config={}) {
   const registrationTracker = createToolRegistrationTracker({ surface: toolSurface, hostRegisterAvailable })
   const getToolRegistrationReport = (opts = {}) => registrationTracker.getReport(opts)
   const updater = createGithubUpdater({ dataRoot: root, packageRoot: dirname(fileURLToPath(import.meta.url)), ctx, repo: activeConfig.updaterRepo || DEFAULT_UPDATE_REPO })
+  const upstreamConfigStore = createModuleConfigStore('upstream-registry', {}, join(root, 'modules'))
+  const upstreamRegistry = createUpstreamRegistry({
+    readConfig: async () => upstreamConfigStore.describe(),
+    writeConfig: async (_partition, value, options = {}) => (
+      upstreamConfigStore.mutate(value, options.expectedRevision)
+    ),
+  })
   const tools = createTools(store,activeConfig,ctx,ready,rendererRegistry,root,dispatcher,workers,renderScheduler,schedulerReady,externalProviders,getWebUiStatus,getToolRegistrationReport,(next,meta)=>dynamicConfig.applyUpdate(next,meta),updater,integrity)
   const nativeWorkflowToolNames = new Set(VIDEO_WORKFLOW_PRESETS.flatMap(workflow => workflow.steps.filter(item => item.type === 'tool' && (!item.integration || item.integration === 'native')).map(item => item.tool)).filter(Boolean))
   const nativeWriteTools = new Set(['creative_render_execute','creative_video_render_pipeline','creative_video_finalize','creative_asset_register','creative_prompt_version','creative_knowledge_save','creative_audio_project_export','creative_video_contact_sheet','creative_video_frame_extract','creative_audio_loudness_normalize','creative_video_transcode','creative_video_proxy_set','creative_video_trim','creative_video_rotate','creative_video_crop','creative_video_gif_create','creative_image_convert','creative_audio_fade','creative_quality_repair_tasks_create','creative_media_audio_extract','creative_video_subtitle_extract','creative_video_timeline_render','creative_video_timeline_preview'])
@@ -675,9 +756,12 @@ export function apply(ctx, config={}) {
         port: Number.isInteger(Number(activeConfig.webUiPort)) ? Number(activeConfig.webUiPort) : 0,
         createDashboardBridge,
         updater,
+        upstreamRegistry,
         store,
         config: activeConfig,
         dataRoot: root,
+        aeBackendManager,
+        panelExecution: panelExec,
       })
       if (lifecycle.isDisposed()) { await webUiServer.close(); return getWebUiStatus() }
       const resSt = webUiServer.resourceStatus || { ok: true, code: 'ready', missingResources: [], searchedPaths: [], error: null, remediation: null }

@@ -9,7 +9,7 @@ import { buildGraphicDesignSpec, composeAppleMotionHtml } from './design-enginee
 import { auditHtmlSceneLayout } from './pre-render-audit.js'
 import { buildComponentSceneHtml } from './remotion-style-components.js'
 import { createServer } from 'node:http'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, createHash } from 'node:crypto'
 import { createTimeline, EASINGS } from './motion-coroutine.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -28,12 +28,17 @@ import { DARK_THINKING_UI_PRESETS } from '../modules/svg-motion/chat-ui-presets.
 import { buildToolsPanelHtml } from './tools-panel.js'
 import { createEffectCraftJobManager } from './effectcraft-job-manager.js'
 import { createPanelExecutionAdapter } from './panel-execution-adapter.js'
+import { createColabPanelBackend } from './colab-panel-backend.js'
 import {
   buildPanelCatalog,
   resolvePanelCatalogCapabilities,
   getStaticPanelCatalog,
+  serializePanelCatalogResponse,
+  serializePanelCatalogResponseBuffer,
+  attachPanelCatalogSavedValues,
 } from './panel-catalog.js'
-import { loadAllPanelTemplates } from './panel-template-loader.js'
+import { loadAllPanelTemplates, loadAllPanelTemplateInventory } from './panel-template-loader.js'
+import { attachPanelProbeResults } from './panel-provenance.js'
 import { createRenderJobHistory } from './render-job-history.js'
 import { readdirSync } from 'node:fs'
 import { listLearningNotes, readLearningNote, ensureSelfLearningDirs } from './self-learning-store.js'
@@ -53,6 +58,7 @@ import { authorizeWebuiRoute } from './webui-route-policy.js'
 import { STUDIO_RULE_TOGGLES, RULE_PRESETS, setRuleToggle, applyRulePreset, listRuleToggles } from './rules-and-prompts.js'
 import { createModuleConfigStore } from './module-config-store.js'
 import { upsertCliRun, readCliRuns, resolveEffectiveSwitchState } from './cli-run-tracker.js'
+import { preflightTranscodeExportSpec } from './export-spec-preflight.js'
 import { listShowcaseRecipes, buildScaffoldStageHtml } from './stage-scaffold.js'
 import { runReelPipeline, formatReelPipelineScorecard } from './reel-pipeline.js'
 import { isTestProjectName, validateProjectName, listVideoFolderMapping, deleteVideoProject, clearVideoProjects, summarizeAudioProject } from './project-cleanup.js'
@@ -368,12 +374,28 @@ function sanitizeErrorMessage(error) {
 
 const studioAtomstudyConfig = createModuleConfigStore('atomstudy', {})
 const studioSvgMotionConfig = createModuleConfigStore('svg-motion', {})
+const studioColabPanelConfig = createModuleConfigStore('colabPanel', {
+  mcpCommand: '',
+  mcpArgs: [],
+  tunnelUrl: '',
+  sessionName: '',
+  codeServerPort: 8080,
+  autoStart: false,
+})
 
 // GPT r19: module-config API helpers (fixed module allowlist).
 // Module config API: fixed module allowlist.
+const studioAeBackendConfig = createModuleConfigStore('ae-backend', {
+  preferred: 'auto',
+  baePath: '',
+  renderTimeoutMs: 120000,
+})
+
 const STUDIO_MODULE_CONFIG_STORES = Object.freeze({
   atomstudy: studioAtomstudyConfig,
   'svg-motion': studioSvgMotionConfig,
+  'ae-backend': studioAeBackendConfig,
+  colabPanel: studioColabPanelConfig,
 })
 
 const STUDIO_MODULE_CONFIG_PATH = '/api/studio/modules/config'
@@ -478,8 +500,7 @@ function listStudioSkills() {
   return skills
 }
 
-function json(res, status, data, extraHeaders = {}) {
-  const body = JSON.stringify(data)
+function sendJsonBody(res, status, body, extraHeaders = {}) {
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
@@ -488,6 +509,76 @@ function json(res, status, data, extraHeaders = {}) {
     ...extraHeaders,
   })
   res.end(body)
+}
+
+function json(res, status, data, extraHeaders = {}) {
+  sendJsonBody(res, status, JSON.stringify(data), extraHeaders)
+}
+
+function jsonText(res, status, serializedBody, extraHeaders = {}) {
+  sendJsonBody(res, status, serializedBody, extraHeaders)
+}
+
+
+function panelCatalogEtag(staticFingerprint, capabilityRevision, savedValuesRevision) {
+  const digest = createHash('sha256').update(String(staticFingerprint || '')).update('\0').update(String(capabilityRevision || '')).update('\0').update(String(savedValuesRevision || '')).digest('hex')
+  return `"panel-catalog-${digest}"`
+}
+function panelCatalogIfNoneMatchMatches(header, etag) {
+  if (!header || !etag) return false
+  return String(header).split(',').map(v => v.trim()).some(v => v === '*' || v === etag || v === `W/${etag}`)
+}
+function sendPanelCatalogNotModified(res, etag) {
+  res.writeHead(304, { etag, 'cache-control': 'private, no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' })
+  res.end()
+}
+
+// r76 (GPT): panel-catalog five-segment timing, server log only.
+function panelCatalogNowMs() {
+  return Number(process.hrtime.bigint()) / 1e6
+}
+
+function logPanelCatalogTiming(res, timings, startedAt, status) {
+  let logged = false
+
+  const emit = outcome => {
+    if (logged) return
+    logged = true
+
+    const totalMs = panelCatalogNowMs() - startedAt
+
+    console.info(
+      '[panel-catalog-timing] ' +
+      JSON.stringify({
+        status,
+        outcome,
+        static_ms: timings.static_ms ?? null,
+        capability_ms: timings.capability_ms ?? null,
+        saved_ms: timings.saved_ms ?? null,
+        serialize_ms: timings.serialize_ms ?? null,
+        write_finish_ms: timings.write_finish_ms ?? null,
+        total_ms: Number(totalMs.toFixed(2)),
+      })
+    )
+  }
+
+  const writeStartedAt = panelCatalogNowMs()
+
+  res.once('finish', () => {
+    timings.write_finish_ms = Number(
+      (panelCatalogNowMs() - writeStartedAt).toFixed(2)
+    )
+    emit('finish')
+  })
+
+  res.once('close', () => {
+    if (!res.writableFinished) {
+      timings.write_finish_ms = Number(
+        (panelCatalogNowMs() - writeStartedAt).toFixed(2)
+      )
+      emit('closed')
+    }
+  })
 }
 
 function isAllowedHostHeader(hostHeader, boundHost) {
@@ -596,13 +687,30 @@ export async function startCreativeWebUiServer({
   allowNonLoopback = false,
   createDashboardBridge,
   updater = null,
+  upstreamRegistry = null,
   store = null,
   config = null,
   dataRoot = null,
   uiCandidates = DEFAULT_UI_CANDIDATES,
   assetCandidates = DEFAULT_ASSET_CANDIDATES,
+  aeBackendManager = null,
+  panelExecution: injectedPanelExecution = null,
 } = {}) {
   const resolvedDataRoot = dataRoot || store?.dataRoot || config?.dataRoot || join(homedir(), '.dsh', 'creative-orchestrator')
+  const colabPanelBackend = createColabPanelBackend({
+    configStore: studioColabPanelConfig,
+  })
+  // GPT r138: sync persisted ae-backend preference into shared manager.
+  // Adaptation (Muse, labelled): try/catch so a config-lock failure cannot
+  // prevent the WebUI server from starting; preference stays at manager default.
+  if (aeBackendManager) {
+    try {
+      const persistedPreferred = studioAeBackendConfig.describe()?.value?.preferred
+      if (typeof persistedPreferred === 'string' && ['auto', 'bae', 'ec'].includes(persistedPreferred)) {
+        aeBackendManager.setPreferred(persistedPreferred)
+      }
+    } catch {}
+  }
   const resources = resolveWebUiResources({ uiCandidates, assetCandidates })
   const getDiagnosticsPayload = async () => diagnoseEnvironment({
     mediaRoots: config?.mediaRoots || [],
@@ -628,6 +736,9 @@ export async function startCreativeWebUiServer({
   const mediaRegistry = createMediaSourceRegistry()
   let panelAdapter = null
   const getPanelAdapter = () => {
+    // GPT r138/r139: production path reuses injected panelExec (shared EC
+    // job manager); lazy creation below is only for uninjected legacy calls.
+    if (injectedPanelExecution) return injectedPanelExecution
     if (!panelAdapter) {
       const binaryPath = config?.effectcraftBinaryPath || process.env.EFFECTCRAFT_BIN
         || join(homedir(), 'workspace', 'tools', 'effectcraft', 'effectcraft-0.27.0-linux-x86_64', 'bin', 'effectcraft-cli')
@@ -665,6 +776,11 @@ export async function startCreativeWebUiServer({
     '/api/studio/music-emotion',
     '/api/studio/render-jobs',
     '/api/studio/modules/config',
+    '/api/studio/upstream/check',
+    '/api/studio/upstream/update',
+    '/api/studio/upstream/rollback',
+    '/api/studio/upstream/config',
+    '/api/studio/export-preflight',
   ])
 
   const server = createServer(async (req, res) => {
@@ -677,6 +793,35 @@ export async function startCreativeWebUiServer({
       const reqMethod = req.method || 'GET'
       const reqPathOnly = rawUrl.split('?')[0]
       const isMutatingRoute = MUTATING_PATHS.has(reqPathOnly)
+      if (reqPathOnly === '/api/studio/colab/status' && reqMethod === 'GET') {
+        try {
+          const status = await colabPanelBackend.getStatus()
+          json(res, status.ok ? 200 : 503, status)
+        } catch (error) {
+          json(res, 503, {
+            ok: false,
+            state: 'mcp_error',
+            reason: String(error?.code || 'colab_status_failed'),
+            session: null,
+            job: null,
+            logs: '',
+            tunnel: { stale: true, reason: 'status_request_failed' },
+          })
+        }
+        return
+      }
+
+      if (reqPathOnly === '/api/studio/colab/launch-script' && reqMethod === 'GET') {
+        try {
+          json(res, 200, { ok: true, ...colabPanelBackend.getLaunchScript() })
+        } catch (error) {
+          json(res, 500, {
+            ok: false,
+            error: String(error?.code || 'launch_script_generation_failed'),
+          })
+        }
+        return
+      }
       if (!['GET', 'HEAD'].includes(reqMethod) && !(reqMethod === 'POST' && isMutatingRoute)) {
         json(res, 405, { ok: false, error: 'method not allowed' }, { allow: isMutatingRoute ? 'GET, HEAD, POST' : 'GET, HEAD' })
         return
@@ -929,6 +1074,218 @@ export async function startCreativeWebUiServer({
         return
       }
 
+      // Export preflight API.
+      // GET accepts query parameters; POST accepts a JSON object.
+      // This endpoint always validates a transcode export spec.
+      if (path === '/api/studio/export-preflight' && (reqMethod === 'GET' || reqMethod === 'POST')) {
+        let input
+
+        if (reqMethod === 'GET') {
+          input = {}
+          const profile = url.searchParams.get('profile')
+          if (profile !== null) input.profile = profile
+
+          for (const key of ['crf', 'maxWidth', 'maxHeight']) {
+            const raw = url.searchParams.get(key)
+            if (raw === null) continue
+
+            if (!raw.trim()) {
+              json(res, 400, {
+                ok: false,
+                error: `invalid-${key}`,
+              })
+              return
+            }
+
+            const value = Number(raw)
+            if (!Number.isFinite(value)) {
+              json(res, 400, {
+                ok: false,
+                error: `invalid-${key}`,
+              })
+              return
+            }
+            input[key] = value
+          }
+        } else {
+          let body
+          try {
+            body = await readStudioModuleConfigBody(req)
+          } catch (err) {
+            if (err?.code === 'body-too-large') {
+              json(res, 413, {
+                ok: false,
+                error: 'request-body-too-large',
+              })
+              return
+            }
+
+            json(res, 400, {
+              ok: false,
+              error: err?.code === 'invalid-json' ? 'invalid-json' : 'invalid-body',
+            })
+            return
+          }
+
+          // The endpoint is transcode-only. Never dispatch based on an
+          // operation property supplied by the caller.
+          input = {
+            profile: body.profile,
+            crf: body.crf,
+            maxWidth: body.maxWidth,
+            maxHeight: body.maxHeight,
+          }
+        }
+
+        const preflight = preflightTranscodeExportSpec(input)
+        const {
+          valid,
+          normalizedSpec,
+          errors,
+          warnings,
+          encoderArgsPreview,
+        } = preflight
+
+        const spec = {
+          ...normalizedSpec,
+        }
+
+        // Frontend compatibility aliases. Omit unavailable values rather
+        // than serializing null, because the frontend distinguishes the two.
+        if (typeof normalizedSpec.videoCodec === 'string') {
+          spec.codec = normalizedSpec.videoCodec
+        }
+
+        const pixFmtIndex = encoderArgsPreview.indexOf('-pix_fmt')
+        if (
+          pixFmtIndex !== -1 &&
+          typeof encoderArgsPreview[pixFmtIndex + 1] === 'string'
+        ) {
+          spec.pixFmt = encoderArgsPreview[pixFmtIndex + 1]
+        }
+
+        if (
+          Number.isFinite(normalizedSpec.maxWidth) &&
+          Number.isFinite(normalizedSpec.maxHeight)
+        ) {
+          spec.resolution = `${normalizedSpec.maxWidth}x${normalizedSpec.maxHeight}`
+        }
+
+        json(res, 200, {
+          ok: valid,
+          blocked: !valid,
+          issues: [...errors, ...warnings],
+          errors,
+          warnings,
+          encoderArgsPreview,
+          spec,
+        })
+        return
+      }
+
+      // Known endpoint, unsupported method.
+      if (path === '/api/studio/export-preflight') {
+        res.setHeader('Allow', 'GET, HEAD, POST')
+        json(res, 405, {
+          ok: false,
+          error: 'method-not-allowed',
+        })
+        return
+      }
+
+      // Upstream registry API.
+      const upstreamRoute = path.startsWith('/api/studio/upstream/')
+      if (upstreamRoute) {
+        const upstreamMethods = {
+          '/api/studio/upstream/status': 'GET',
+          '/api/studio/upstream/check': 'POST',
+          '/api/studio/upstream/update': 'POST',
+          '/api/studio/upstream/rollback': 'POST',
+          '/api/studio/upstream/config': 'POST',
+        }
+        const expectedMethod = upstreamMethods[path]
+
+        if (!expectedMethod) {
+          json(res, 404, { ok: false, error: 'not-found' })
+          return
+        }
+
+        if (reqMethod !== expectedMethod) {
+          json(res, 405, {
+            ok: false,
+            error: 'method-not-allowed',
+          }, {
+            allow: expectedMethod,
+          })
+          return
+        }
+
+        if (!upstreamRegistry) {
+          json(res, 503, {
+            ok: false,
+            error: 'upstream-registry-unavailable',
+          })
+          return
+        }
+
+        try {
+          if (path === '/api/studio/upstream/status') {
+            const result = await upstreamRegistry.status()
+            json(res, 200, result)
+            return
+          }
+
+          let body
+          try {
+            body = await readStudioModuleConfigBody(req)
+          } catch (err) {
+            if (err?.code === 'body-too-large') {
+              json(res, 413, {
+                ok: false,
+                error: 'request-body-too-large',
+              })
+              return
+            }
+
+            json(res, 400, {
+              ok: false,
+              error: err?.code === 'invalid-json' ? 'invalid-json' : 'invalid-body',
+            })
+            return
+          }
+
+          let result
+          if (path === '/api/studio/upstream/check') {
+            result = await upstreamRegistry.check(body)
+          } else if (path === '/api/studio/upstream/update') {
+            result = await upstreamRegistry.update(body)
+          } else if (path === '/api/studio/upstream/rollback') {
+            result = await upstreamRegistry.rollback(body)
+          } else {
+            result = await upstreamRegistry.configure(body)
+          }
+
+          const responseStatus = Number.isInteger(result?.status)
+            ? result.status
+            : 200
+          const responseBody = result?.body !== undefined
+            ? result.body
+            : result
+
+          json(res, responseStatus, responseBody)
+          return
+        } catch (err) {
+          const status = err?.code === 'revision-conflict' ? 409 : 500
+          console.error('[upstream-registry] request failed:', err)
+          json(res, status, {
+            ok: false,
+            error: err?.code || 'upstream-registry-request-failed',
+          })
+          return
+        }
+      }
+
+
       // GPT r19: module-config API (GET describe / POST mutate, CSRF guard above).
       // GET /api/studio/modules/config?module=atomstudy|svg-motion
       if (path === STUDIO_MODULE_CONFIG_PATH && reqMethod === 'GET') {
@@ -945,10 +1302,24 @@ export async function startCreativeWebUiServer({
 
         try {
           const state = store.describe()
-          json(res, 200, {
-            ok: true,
-            ...state,
-          })
+          if (moduleName === 'colabPanel') {
+            const safeValue = { ...(state.value || {}) }
+            const hasTunnelUrl = Boolean(safeValue.tunnelUrl)
+            delete safeValue.tunnelUrl
+            json(res, 200, {
+              ok: true,
+              ...state,
+              value: {
+                ...safeValue,
+                tunnelUrlConfigured: hasTunnelUrl,
+              },
+            })
+          } else {
+            json(res, 200, {
+              ok: true,
+              ...state,
+            })
+          }
           return
         } catch (err) {
           console.error('[studio-module-config] GET failed:', err)
@@ -1009,8 +1380,38 @@ export async function startCreativeWebUiServer({
           return
         }
 
+        if (moduleName === 'colabPanel') {
+          try {
+            colabPanelBackend.validateConfigPatch(patch)
+          } catch (err) {
+            json(res, 400, {
+              ok: false,
+              error: err?.message || 'invalid-colab-panel-config',
+            })
+            return
+          }
+        }
+
+        // GPT r138: validate ae-backend patch before persisting.
+        if (moduleName === 'ae-backend') {
+          if (patch?.preferred !== undefined && (typeof patch.preferred !== 'string' || !['auto', 'bae', 'ec'].includes(patch.preferred))) {
+            json(res, 400, { ok: false, error: 'preferred must be auto, bae, or ec' })
+            return
+          }
+          if (patch?.renderTimeoutMs !== undefined && (typeof patch.renderTimeoutMs !== 'number' || !Number.isFinite(patch.renderTimeoutMs) || patch.renderTimeoutMs <= 0)) {
+            json(res, 400, { ok: false, error: 'renderTimeoutMs must be a positive number' })
+            return
+          }
+        }
+
         try {
-          const state = store.mutate(patch, expectedRevision)
+          const state = moduleName === 'colabPanel'
+            ? await colabPanelBackend.saveConfig(patch, expectedRevision)
+            : store.mutate(patch, expectedRevision)
+          // GPT r138: persist first, then sync live shared manager.
+          if (moduleName === 'ae-backend' && patch?.preferred !== undefined && ['auto', 'bae', 'ec'].includes(patch.preferred)) {
+            aeBackendManager?.setPreferred(patch.preferred)
+          }
           json(res, 200, {
             ok: true,
             ...state,
@@ -1139,21 +1540,71 @@ export async function startCreativeWebUiServer({
       }
 
 
+      // GPT r138: AE backend status (shared manager; panel routes unchanged).
+      // Adaptation (Muse, labelled): uses this handler's path/reqMethod vars.
+      if (path === '/api/studio/ae-backend/status' && reqMethod === 'GET') {
+        if (!aeBackendManager) {
+          json(res, 503, { ok: false, status: 'unavailable', error: 'AE backend manager is not configured' })
+          return
+        }
+        const [health, capabilities, detection] = await Promise.all([
+          aeBackendManager.health(),
+          aeBackendManager.capabilities(),
+          aeBackendManager.detect(),
+        ])
+        json(res, 200, {
+          ok: health?.ok !== false,
+          status: health?.status || 'unknown',
+          preferred: aeBackendManager.getPreferred(),
+          selectedBackend: aeBackendManager.getSelectedBackend(),
+          health,
+          capabilities,
+          detection,
+          failureReason: health?.failureReason || null,
+        })
+        return
+      }
       if (path === '/api/studio/panel-catalog') {
+        const startedAt = panelCatalogNowMs()
+        const timings = {}
+        let status = 200
+
         try {
-          const dashboardPath = resources.dashboardPath
           const uiDir = join(PLUGIN_ROOT, 'ui')
           const libDir = join(PLUGIN_ROOT, 'lib')
 
+          const staticStartedAt = panelCatalogNowMs()
+
           const catalog = await getStaticPanelCatalog({
-            dashboardPath,
             uiDir,
             libDir,
             loadDashboardHtml: () => loadDashboardHtml(resources, ''),
             loadTemplates: () => loadAllPanelTemplates({ uiDir }),
+            loadInventory: () => loadAllPanelTemplateInventory({ uiDir }),
           })
 
+          timings.static_ms = Number(
+            (panelCatalogNowMs() - staticStartedAt).toFixed(2)
+          )
+
           const adapter = getPanelAdapter()
+
+          const savedStartedAt = panelCatalogNowMs()
+          const saved = adapter.formValues('all')
+          if (saved.ok) attachPanelCatalogSavedValues(catalog, saved.panels || {})
+          timings.saved_ms = Number((panelCatalogNowMs() - savedStartedAt).toFixed(2))
+
+          const computePanelIds = catalog.panels.filter(panel => panel.candidateExecution === 'compute').map(panel => panel.panelId)
+          const capabilityPreflightRevision = typeof adapter.getCapabilityRevision === 'function' ? adapter.getCapabilityRevision(computePanelIds) : null
+          const etag = capabilityPreflightRevision ? panelCatalogEtag(catalog.staticFingerprint, capabilityPreflightRevision, catalog.savedValuesRevision) : null
+          if (etag && panelCatalogIfNoneMatchMatches(req.headers?.['if-none-match'], etag)) {
+            timings.capability_ms = 0; timings.serialize_ms = 0
+            logPanelCatalogTiming(res, timings, startedAt, 304)
+            sendPanelCatalogNotModified(res, etag)
+            return
+          }
+
+          const capabilityStartedAt = panelCatalogNowMs()
 
           await resolvePanelCatalogCapabilities(catalog, adapter, {
             workerCount: 8,
@@ -1161,23 +1612,31 @@ export async function startCreativeWebUiServer({
             totalTimeoutMs: 20000,
           })
 
-          const saved = adapter.formValues('all')
-
-          if (saved.ok) {
-            catalog.savedValues = saved.panels
-
-            for (const list of [
-              catalog.wired,
-              catalog.computeWired,
-              catalog.panels,
-            ]) {
-              for (const entry of list || []) {
-                if (saved.panels[entry.panelId]) {
-                  entry.savedValues = saved.panels[entry.panelId]
-                }
+          const probeStartedAt = panelCatalogNowMs()
+          const probeResults = new Map()
+          const probeTargets = catalog.panels.filter((panel) => panel.candidateExecution === 'compute')
+          let probeIndex = 0
+          const probeWorker = async () => {
+            while (probeIndex < probeTargets.length) {
+              const panel = probeTargets[probeIndex++]
+              if (typeof adapter.probePanel !== 'function') {
+                probeResults.set(panel.panelId, { status: 'skipped', reason: 'adapter-probe-unavailable' })
+                continue
+              }
+              try {
+                const result = await adapter.probePanel(panel.panelId)
+                probeResults.set(panel.panelId, {
+                  status: result?.ok === true ? 'ok' : 'failed',
+                  reason: result?.ok === true ? undefined : result?.error || result?.reason || 'probe-failed',
+                })
+              } catch (err) {
+                probeResults.set(panel.panelId, { status: 'failed', reason: String(err?.message || err) })
               }
             }
           }
+          await Promise.all(Array.from({ length: Math.min(8, probeTargets.length) }, () => probeWorker()))
+          attachPanelProbeResults(catalog, probeResults)
+          timings.probe_ms = Number((panelCatalogNowMs() - probeStartedAt).toFixed(2))
 
           // Final response must never expose an unresolved capability.
           const pending = catalog.panels.filter(
@@ -1190,9 +1649,37 @@ export async function startCreativeWebUiServer({
             )
           }
 
-          json(res, 200, catalog)
+          timings.capability_ms = Number(
+            (panelCatalogNowMs() - capabilityStartedAt).toFixed(2)
+          )
+
+          const serializeStartedAt = panelCatalogNowMs()
+
+          const body = serializePanelCatalogResponseBuffer(catalog)
+
+          timings.serialize_ms = Number(
+            (panelCatalogNowMs() - serializeStartedAt).toFixed(2)
+          )
+
+          logPanelCatalogTiming(
+            res,
+            timings,
+            startedAt,
+            status
+          )
+
+          jsonText(res, status, body, etag ? { etag, 'cache-control': 'private, no-cache' } : {})
         } catch (err) {
-          json(res, 500, {
+          status = 500
+
+          logPanelCatalogTiming(
+            res,
+            timings,
+            startedAt,
+            status
+          )
+
+          json(res, status, {
             ok: false,
             error: String(err?.message || err),
           })
@@ -1289,7 +1776,7 @@ export async function startCreativeWebUiServer({
           if (parsed.action === 'history-thumbnail-cache-clear') { const r = adapter.historyThumbnailCacheClear({ jobIds: parsed.jobIds }); json(res, r.ok ? 200 : 400, r); return }
           if (parsed.action === 'form-values') { const r = adapter.formValues(parsed.op || 'get', parsed.panelId, parsed.values || {}); json(res, r.ok ? 200 : 400, r); return }
           const r = await adapter.submitAsync({ panelId: parsed.panelId, operation: parsed.operation, backend: parsed.backend, parameters: parsed.parameters || {}, output: parsed.output || {} })
-          json(res, r.ok ? 202 : 400, r)
+          json(res, r.ok ? 202 : r.error === 'compute-queue-full' ? 503 : r.timeout ? 504 : 400, r)
           return
         }
         json(res, 405, { ok: false, error: 'method not allowed' }, { allow: 'GET, POST' })

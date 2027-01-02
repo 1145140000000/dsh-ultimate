@@ -1,0 +1,430 @@
+{
+  "schemaVersion": "1.1.0",
+  "build": "3.0.0-20270102-ae91",
+  "totalPartialItems": 15,
+  "generatedAt": "2027-01-01",
+  "note": "无桌面端与 <=480px 窄屏实机浏览器截图不得标「真完成」。供 Claude 本地逐项照单截图判合格/不合格。",
+  "items": [
+    {
+      "id": "HW1",
+      "title": "HW1 文件夹映射总览与音频项目历史",
+      "pageEntry": "#hw11JumpHw1Folder",
+      "domId": "hw1FolderMappingSection",
+      "steps": [
+        "打开 ui/production-dashboard.html",
+        "点击 HW1 映射或 HW1 历史芯片",
+        "在桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "视频文件夹映射总览",
+        "音频项目列表"
+      ],
+      "desktopChecks": [
+        "双区块扁平无嵌套 .card",
+        "表格列完整无截断",
+        "零横向滚动条"
+      ],
+      "narrow480Checks": [
+        "表格支持内部横向滚动且不撑破外层",
+        "标签自动换行不溢出",
+        "长路径 overflow-wrap: anywhere"
+      ],
+      "unmountedHonestState": "未挂后端时诚实显示既有 lib 映射或空态，不伪造历史项目",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW2",
+      "title": "HW2 配置引导与连接测试",
+      "pageEntry": "#hw11JumpHw2",
+      "domId": "hw2ConfigGuideSection",
+      "steps": [
+        "点击 HW2 配置引导芯片",
+        "展开配置项检查表单与测试按钮",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "视频制作配置引导与连接测试"
+      ],
+      "desktopChecks": [
+        "双栏网格对齐",
+        "徽章状态清晰",
+        "按钮可聚焦可见 outline"
+      ],
+      "narrow480Checks": [
+        "网格退化为单列 minmax(0,1fr)",
+        "KV 键值行不溢出",
+        "按钮全宽不遮挡"
+      ],
+      "unmountedHonestState": "未挂载时诚实显示未连接/待挂载或 501，不伪造连接成功",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW3",
+      "title": "HW3 思维流程开关与动态分析",
+      "pageEntry": "#hw11JumpHw3",
+      "domId": "hw3ThinkingAnalysisSection",
+      "steps": [
+        "点击 HW3 思维动态芯片",
+        "查看流程状态与动态分析区",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "思维流程与动态分析",
+        "local-state"
+      ],
+      "desktopChecks": [
+        "网格扁平对齐",
+        "无渐变背景",
+        "status 文案可读"
+      ],
+      "narrow480Checks": [
+        "单列堆叠无横向溢出",
+        "hw3-k 标签允许换行",
+        "状态框长文案折行"
+      ],
+      "unmountedHonestState": "review/status 与 review/submit 已改为 local-state 持久化（空态 hasData:false）；未挂载时诚实离线",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW5",
+      "title": "HW5 联网搜索、内存 Token 按需启停与外部记忆库",
+      "pageEntry": "#hw11JumpHw5",
+      "domId": "hw5SearchMemorySection",
+      "steps": [
+        "点击 HW5 搜索记忆芯片",
+        "观察搜索输入、开关与统计栏",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "外部记忆库 local-file 真读写",
+        "联网搜索缺外部 provider 诚实 501"
+      ],
+      "desktopChecks": [
+        "输入框与按钮同行对齐",
+        "统计网格清晰",
+        "开关失败可回滚提示"
+      ],
+      "narrow480Checks": [
+        "hw5-input 重置 min-width:0 全宽",
+        "统计格退化单列",
+        "无水平溢出"
+      ],
+      "unmountedHonestState": "external-memory/status 与 sync 已改为 local-file 真读写；web-search 仍诚实 501（缺外部搜索 provider）",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW6",
+      "title": "HW6 Astra 3D 片场闭环",
+      "pageEntry": "#hw11JumpHw6",
+      "domId": "hw6AstraStudioSection",
+      "steps": [
+        "点击 HW6 Astra 闭环芯片",
+        "查看引擎网格与审片门禁",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "Astra 3D 片场闭环",
+        "local-state"
+      ],
+      "desktopChecks": [
+        "hw6-engine-grid 双列对称",
+        "徽章扁平中性配色",
+        "对比度清晰"
+      ],
+      "narrow480Checks": [
+        "hw6-grid 与 hw6-engine-grid 单列",
+        "标题与操作按钮纵向排列",
+        "无裁切"
+      ],
+      "unmountedHonestState": "review-loop/dual-agent-review(video_only)/passes(clay/wire/timeLock) 已改为 local-state 持久化；空态 hasData:false",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW7",
+      "title": "HW7 架构通道与配置性能",
+      "pageEntry": "#hw11JumpHw7",
+      "domId": "hw7ArchPerfSection",
+      "steps": [
+        "点击 HW7 架构性能芯片",
+        "检查性能指标区与操作按钮",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "架构通道与配置性能"
+      ],
+      "desktopChecks": [
+        "KV 卡片扁平对齐",
+        "无嵌套 .card",
+        "字体使用 Geist / Geist Mono"
+      ],
+      "narrow480Checks": [
+        "hw7-kv 单列",
+        "按钮全宽不溢出",
+        "长配置名折行"
+      ],
+      "unmountedHonestState": "未挂载时诚实待挂载/离线，不伪造硬件基准分数",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW8",
+      "title": "HW8 剪辑技能与录屏骨架要素",
+      "pageEntry": "#hw11JumpHw8",
+      "domId": "hw8EditCaptureSection",
+      "steps": [
+        "点击 HW8 剪辑录屏芯片",
+        "检查纯前端表单与骨架要素列表",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "剪辑技能与录屏骨架要素",
+        "纯前端"
+      ],
+      "desktopChecks": [
+        "表单排列整齐",
+        "纯前端标识清晰",
+        "无多余渐变或阴影"
+      ],
+      "narrow480Checks": [
+        "hw8-label 重置 min-width:0",
+        "输入控件 100% 宽",
+        "无横向滚动条"
+      ],
+      "unmountedHonestState": "纯前端本地可用，不依赖后端，不伪造后台录屏任务",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW9",
+      "title": "HW9 动漫解析框架、海报规格与仿真流畅度",
+      "pageEntry": "#hw11JumpHw9",
+      "domId": "hw9StudioSuiteSection",
+      "steps": [
+        "点击 HW9 动漫海报仿真芯片",
+        "查看规则校验、海报参数与仿真区",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "动漫解析框架海报规格与仿真流畅度"
+      ],
+      "desktopChecks": [
+        "三子区布局扁平均衡",
+        "输入标签清晰",
+        "指标区可读"
+      ],
+      "narrow480Checks": [
+        "hw9-grid 单列",
+        "hw9-label 宽度 100%",
+        "徽章自动换行"
+      ],
+      "unmountedHonestState": "未挂载时诚实待挂载，不伪造动漫源或仿真帧率",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW10",
+      "title": "HW10 SSH 远程渲染配置、测属性与任务状态机",
+      "pageEntry": "#hw11JumpHw10",
+      "domId": "hw10RemoteRenderSection",
+      "steps": [
+        "点击 HW10 SSH 渲染芯片",
+        "查看 SSH 配置、探测与任务状态区",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "SSH 远程渲染配置测属性与任务状态机"
+      ],
+      "desktopChecks": [
+        "配置表单与状态机区块对称",
+        "凭证脱敏不回显",
+        "无渐变"
+      ],
+      "narrow480Checks": [
+        "hw10-grid 单列",
+        "hw10-label 全宽",
+        "命令/主机名折行不溢屏"
+      ],
+      "unmountedHonestState": "remoteRender 开关关闭时后端返回 503 feature-disabled；未挂载诚实离线",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW11",
+      "title": "HW11 收口总览与对齐状态",
+      "pageEntry": "#hw11AuditSummarySection",
+      "domId": "hw11AuditSummarySection",
+      "steps": [
+        "定位到 HW11 汇总区",
+        "核对全部 15 枚跳转芯片与摘要文案",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "backend/*.cjs",
+        "已消灭 8 个本地可实现 501",
+        "缺实机截图：未完成"
+      ],
+      "desktopChecks": [
+        "15 枚跳转芯片完整呈现",
+        "摘要文案明确提及 ae89/HW19",
+        "焦框清晰"
+      ],
+      "narrow480Checks": [
+        "芯片纵向全宽排布不重叠",
+        "长摘要文案自然换行",
+        "无水平溢屏"
+      ],
+      "unmountedHonestState": "诚实展示待挂载/501/纯前端状态，绝不假标全部通过",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW12",
+      "title": "HW12 视频动态识别与音频情绪转场配合",
+      "pageEntry": "#hw11JumpHw12",
+      "domId": "hw12MotionEmotionSection",
+      "steps": [
+        "点击 HW12 动态情绪芯片",
+        "查看样本输入与分析结果区",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "视频动态识别与音频情绪转场配合"
+      ],
+      "desktopChecks": [
+        "动态与情绪双列对齐",
+        "无假曲线占位图",
+        "状态提示可读"
+      ],
+      "narrow480Checks": [
+        "hw12-grid 单列 minmax(0,1fr)",
+        "textarea/pre 不撑破宽度",
+        "按钮全宽"
+      ],
+      "unmountedHonestState": "无真实样本返回 400/空态；audioEmotionAnalysis 关闭时返回 503 feature-disabled",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW13",
+      "title": "HW13 思维流程门禁、十二六原则校验与 AE/Blender 调度排队",
+      "pageEntry": "#hw11JumpHw13",
+      "domId": "hw13WorkflowGateSection",
+      "steps": [
+        "点击 HW13 门禁调度芯片",
+        "查看门禁按钮、原则清单与队列状态",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "思维流程开关门禁",
+        "AE/Blender 调度排队"
+      ],
+      "desktopChecks": [
+        "门禁与队列分区清楚",
+        "降级提示清晰",
+        "零嵌套 .card"
+      ],
+      "narrow480Checks": [
+        "hw13-grid 单列",
+        "队列 JSON/路径折行",
+        "按钮不截断"
+      ],
+      "unmountedHonestState": "autoThinkingGate 关闭返回 503 feature-disabled；无环境诚实标注 degraded-unavailable",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW14",
+      "title": "HW14 Colab 配置引导、音源动漫源安装与短视频脚本自选",
+      "pageEntry": "#hw11JumpHw14",
+      "domId": "hw14ColabSourcesSection",
+      "steps": [
+        "点击 HW14 Colab 与源芯片",
+        "查看源仓库与脚本登记区",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "Colab 配置引导",
+        "local-meta-only"
+      ],
+      "desktopChecks": [
+        "无内置盗版源提示清晰",
+        "输入与操作按钮对齐",
+        "零凭证回显"
+      ],
+      "narrow480Checks": [
+        "hw14-grid 单列",
+        "长 URL 与文件名 overflow-wrap: anywhere",
+        "无横向滚动条"
+      ],
+      "unmountedHonestState": "builtInSourcesCount=0；short-video/parse-test 为 local-meta-only（directUrl=null）；绝不执行用户上传 JS",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW15",
+      "title": "HW15 音乐解析页、短视频解析页与功能开关真停用",
+      "pageEntry": "#hw11JumpHw15",
+      "domId": "hw15ParsersFlagsSection",
+      "steps": [
+        "点击 HW15 音乐短视频开关芯片",
+        "查看 5 个功能开关及双解析区",
+        "桌面端与 480px 窄屏各截图 1 张"
+      ],
+      "expectedVisibleText": [
+        "音乐解析页",
+        "短视频解析页",
+        "功能开关真停用"
+      ],
+      "desktopChecks": [
+        "开关列表状态一致",
+        "双解析区扁平无渐变",
+        "焦框清晰"
+      ],
+      "narrow480Checks": [
+        "hw15-grid 单列",
+        "开关与说明纵向对齐不重叠",
+        "长链接自动折行"
+      ],
+      "unmountedHonestState": "music/search 已升级为 local-store 本地歌单关键词搜索（零盗版源/零假直链）；关闭任一开关返回 503 feature-disabled",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW16_21",
+      "title": "HW16–HW21 统一挂载器、ESM 兼容、8 个 501 消灭与机读验收包",
+      "pageEntry": "#hw11AuditSummarySection",
+      "domId": "hw11SummaryNote",
+      "steps": [
+        "查看 #hw11SummaryNote 与 HW4 本地导入兜底 #hw4LocalAudioFallback",
+        "在桌面端与 480px 窄屏验证整体页面无溢出",
+        "截图留档"
+      ],
+      "expectedVisibleText": [
+        "backend/*.cjs",
+        "已消灭 8 个本地可实现 501",
+        "本地导入兜底，非后端音效库"
+      ],
+      "desktopChecks": [
+        "HW11 摘要与 HW4 兜底框文案准确",
+        "全局无嵌套 .card 或渐变",
+        "控制台零报错"
+      ],
+      "narrow480Checks": [
+        "页面根容器无横向滚动条",
+        "HW4 本地文件控件与播放器自适应 480px",
+        "弹窗/抽屉不超视口宽"
+      ],
+      "unmountedHonestState": "无实机截图仍标「部分」，仅双场景 CLI 自检与静态断言全绿",
+      "screenshotRequired": true,
+      "status": "partial"
+    }
+  ],
+  "basedOn": "SCREENSHOT-CHECKLIST-AE89.json",
+  "eliminated501Count": 8,
+  "remainingHonest501Count": 5
+}

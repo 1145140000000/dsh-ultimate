@@ -5,8 +5,8 @@
   "files": [
     {
       "path": "lib/aac-bitrate.js",
-      "sha256": "c980893f04b3c1d2f2ec7ccd2e155e3a7a6f6935f95f54f1f48bb9fb06d0d226",
-      "bytes": 2895,
+      "sha256": "bffd9f020c67e55ed8cf785097b6ef197e0aa081e701b8c452e15d6e9db4026d",
+      "bytes": 3663,
       "executable": false
     },
     {
@@ -319,6 +319,12 @@
       "path": "lib/ae-3d-repo-eval-matrix.js",
       "sha256": "57457981a0b8088045f73aff1db917954d5b7fd91dca49d22057646dbaa6cb52",
       "bytes": 19559,
+      "executable": false
+    },
+    {
+      "path": "lib/ae-backend-manager.js",
+      "sha256": "45b110cc42be5f9aab8d5068f5621c9b5c298c2d63ee1844bdbef19b880d5f7e",
+      "bytes": 15599,
       "executable": false
     },
     {
@@ -1613,8 +1619,8 @@
     },
     {
       "path": "lib/audio-analysis.js",
-      "sha256": "5a95a6f8c7cb45babace54399b1e49c2c47ba1bcceb2a9366ebb273e334c000d",
-      "bytes": 10972,
+      "sha256": "7cfc9ed5b1968b49000040fd8b01f0a57c905e4adad0f0505d156d395ff7b4f1",
+      "bytes": 25673,
       "executable": false
     },
     {
@@ -2137,6 +2143,12 @@
       "path": "lib/backup-verify-schedule-plan.js",
       "sha256": "056841440eaa1a71f091a533f8a4b791bb50852d2dbe292d3a5e7aa590ac24f6",
       "bytes": 3019,
+      "executable": false
+    },
+    {
+      "path": "lib/bae-backend.js",
+      "sha256": "3ab95f1391745f8f166cff0a1cf409df1a329e4335cfe41f1dc8e398376e9b7f",
+      "bytes": 41624,
       "executable": false
     },
     {
@@ -3838,6 +3850,12 @@
       "executable": false
     },
     {
+      "path": "lib/colab-panel-backend.js",
+      "sha256": "71d9a4546081aa1e54fce95d74b110bbea861bb52a2f6f1d4a03e2f41dd06b70",
+      "bytes": 21160,
+      "executable": false
+    },
+    {
       "path": "lib/cold-start.js",
       "sha256": "cd7a9671a13e6558e606b56985eda30d09decd3a9111127d328a9007c96e58f4",
       "bytes": 2911,
@@ -4507,6 +4525,12 @@
       "path": "lib/coral-branch-growth.js",
       "sha256": "cd8458650d7f9fe77550776a48025c7beb359071ec31aa1f305630f673f58aac",
       "bytes": 2954,
+      "executable": false
+    },
+    {
+      "path": "lib/core/field-table.js",
+      "sha256": "a124e06cf355ce58979d17d17edb472df0323582a6df5fa26ec054b3051cfde9",
+      "bytes": 10996,
       "executable": false
     },
     {
@@ -6521,14 +6545,14 @@
     },
     {
       "path": "lib/effectcraft-backend.js",
-      "sha256": "31aabeb3cabb918c2bd54f227ab0d038297f60315e5e4bced141e25b22688936",
-      "bytes": 10246,
+      "sha256": "7ed6280abf45718ccf361c3f7a3f19d4efbd9ddd09deeaf4e118cd98323fe742",
+      "bytes": 10300,
       "executable": false
     },
     {
       "path": "lib/effectcraft-job-manager.js",
-      "sha256": "b7eafd0dcd9408ac4a58c72bb7e0d5568f49612d364f6263996611fd09b56d7c",
-      "bytes": 13995,
+      "sha256": "77d124645935d9f51f17b8feeaf93b2a80a29e19d9f4f122f0743a2a1897d1a8",
+      "bytes": 15195,
       "executable": false
     },
     {
@@ -6784,6 +6808,12 @@
       "executable": false
     },
     {
+      "path": "lib/export-spec-preflight.js",
+      "sha256": "7264d1fbc3f7ce48a5971bb0a34f7db3c989425adc5c537845cb55408371f8da",
+      "bytes": 5539,
+      "executable": false
+    },
+    {
       "path": "lib/exposure-adapt.js",
       "sha256": "f36ad0684ecb0a193bc174b38a686968e65529f9376de45e61a6be6455878025",
       "bytes": 2933,
@@ -7025,8 +7055,8 @@
     },
     {
       "path": "lib/ffmpeg-finalizer.js",
-      "sha256": "08c513aeff291133b544b256be93771b7932bcf1e23546832a21329838662e53",
-      "bytes": 12361,
+      "sha256": "012ece475355df94ea54c6c72a1cdf6ac3deaaf0f518e70f848098d4ba2ad6c7",
+      "bytes": 12469,
       "executable": false
     },
     {
@@ -11873,14 +11903,14 @@
     },
     {
       "path": "lib/media-sources.js",
-      "sha256": "123317c4abe11cdcad110f3da0fb91452bc8ec8560b2f047bafb7fafac28a09d",
-      "bytes": 16194,
+      "sha256": "73c5122367abf5b2058c61e709d36d13a5085d60158ce3fd3e8682a2900b967c",
+      "bytes": 23486,
       "executable": false
     },
     {
       "path": "lib/media-toolkit.js",
-      "sha256": "260dfa1dfb5d89da4368d06bc1b7cc7662313a479435db85524352356cd30e28",
-      "bytes": 67214,
+      "sha256": "d4004ff9c99495f4e49928917ef4d30d10bea68fd44920ed74d2bcf69245670c",
+      "bytes": 66389,
       "executable": false
     },
     {
@@ -14261,20 +14291,20 @@
     },
     {
       "path": "lib/panel-catalog.js",
-      "sha256": "a4a48da8604be43d2248f1262d07f547d307cab928bef14928c132f6c54a6896",
-      "bytes": 20035,
+      "sha256": "eb332ff18b16e2378449f303c397dba72a288e67bb1fba40265c50cc360c2413",
+      "bytes": 28594,
       "executable": false
     },
     {
       "path": "lib/panel-compute-registry.js",
-      "sha256": "43d4789d2e388b94831ba2085b7def4e139c70af7383d8caa51f35c01a7b273e",
-      "bytes": 11433,
+      "sha256": "69c6be9d6a201f4efeb0a956da118cb7cd47df8f34657d284bb0cbd3da687731",
+      "bytes": 15386,
       "executable": false
     },
     {
       "path": "lib/panel-execution-adapter.js",
-      "sha256": "055091a1ddfcbb9518ff994de48ef114ad3c17c2ba45198f5e6ee61bb3088a38",
-      "bytes": 44764,
+      "sha256": "238062e553c8a6e298e10a4f6f6155a3ed7233a1c49d23543d72c0db76ac8207",
+      "bytes": 48088,
       "executable": false
     },
     {
@@ -14290,6 +14320,12 @@
       "executable": false
     },
     {
+      "path": "lib/panel-provenance.js",
+      "sha256": "fe4d518bd48822e33846c19858d5b48d1e7b15943ac6f3f209858ac331545088",
+      "bytes": 5322,
+      "executable": false
+    },
+    {
       "path": "lib/panel-result-render.js",
       "sha256": "3644d408e79731742229ea5af00a4cc28a68bfdc38cad5f6b5e26e68ae4d0afc",
       "bytes": 6179,
@@ -14297,8 +14333,8 @@
     },
     {
       "path": "lib/panel-template-loader.js",
-      "sha256": "8e03d46e4aa42277313907ec338dbd459bed787814fdbf76984d9d6c9fd6fc2a",
-      "bytes": 4261,
+      "sha256": "795eec7442c94d66694f7a700e59b4d5929721dc009332cb69ff3c1fcb1a9b81",
+      "bytes": 5029,
       "executable": false
     },
     {
@@ -15491,8 +15527,8 @@
     },
     {
       "path": "lib/pro-video-pipeline.js",
-      "sha256": "23b1e09bb1415cd30c664e99f0678cd4e3baabef5bb8cddecf3901dc165b60bc",
-      "bytes": 8886,
+      "sha256": "3428e5f74fe65f24fba8321ed4c82f8e37611390dae0d8a80861e2b7d85dfd02",
+      "bytes": 12344,
       "executable": false
     },
     {
@@ -16061,8 +16097,8 @@
     },
     {
       "path": "lib/registrars/audio-project-tools.js",
-      "sha256": "3767d42d18e9521f9350eab38550338be1c70353fed4ee609fe69a5bb729f26a",
-      "bytes": 21575,
+      "sha256": "1144f563315ce3bdaa6aa020bfbf323a3f1b2cc60d79bdbfb6e8897c5420f3ec",
+      "bytes": 22407,
       "executable": false
     },
     {
@@ -16085,8 +16121,8 @@
     },
     {
       "path": "lib/registrars/post-and-pipeline-tools.js",
-      "sha256": "dbc1c70c7be5921d997153ad2cbb5473f1254cc7702693384bd5467801786756",
-      "bytes": 13704,
+      "sha256": "466bb6a3a43f112b74c0b8e51c3c7b4483a656848edeaedb4bca64d69086b3f1",
+      "bytes": 13752,
       "executable": false
     },
     {
@@ -17869,6 +17905,12 @@
       "path": "lib/sfx-kit-metadata.js",
       "sha256": "7338b0f95d93db6599584b565188773d6444afbc7878945c549e96b7c8305e84",
       "bytes": 13150,
+      "executable": false
+    },
+    {
+      "path": "lib/sfx-timeline-planner.js",
+      "sha256": "de09b4b421d4e55eb33b0d1ca3f2a6cd8cc52cba90265362ab43da1ed7818e17",
+      "bytes": 8698,
       "executable": false
     },
     {
@@ -20806,6 +20848,18 @@
       "executable": false
     },
     {
+      "path": "lib/upstream-registry.js",
+      "sha256": "20f3c4b8b7a51f379a5386ac2f74e7c01fa637d5e63c1285eaf46d05934dc4ee",
+      "bytes": 16730,
+      "executable": false
+    },
+    {
+      "path": "lib/upstream-registry.js.orig",
+      "sha256": "cbe87d5f0cf6b6330ac53fc7bdbf42349bf8798b9669c2574f1825bc4b81b414",
+      "bytes": 16661,
+      "executable": false
+    },
+    {
       "path": "lib/uv-seam-islands.js",
       "sha256": "518da77795a7405f23ef30625cebef59f54524397f4aa9be44ef81898906f778",
       "bytes": 3104,
@@ -21965,8 +22019,8 @@
     },
     {
       "path": "lib/webui-server.js",
-      "sha256": "28bc9cc87344a5428e50ed9b776bc8986743f5cf2a2cb56d4c8c30be026afb14",
-      "bytes": 119188,
+      "sha256": "a6fef7ef792b99f0adab4e3e09bf8bec694f24b66fc63e8386a8054b647a11b5",
+      "bytes": 136215,
       "executable": false
     },
     {
@@ -23014,5 +23068,5 @@
       "executable": false
     }
   ],
-  "digest": "6487dd7f10c3368eca0a7ab1cad848dee8e6b20c8052fcdb61b0df22bd3694a0"
+  "digest": "7d318769350e5e7b32d6903d23e271d324bad42b44c88bf900bdd40a7aebc066"
 }
