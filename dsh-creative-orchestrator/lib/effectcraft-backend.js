@@ -170,21 +170,24 @@ export function translateRecipeToJsx(recipe = {}) {
   const h = clamp(Math.round(recipe.height || 720), 16, 4320)
   const dur = clamp(recipe.durationSec || 2, 0.1, 600)
   const fps = clamp(recipe.fps || 30, 1, 120)
-  const text = String(recipe.text || 'DSH').replace(/["\\\n\r]/g, ' ').slice(0, 200)
+  const text = JSON.stringify(String(recipe.text || 'DSH').slice(0, 200))
   const lines = [
     `var comp = app.project.items.addComp("dsh-${recipe.category}", ${w}, ${h}, 1, ${dur}, ${fps});`,
     `comp.layers.addSolid([0.05,0.05,0.1], "BG", ${w}, ${h}, 1);`,
   ]
   if (recipe.category === 'particles') {
-    lines.push('for (var i=0;i<40;i++){ var s=comp.layers.addSolid([1,0.8,0.2],"p"+i,8,8,1);'
-      + ` s.property("Position").setValueAtTime(0,[${w/2},${h/2}]);`
-      + ` s.property("Position").setValueAtTime(${dur},[${w/2}+Math.cos(i)*${Math.round(w*0.4)},${h/2}+Math.sin(i)*${Math.round(h*0.4)}]); }`)
+    lines.push('for (var i=0;i<40;i++){'
+      + ' var a=i*Math.PI*2/40;'
+      + ' var s=comp.layers.addSolid([1,0.8,0.2],"p"+i,8,8,1);'
+      + ` s.property("Position").setValueAtTime(0,[${w / 2},${h / 2}]);`
+      + ` s.property("Position").setValueAtTime(${dur},[${w / 2}+Math.cos(a)*${Math.round(w * 0.4)},${h / 2}+Math.sin(a)*${Math.round(h * 0.4)}]);`
+      + ' }')
   } else if (recipe.category === 'transition-mask') {
     lines.push(`var m=comp.layers.addSolid([0.9,0.3,0.1],"B",${w},${h},1);`
       + ` m.property("Position").setValueAtTime(0,[${-w/2},${h/2}]);`
       + ` m.property("Position").setValueAtTime(${dur},[${w/2},${h/2}]);`)
   } else {
-    lines.push(`var t=comp.layers.addText("${text}");`
+    lines.push(`var t=comp.layers.addText(${text});`
       + ` t.property("Position").setValueAtTime(0,[${Math.round(w*0.15)},${h/2}]);`
       + ` t.property("Position").setValueAtTime(${dur},[${Math.round(w*0.85)},${h/2}]);`
       + ' t.property("Opacity").setValueAtTime(0,0); t.property("Opacity").setValueAtTime(0.5,100);')

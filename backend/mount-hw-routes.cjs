@@ -22,6 +22,16 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
+const { createHw41PolishRoutes } = require('./hw41-polish-routes.cjs');
+const { createHw40LayoutSpecRoutes } = require('./hw40-layout-spec-routes.cjs');
+const { createHw39NavCentersRoutes } = require('./hw39-nav-centers-routes.cjs');
+const { createHw38UiSimPatternsRoutes } = require('./hw38-ui-sim-patterns-routes.cjs');
+const { createHw37ColabCanvasRoutes } = require('./hw37-colab-canvas-routes.cjs');
+const { createHw36MotionAudioRoutes } = require('./hw36-motion-audio-routes.cjs');
+const { createHw35ThinkingPrinciplesRoutes } = require('./hw35-thinking-principles-routes.cjs');
+const { createHw34AnimationCatalogRoutes } = require('./hw34-animation-catalog-routes.cjs');
+const { createHw33FlagsToolsRoutes } = require('./hw33-flags-tools-routes.cjs');
+const { createHw32EnhanceSfxRoutes } = require('./hw32-enhance-sfx-routes.cjs');
 const { createHw31MusicShortVideoRoutes } = require('./hw31-music-shortvideo-routes.cjs');
 const { createHw30KazumiRulesRoutes } = require('./hw30-kazumi-rules-routes.cjs');
 const { createHw29GuidedSetupRoutes } = require('./hw29-guided-setup-routes.cjs');
@@ -35,7 +45,7 @@ const { createHw13WorkflowGateRoutes } = require('./hw13-workflow-gate-routes.cj
 const { createHw14SourcesColabRoutes } = require('./hw14-sources-colab-routes.cjs');
 const { createHw15MusicShortVideoFlagsRoutes } = require('./hw15-music-shortvideo-flags-routes.cjs');
 
-const MOUNT_ORDER = ['hw31', 'hw30', 'hw29', 'hw22', 'hw15', 'hw14', 'hw13', 'hw12', 'hw7', 'hw9', 'hw10', 'hw11'];
+const MOUNT_ORDER = ['hw41', 'hw40', 'hw39', 'hw38', 'hw37', 'hw36', 'hw35', 'hw34', 'hw33', 'hw32', 'hw31', 'hw30', 'hw29', 'hw22', 'hw15', 'hw14', 'hw13', 'hw12', 'hw7', 'hw9', 'hw10', 'hw11'];
 
 const FIVE_FLAGS = [
   'musicParser',
@@ -97,6 +107,16 @@ function createHwRoutesMount(options = {}) {
   const common = verifyCsrf ? { verifyCsrf } : { csrfToken };
 
   const hw22StateFile = options.hw22StateFile || path.join(dataDir, 'hw22-providers.json');
+  const hw41 = createHw41PolishRoutes(Object.assign({ stateFile: options.hw41StateFile || path.join(dataDir, 'hw41-config-guide.json') }, common));
+  const hw40 = createHw40LayoutSpecRoutes(Object.assign({}, common));
+  const hw39 = createHw39NavCentersRoutes(Object.assign({}, common));
+  const hw38 = createHw38UiSimPatternsRoutes(Object.assign({ stateFile: options.hw38StateFile || path.join(dataDir, 'hw38-ui-sim-patterns.json') }, common));
+  const hw37 = createHw37ColabCanvasRoutes(Object.assign({ stateFile: options.hw37StateFile || path.join(dataDir, 'hw37-colab-canvas.json') }, common));
+  const hw36 = createHw36MotionAudioRoutes(Object.assign({ stateFile: options.hw36StateFile || path.join(dataDir, 'hw36-motion-audio.json') }, common));
+  const hw35 = createHw35ThinkingPrinciplesRoutes(Object.assign({ stateFile: options.hw35StateFile || path.join(dataDir, 'hw35-thinking-principles.json') }, common));
+  const hw34 = createHw34AnimationCatalogRoutes(Object.assign({ stateFile: options.hw34StateFile || path.join(dataDir, 'hw34-animation-meta.json') }, common));
+  const hw33 = createHw33FlagsToolsRoutes(Object.assign({ stateFile: options.hw33StateFile || path.join(dataDir, 'hw33-flags-tools.json') }, common));
+  const hw32 = createHw32EnhanceSfxRoutes(Object.assign({ stateFile: options.hw32StateFile || path.join(dataDir, 'hw32-enhance-sfx.json') }, common));
   const hw31 = createHw31MusicShortVideoRoutes(Object.assign({ stateFile: options.hw31StateFile || path.join(dataDir, 'hw31-music-shortvideo.json') }, common));
   const hw30 = createHw30KazumiRulesRoutes(Object.assign({ stateFile: options.hw30StateFile || path.join(dataDir, 'hw30-kazumi-rules.json') }, common));
   const hw29 = createHw29GuidedSetupRoutes(Object.assign({ stateFile: options.hw29StateFile || path.join(dataDir, 'hw29-guided-setup.json') }, common));
@@ -111,6 +131,16 @@ function createHwRoutesMount(options = {}) {
   const hw11 = createHw11StudioRoutes(Object.assign({ stateFile: hw11StateFile }, common));
 
   const registry = [
+    { name: 'hw41', mod: hw41 },
+    { name: 'hw40', mod: hw40 },
+    { name: 'hw39', mod: hw39 },
+    { name: 'hw38', mod: hw38 },
+    { name: 'hw37', mod: hw37 },
+    { name: 'hw36', mod: hw36 },
+    { name: 'hw35', mod: hw35 },
+    { name: 'hw34', mod: hw34 },
+    { name: 'hw33', mod: hw33 },
+    { name: 'hw32', mod: hw32 },
     { name: 'hw31', mod: hw31 },
     { name: 'hw30', mod: hw30 },
     { name: 'hw29', mod: hw29 },
@@ -135,6 +165,9 @@ function createHwRoutesMount(options = {}) {
   async function handleRequest(req, res, pathnameOverride) {
     const method = String(req.method || 'GET').toUpperCase();
     const pathname = pathnameOverride || new URL(req.url || '/', 'http://127.0.0.1').pathname;
+
+    // Cross-module auxiliary flag enforcement for HW33
+    if (hw33.enforceFlag(req, res, pathname)) return true;
 
     // Cross-module flag enforcement for flags defined in hw15
     const flags = readHw15Flags(hw15StateFile);

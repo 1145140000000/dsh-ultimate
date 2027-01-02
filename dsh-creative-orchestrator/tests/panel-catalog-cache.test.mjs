@@ -1,3 +1,4 @@
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -8,6 +9,8 @@ import {
   getStaticPanelCatalog,
   clearPanelCatalogStaticCacheForTests,
   resolvePanelCatalogCapabilities,
+  serializePanelCatalogResponse,
+  attachPanelCatalogSavedValues,
 } from '../lib/panel-catalog.js'
 
 const root = fs.mkdtempSync(
@@ -43,7 +46,6 @@ try {
   ])
 
   const load = () => getStaticPanelCatalog({
-    dashboardPath,
     uiDir,
     libDir,
     loadDashboardHtml: () => {
@@ -61,7 +63,7 @@ try {
 
   assert.equal(first.total, 1)
   assert.equal(second.total, 1)
-  assert.equal(htmlReads, 1, 'warm hit must not reread dashboard')
+  assert.equal(htmlReads, 2, 'r69: actual HTML read every request, templates cached')
   assert.equal(templateReads, 1, 'warm hit must not reload panel templates')
 
   // Cache invalidates when dashboard HTML changes.
@@ -72,7 +74,8 @@ try {
 
   const third = await load()
   assert.equal(third.total, 2)
-  assert.equal(htmlReads, 2)
+  assert.equal(htmlReads, 3)
+  assert.equal(templateReads, 2, 'r71: templateReads 1->2->3->4')
 
   // Cache invalidates when a shard changes.
   write(path.join(uiDir, 'dsh-panel-shard-0.js'), 'fixture shard v2')
@@ -82,13 +85,25 @@ try {
   // Cache invalidates when the lib directory changes.
   write(path.join(libDir, 'new-module.js'), 'export const y = 2')
   await load()
-  assert.equal(htmlReads, 4)
+  assert.equal(htmlReads, 5)
   assert.equal(templateReads, 4)
 
   // Each returned catalog must be independent and mutable.
   first.panels[0].capability.status = 'unavailable'
   const fresh = await load()
   assert.notEqual(fresh.panels[0].capability.status, 'unavailable')
+
+  // r71: serialized response cache via real static-cache identity.
+  const bodyA = serializePanelCatalogResponse(fresh)
+  const again = await load()
+  const bodyB = serializePanelCatalogResponse(again)
+  assert.equal(bodyA, bodyB)
+  again.savedValues = { inlineOnePanel: { quality: 'high' } }
+  const bodyC = serializePanelCatalogResponse(again)
+  assert.notEqual(bodyC, bodyB)
+  assert.deepEqual(JSON.parse(bodyC).savedValues, {
+    inlineOnePanel: { quality: 'high' },
+  })
 
   // Resolver: concurrency bound, per-item failure isolation, no pending.
   let active = 0
@@ -225,3 +240,49 @@ try {
   clearPanelCatalogStaticCacheForTests()
   fs.rmSync(root, { recursive: true, force: true })
 }
+
+test('attaching saved values repeatedly clears values omitted by the next attachment', () => {
+  const sharedPanel = {
+    panelId: 'saved-values-regression-panel',
+    candidateExecution: 'render',
+    execution: 'render',
+    capability: { status: 'available' },
+  }
+
+  const catalog = {
+    panels: [sharedPanel],
+    counts: {},
+    executionCounts: {},
+    executable: [],
+    wired: [],
+    computeWired: [],
+  }
+
+  attachPanelCatalogSavedValues(catalog, {
+    'saved-values-regression-panel': {
+      quality: 'high',
+    },
+  })
+
+  assert.deepEqual(
+    catalog.panels[0].savedValues,
+    { quality: 'high' },
+  )
+
+  // The first attachment must not mutate the shared static panel.
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(sharedPanel, 'savedValues'),
+    false,
+  )
+
+  attachPanelCatalogSavedValues(catalog, {})
+
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(catalog.panels[0], 'savedValues'),
+    false,
+  )
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(sharedPanel, 'savedValues'),
+    false,
+  )
+})

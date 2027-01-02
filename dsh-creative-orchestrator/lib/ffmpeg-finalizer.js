@@ -4,6 +4,7 @@ import { access, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { runProcess } from './process-supervisor.js'
 import { createRenderBinding } from './pre-render-audit.js'
+import { preflightFinalizeExportSpec } from './export-spec-preflight.js'
 
 const inside = (root, file) => { const rel = relative(root, file); return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) }
 const hashFile = async file => { const hash = createHash('sha256'); for await (const chunk of createReadStream(file)) hash.update(chunk); return hash.digest('hex') }
@@ -122,6 +123,14 @@ export async function finalizeVideo({
     }
   }
 
+  const preflight = preflightFinalizeExportSpec({ audioPath: audio })
+  if (!preflight.valid) {
+    const error = new Error(preflight.errors.map(item => item.message).join('; '))
+    error.name = 'ExportSpecValidationError'
+    error.preflight = preflight
+    throw error
+  }
+
   const tempOutput = resolve(dirname(destination), `.${basename(destination)}.${process.pid}.${randomUUID()}.mp4`)
   const concatFile = resolve(dirname(destination), `.concat-${process.pid}-${randomUUID()}.txt`)
   try {
@@ -130,9 +139,8 @@ export async function finalizeVideo({
     if (audio) args.push('-i', audio)
     args.push('-map', '0:v:0')
     if (audio) args.push('-map', '1:a:0?')
-    args.push('-vf', `tpad=stop_mode=clone:stop_duration=${(1 / targetFps).toFixed(9)}`, '-t', targetDuration.toFixed(9), '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart')
-    if (audio) args.push('-af', audioFilter, '-c:a', 'aac', '-ar', '48000', '-b:a', '192k')
-    else args.push('-an')
+    args.push('-vf', `tpad=stop_mode=clone:stop_duration=${(1 / targetFps).toFixed(9)}`, '-t', targetDuration.toFixed(9), ...preflight.encoderArgsPreview)
+    if (audio) args.push('-af', audioFilter)
     args.push('-map_metadata', '-1', tempOutput)
     await processRunner(ffmpegPath, args, { timeoutMs, signal, maxOutputBytes: 512 * 1024 })
     const tempInfo = await stat(tempOutput)

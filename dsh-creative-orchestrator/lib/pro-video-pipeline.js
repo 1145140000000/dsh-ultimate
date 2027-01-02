@@ -10,7 +10,7 @@
  * `processRunner` and degrade cleanly with `skipped-missing-runtime`.
  */
 
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { runProcess } from './process-supervisor.js'
@@ -152,6 +152,59 @@ convert_video(
   }
 }
 
+function parseRational(value) {
+  if (typeof value !== 'string') return null
+  const [numerator, denominator] = value.split('/').map(Number)
+  if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator === 0) return null
+  const result = numerator / denominator
+  return Number.isFinite(result) && result > 0 ? result : null
+}
+
+async function probeRvmVideoArtifact(filePath, { ffprobePath, timeoutMs, processRunner }) {
+  let info
+  try {
+    info = await stat(filePath)
+  } catch {
+    throw new Error(`RVM media artifact is missing: ${filePath}`)
+  }
+  if (!info.isFile() || info.size <= 0) throw new Error(`RVM media artifact is empty or not a regular file: ${filePath}`)
+
+  const result = await processRunner(ffprobePath, [
+    '-v', 'error', '-count_frames', '-select_streams', 'v:0',
+    '-show_entries', 'stream=codec_name,width,height,avg_frame_rate,r_frame_rate,nb_read_frames,nb_frames,duration:format=duration',
+    '-of', 'json', String(filePath),
+  ], { timeoutMs: Math.min(timeoutMs, 60000), maxOutputBytes: 256 * 1024 })
+  let parsed
+  try {
+    parsed = JSON.parse(result?.stdout || '')
+  } catch {
+    throw new Error(`ffprobe returned invalid JSON for RVM output: ${filePath}`)
+  }
+  const video = Array.isArray(parsed.streams) ? parsed.streams.find(stream => stream.codec_type === 'video' || stream.width != null) : null
+  const frameCount = Number(video?.nb_read_frames ?? video?.nb_frames)
+  const width = Number(video?.width)
+  const height = Number(video?.height)
+  const durationSec = Number(parsed.format?.duration ?? video?.duration)
+  const fps = parseRational(video?.avg_frame_rate) || parseRational(video?.r_frame_rate)
+  if (!video || !Number.isSafeInteger(frameCount) || frameCount <= 0 || !Number.isSafeInteger(width) || width <= 0 || !Number.isSafeInteger(height) || height <= 0 || !Number.isFinite(durationSec) || durationSec <= 0) {
+    throw new Error(`RVM video artifact has incomplete stream metadata: ${filePath}`)
+  }
+  return { path: String(filePath), sizeBytes: info.size, codec: video.codec_name || null, width, height, frameCount, fps, durationSec }
+}
+
+function assertRvmOutputParity(source, output, label) {
+  if (output.width !== source.width || output.height !== source.height) {
+    throw new Error(`RVM ${label} dimensions mismatch: expected ${source.width}x${source.height}, got ${output.width}x${output.height}`)
+  }
+  if (output.frameCount !== source.frameCount) {
+    throw new Error(`RVM ${label} frame count mismatch: expected ${source.frameCount}, got ${output.frameCount}`)
+  }
+  const toleranceSec = Math.max(0.25, source.fps ? 2 / source.fps : 0.25)
+  if (Math.abs(output.durationSec - source.durationSec) > toleranceSec) {
+    throw new Error(`RVM ${label} duration mismatch: expected ${source.durationSec.toFixed(3)}s, got ${output.durationSec.toFixed(3)}s`)
+  }
+}
+
 export async function runRvmVideoMatting({
   inputPath,
   outputComposition,
@@ -159,6 +212,7 @@ export async function runRvmVideoMatting({
   variant = 'mobilenetv3',
   downsampleRatio = 0.25,
   pythonPath = 'python3',
+  ffprobePath = 'ffprobe',
   timeoutMs = 1200000,
   processRunner = runProcess,
 } = {}) {
@@ -172,17 +226,9 @@ export async function runRvmVideoMatting({
     await writeFile(scriptPath, built.script, 'utf8')
     await mkdir(dirname(String(outputComposition)), { recursive: true })
     await mkdir(dirname(String(outputAlpha)), { recursive: true })
+    let res
     try {
-      const res = await processRunner(pythonPath, [scriptPath], { timeoutMs })
-      return {
-        ok: true,
-        engine: 'robust-video-matting',
-        variant: built.variant,
-        outputComposition: String(outputComposition),
-        outputAlpha: String(outputAlpha),
-        stdout: res?.stdout || '',
-        stderr: res?.stderr || '',
-      }
+      res = await processRunner(pythonPath, [scriptPath], { timeoutMs })
     } catch (err) {
       if (isMissingBinaryError(err) || /exited with code 2\b/i.test(String(err?.message || '')) || err?.exitCode === 2) {
         return {
@@ -194,6 +240,21 @@ export async function runRvmVideoMatting({
         }
       }
       throw err
+    }
+    const source = await probeRvmVideoArtifact(inputPath, { ffprobePath, timeoutMs, processRunner })
+    const composition = await probeRvmVideoArtifact(outputComposition, { ffprobePath, timeoutMs, processRunner })
+    const alpha = await probeRvmVideoArtifact(outputAlpha, { ffprobePath, timeoutMs, processRunner })
+    assertRvmOutputParity(source, composition, 'composition')
+    assertRvmOutputParity(source, alpha, 'alpha')
+    return {
+      ok: true,
+      engine: 'robust-video-matting',
+      variant: built.variant,
+      outputComposition: String(outputComposition),
+      outputAlpha: String(outputAlpha),
+      verification: { source, composition, alpha, frameCount: source.frameCount, width: source.width, height: source.height, durationSec: source.durationSec },
+      stdout: res?.stdout || '',
+      stderr: res?.stderr || '',
     }
   } finally {
     await rm(workDir, { recursive: true, force: true })

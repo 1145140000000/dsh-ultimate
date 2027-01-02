@@ -16,6 +16,7 @@
  * an object when called with {}.
  */
 import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { classifyPanel, COMPUTE_EXCLUDED_PANELS } from './panel-catalog.js'
@@ -104,101 +105,188 @@ export function summarizeComputeResult(result) {
   return { status: typeof result.status === 'string' ? result.status : null, fields }
 }
 
-export function createPanelComputeExecutor({ libDir, importModule } = {}) {
-  const dir = libDir || path.dirname(fileURLToPath(import.meta.url))
-  const load = importModule || ((p) => import(pathToFileURL(p).href))
-  // Share module import promises by absolute path. Different panels may map
-  // to the same lib module; import it only once through this executor.
-  const cache = new Map() // panelId -> Promise<panel resolution>
-  const moduleCache = new Map() // modulePath -> Promise<module exports>
+export function createPanelComputeExecutor({
+  libDir,
+  importModule,
+  failureCacheTtlMs = 5000,
+} = {}) {
+  if (
+    !Number.isInteger(failureCacheTtlMs) ||
+    failureCacheTtlMs < 1
+  ) {
+    throw new TypeError('failureCacheTtlMs must be a positive integer')
+  }
 
-  let libNames = null
+  const dir = libDir || path.dirname(fileURLToPath(import.meta.url))
+  const customImport = typeof importModule === 'function'
+  const load = importModule || ((p) => import(pathToFileURL(p).href))
+
+  // r73 (GPT): cache deterministic classification/entry/module by
+  // fingerprint; capability projection rebuilt per request. Adaptation:
+  // stat fingerprint (dev/ino/size/mtimeNs) instead of reading+hashing
+  // every module file per request; directory state checked via dir stat
+  // so classify does not readdir per panel. Error formats preserved.
+  const moduleCache = new Map()
+  const failureCache = new Map()
+  const classificationCache = new Map()
+  const entryCache = new Map()
+  let directoryFingerprint = null
+  let directoryStatKey = null
+  let libNames = []
+  const CLASSIFICATION_REVISION = 'panel-classification-r2'
+  const ENTRY_RESOLUTION_REVISION = 'compute-entry-resolution-r2'
+
+  function readDirectoryState() {
+    let statKey = 'missing'
+    try {
+      const st = fs.statSync(dir, { bigint: true })
+      statKey = [String(st.dev), String(st.ino), String(st.size), String(st.mtimeNs ?? st.mtimeMs)].join(':')
+    } catch { /* missing dir */ }
+    if (statKey === directoryStatKey && directoryFingerprint) return directoryFingerprint
+    directoryStatKey = statKey
+    let names = []
+    try { names = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort() } catch { names = [] }
+    const fingerprint = createHash('sha256').update(CLASSIFICATION_REVISION).update('\0').update(names.join('\0')).digest('hex')
+    if (fingerprint !== directoryFingerprint) {
+      directoryFingerprint = fingerprint
+      libNames = names
+      classificationCache.clear()
+      entryCache.clear()
+    }
+    return fingerprint
+  }
+
   function classify(panelId) {
     if (!/^[A-Za-z0-9]+Panel$/.test(String(panelId || ''))) return null
-    if (!libNames) {
-      try { libNames = fs.readdirSync(dir).filter((f) => f.endsWith('.js')) } catch { libNames = [] }
-    }
-    return classifyPanel(panelId, libNames)
+    const dirFp = readDirectoryState()
+    const key = `${dirFp}:${panelId}`
+    if (classificationCache.has(key)) return classificationCache.get(key)
+    const result = classifyPanel(panelId, libNames) || null
+    classificationCache.set(key, result)
+    return result
   }
 
   function modulePathFor(panelId) {
     const c = classify(panelId)
     if (!c || c.execution !== 'compute' || !c.module) return null
     const p = path.join(dir, path.basename(c.module))
-    return fs.existsSync(p) ? p : null
+    try { return fs.statSync(p).isFile() ? p : null } catch { return null }
   }
 
-  function available(panelId) {
-    // Synchronous discovery only. This means a module file is present;
-    // it does not mean the module has been imported or has a usable entry.
-    return modulePathFor(panelId) !== null
+  function moduleFingerprint(modulePath) {
+    try {
+      const st = fs.statSync(modulePath, { bigint: true })
+      return [String(st.dev), String(st.ino), String(st.size), String(st.mtimeNs ?? st.mtimeMs)].join(':')
+    } catch { return null }
+  }
+
+  function loadModule(modulePath, fingerprint) {
+    const key = `${modulePath}:${fingerprint}`
+    const existing = moduleCache.get(key)
+    if (existing) return existing
+    const promise = Promise.resolve().then(() => {
+      if (customImport) return load(modulePath)
+      const url = pathToFileURL(modulePath)
+      url.searchParams.set('dsh_revision', fingerprint)
+      return import(url.href)
+    })
+    moduleCache.set(key, promise)
+    promise.catch(() => {
+      if (moduleCache.get(key) === promise) moduleCache.delete(key)
+    })
+    return promise
+  }
+
+  function resolveEntryCached(panelId, mod, modulePath, fingerprint) {
+    const key = [ENTRY_RESOLUTION_REVISION, panelId, modulePath, fingerprint].join(':')
+    if (entryCache.has(key)) return entryCache.get(key)
+    const result = resolveComputeEntry(panelId, mod) || null
+    entryCache.set(key, result)
+    return result
+  }
+
+  function rememberFailure(panelId, result) {
+    failureCache.set(panelId, { result, expiresAt: Date.now() + Math.max(0, failureCacheTtlMs) })
+    return result
+  }
+
+  function getCachedFailure(panelId) {
+    const cached = failureCache.get(panelId)
+    if (!cached) return null
+    if (Date.now() >= cached.expiresAt) { failureCache.delete(panelId); return null }
+    return cached.result
   }
 
   async function loadPanel(panelId) {
-    if (!cache.has(panelId)) {
-      cache.set(panelId, (async () => {
-        const modulePath = modulePathFor(panelId)
-  
-        if (!modulePath) {
-          const excluded = COMPUTE_EXCLUDED_PANELS[panelId]
-  
-          return {
-            ok: false,
-            reason: excluded ? 'excluded' : 'module-missing',
-            error: excluded
-              ? `panel-compute-excluded: ${panelId}: ${excluded}`
-              : `panel-compute-unavailable: no exact-stem or related lib module for ${panelId}`,
-          }
-        }
-  
-        let mod
-        if (!moduleCache.has(modulePath)) {
-          moduleCache.set(
-            modulePath,
-            Promise.resolve().then(() => load(modulePath)),
-          )
-        }
-  
-        try {
-          mod = await moduleCache.get(modulePath)
-        } catch (e) {
-          return {
-            ok: false,
-            reason: 'import-failed',
-            module: `lib/${path.basename(modulePath)}`,
-            error: `panel-compute-load-failed: ${panelId}: ${e?.message || String(e)}`,
-          }
-        }
-  
-        const entry = resolveComputeEntry(panelId, mod)
-  
-        if (!entry) {
-          return {
-            ok: false,
-            reason: 'no-entry',
-            module: `lib/${path.basename(modulePath)}`,
-            error: `panel-compute-no-entry: ${panelId} module exports no snapshot/validate/evaluate entry`,
-          }
-        }
-  
-        const c = classify(panelId)
-  
-        return {
-          ok: true,
-          mod,
-          entry,
-          modulePath,
-          module: `lib/${path.basename(modulePath)}`,
-          panelClass: c?.class || null,
-          match: c?.match || null,
-        }
-      })())
+    const cachedFailure = getCachedFailure(panelId)
+    if (cachedFailure) return cachedFailure
+    const modulePath = modulePathFor(panelId)
+    if (!modulePath) {
+      const excluded = COMPUTE_EXCLUDED_PANELS[panelId]
+      return rememberFailure(panelId, {
+        ok: false,
+        reason: excluded ? 'excluded' : 'module-missing',
+        error: excluded
+          ? `panel-compute-excluded: ${panelId}: ${excluded}`
+          : `panel-compute-unavailable: no exact-stem or related lib module for ${panelId}`,
+      })
     }
-  
-    return cache.get(panelId)
+    const fingerprint = moduleFingerprint(modulePath)
+    if (!fingerprint) {
+      return rememberFailure(panelId, {
+        ok: false, reason: 'module-missing', module: `lib/${path.basename(modulePath)}`,
+        error: `panel-compute-unavailable: cannot stat ${modulePath}`,
+      })
+    }
+    let mod
+    try {
+      mod = await loadModule(modulePath, fingerprint)
+    } catch (e) {
+      return rememberFailure(panelId, {
+        ok: false, reason: 'import-failed', module: `lib/${path.basename(modulePath)}`,
+        error: `panel-compute-load-failed: ${panelId}: ${e?.message || String(e)}`,
+      })
+    }
+    const entry = resolveEntryCached(panelId, mod, modulePath, fingerprint)
+    if (!entry) {
+      return rememberFailure(panelId, {
+        ok: false, reason: 'no-entry', module: `lib/${path.basename(modulePath)}`,
+        error: `panel-compute-no-entry: ${panelId} module exports no snapshot/validate/evaluate entry`,
+      })
+    }
+    failureCache.delete(panelId)
+    const c = classify(panelId)
+    return {
+      ok: true, mod, entry, modulePath,
+      module: `lib/${path.basename(modulePath)}`,
+      panelClass: c?.class || null, match: c?.match || null, fingerprint,
+    }
   }
+
+  function available(panelId) {
+    return modulePathFor(panelId) !== null
+  }
+
+  function revision(panelId) {
+    const modulePath = modulePathFor(panelId)
+    if (!modulePath) return `${readDirectoryState()}:${panelId}:missing`
+    return [readDirectoryState(), panelId, modulePath, moduleFingerprint(modulePath) || 'unreadable', ENTRY_RESOLUTION_REVISION].join(':')
+  }
+
+  function getCapabilityRevision(panelIds = []) {
+    const ids = [...new Set((Array.isArray(panelIds) ? panelIds : []).map(id => String(id || '').trim()).filter(Boolean))].sort()
+    const hash = createHash('sha256')
+    hash.update(CLASSIFICATION_REVISION); hash.update('\0')
+    hash.update(ENTRY_RESOLUTION_REVISION); hash.update('\0')
+    hash.update(readDirectoryState()); hash.update('\0')
+    for (const panelId of ids) { hash.update(panelId); hash.update('\0'); hash.update(revision(panelId)); hash.update('\0') }
+    return hash.digest('hex')
+  }
+
   return {
     available,
+    revision,
+    getCapabilityRevision,
     /** Round 79: schema-driven form for a panel (FIELD_BANDS of its module). */
     form(panelId, parameters = []) {
       const modulePath = modulePathFor(panelId)

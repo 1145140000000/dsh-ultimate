@@ -191,3 +191,424 @@ export function buildPhrasePacedCutPlan({ durationSec = 12, onsetTimes = [], bpm
   }
   return { ok: true, bpm: safeBpm, durationSec: dur, phraseSec: round3(phraseSec), cuts }
 }
+
+// ---------------------------------------------------------------------------
+// Music structure, energy-change and emotion heuristic analysis.
+//
+// These APIs consume caller-supplied normalized features. They do not decode
+// audio, measure musical emotion, or authorize editorial decisions.
+// ---------------------------------------------------------------------------
+
+function readNormalizedFeature(row, keys) {
+  for (const key of keys) {
+    const value = row?.[key]
+    if (value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))) {
+      return clampValue(Number(value), 0, 1)
+    }
+  }
+  return null
+}
+
+function normalizeMusicFeatureRows(audioFeatures, durationSec) {
+  if (!Array.isArray(audioFeatures)) return []
+
+  return audioFeatures
+    .map((row, index) => {
+      const rawTime = row?.timeSec
+      if (rawTime === null || rawTime === undefined || rawTime === '' || !Number.isFinite(Number(rawTime))) return null
+
+      const timeSec = Number(rawTime)
+      if (timeSec < 0 || timeSec > durationSec) return null
+
+      const low = readNormalizedFeature(row, ['lowNorm'])
+      const mid = readNormalizedFeature(row, ['midNorm'])
+      const high = readNormalizedFeature(row, ['highNorm'])
+      const energy = readNormalizedFeature(row, ['energyNorm', 'rmsNorm'])
+        ?? (low !== null || mid !== null || high !== null
+          ? (low ?? 0) * 0.4 + (mid ?? 0) * 0.35 + (high ?? 0) * 0.25
+          : null)
+
+      if (energy === null) return null
+
+      return {
+        index,
+        timeSec,
+        energy,
+        low,
+        mid,
+        high,
+        flux: readNormalizedFeature(row, ['fluxNorm']),
+      }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.timeSec - b.timeSec || a.index - b.index)
+}
+
+function medianValue(values) {
+  if (!values.length) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2
+    ? sorted[middle]
+    : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+function summarizeMusicFeatureRows(rows) {
+  if (!rows.length) return null
+
+  const mean = key => {
+    const values = rows.map(row => row[key]).filter(value => value !== null && value !== undefined)
+    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null
+  }
+
+  const first = rows[0].energy
+  const last = rows[rows.length - 1].energy
+
+  return {
+    meanEnergy: mean('energy'),
+    meanLow: mean('low'),
+    meanMid: mean('mid'),
+    meanHigh: mean('high'),
+    meanFlux: mean('flux'),
+    energyTrend: last - first,
+    sampleCount: rows.length,
+  }
+}
+
+/**
+ * Find energy-change candidates from normalized caller-supplied audio features.
+ *
+ * Expected feature fields:
+ *   timeSec: seconds
+ *   energyNorm or rmsNorm: normalized [0, 1] energy
+ *   optional lowNorm, midNorm, highNorm, fluxNorm: normalized [0, 1]
+ *
+ * Candidates are analytical hints only; they are not measured musical
+ * boundaries and must not be treated as automatic editorial cuts.
+ */
+export function detectEnergyChangeCandidates({
+  audioFeatures = [],
+  durationSec = 12,
+  minGapSec = 1,
+  threshold = 0.18,
+  maxCandidates = 80,
+} = {}) {
+  const duration = Number(durationSec)
+  if (!Number.isFinite(duration) || duration <= 0 || duration > 86400) {
+    return { ok: false, status: 'unknown', reason: 'durationSec must be positive and <= 24 hours', candidates: [] }
+  }
+  if (!Number.isFinite(Number(minGapSec)) || Number(minGapSec) < 0.1 || Number(minGapSec) > 120) {
+    return { ok: false, status: 'unknown', reason: 'minGapSec must be within [0.1, 120]', candidates: [] }
+  }
+  if (!Number.isFinite(Number(threshold)) || Number(threshold) < 0.01 || Number(threshold) > 1) {
+    return { ok: false, status: 'unknown', reason: 'threshold must be within [0.01, 1]', candidates: [] }
+  }
+  if (!Number.isInteger(maxCandidates) || maxCandidates < 1 || maxCandidates > 500) {
+    return { ok: false, status: 'unknown', reason: 'maxCandidates must be an integer within [1, 500]', candidates: [] }
+  }
+
+  const rows = normalizeMusicFeatureRows(audioFeatures, duration)
+  if (rows.length < 3) {
+    return {
+      ok: true,
+      status: 'insufficient-data',
+      candidates: [],
+      authority: 'candidate-only-not-a-measured-musical-boundary',
+      reason: 'at-least-three-normalized-energy-feature-rows-required',
+    }
+  }
+
+  const changes = []
+  for (let index = 1; index < rows.length; index++) {
+    const previous = rows[index - 1]
+    const current = rows[index]
+    const delta = current.energy - previous.energy
+    if (Math.abs(delta) < Number(threshold)) continue
+
+    changes.push({
+      timeSec: round4(current.timeSec),
+      previousTimeSec: round4(previous.timeSec),
+      previousEnergyNorm: round4(previous.energy),
+      energyNorm: round4(current.energy),
+      delta: round4(delta),
+      magnitude: round4(Math.abs(delta)),
+      direction: delta > 0 ? 'rising' : 'falling',
+      authority: 'candidate-only-not-a-measured-musical-boundary',
+      confidence: null,
+      reviewRequired: true,
+    })
+  }
+
+  const minGap = Number(minGapSec)
+  const merged = []
+  for (const candidate of changes) {
+    const previous = merged[merged.length - 1]
+    if (!previous || candidate.timeSec - previous.timeSec >= minGap) {
+      merged.push(candidate)
+    } else if (candidate.magnitude > previous.magnitude) {
+      merged[merged.length - 1] = candidate
+    }
+  }
+
+  return {
+    ok: true,
+    status: 'heuristic-candidates',
+    threshold: Number(threshold),
+    minGapSec: minGap,
+    candidates: merged.slice(0, maxCandidates),
+    authority: 'candidate-only-not-a-measured-musical-boundary',
+    reviewRequired: true,
+    confidence: null,
+    source: 'caller-supplied-normalized-audio-features',
+  }
+}
+
+/**
+ * Produce heuristic section candidates from normalized energy features.
+ * Section labels describe relative energy behavior, not verified song form.
+ */
+export function analyzeMusicStructure({
+  audioFeatures = [],
+  durationSec = 12,
+  minSectionSec = 4,
+  changeThreshold = 0.18,
+  maxSections = 32,
+} = {}) {
+  const duration = Number(durationSec)
+  if (!Number.isFinite(duration) || duration <= 0 || duration > 86400) {
+    return { ok: false, status: 'unknown', reason: 'durationSec must be positive and <= 24 hours', sections: [] }
+  }
+  if (!Number.isFinite(Number(minSectionSec)) || Number(minSectionSec) < 0.5 || Number(minSectionSec) > 600) {
+    return { ok: false, status: 'unknown', reason: 'minSectionSec must be within [0.5, 600]', sections: [] }
+  }
+  if (!Number.isInteger(maxSections) || maxSections < 1 || maxSections > 256) {
+    return { ok: false, status: 'unknown', reason: 'maxSections must be an integer within [1, 256]', sections: [] }
+  }
+
+  const rows = normalizeMusicFeatureRows(audioFeatures, duration)
+  if (rows.length < 3) {
+    return {
+      ok: true,
+      status: 'insufficient-data',
+      sections: [],
+      reason: 'at-least-three-normalized-energy-feature-rows-required',
+      authority: 'heuristic-structure-candidates-not-verified-song-form',
+      reviewRequired: true,
+      confidence: null,
+    }
+  }
+
+  const energyChanges = detectEnergyChangeCandidates({
+    audioFeatures,
+    durationSec: duration,
+    minGapSec: Math.max(0.5, Number(minSectionSec)),
+    threshold: changeThreshold,
+    maxCandidates: Math.min(500, maxSections * 4),
+  })
+
+  const boundaries = [0]
+  if (energyChanges.ok) {
+    for (const candidate of energyChanges.candidates) {
+      if (candidate.timeSec > boundaries[boundaries.length - 1]
+        && candidate.timeSec < duration
+        && candidate.timeSec - boundaries[boundaries.length - 1] >= Number(minSectionSec)) {
+        boundaries.push(candidate.timeSec)
+      }
+    }
+  }
+  if (duration - boundaries[boundaries.length - 1] < Number(minSectionSec) && boundaries.length > 1) {
+    boundaries.pop()
+  }
+  boundaries.push(duration)
+
+  while (boundaries.length - 1 > maxSections) {
+    // Deterministically remove the narrowest interior interval.
+    let removeAt = 1
+    let narrowest = Infinity
+    for (let index = 1; index < boundaries.length - 1; index++) {
+      const width = Math.min(
+        boundaries[index] - boundaries[index - 1],
+        boundaries[index + 1] - boundaries[index],
+      )
+      if (width < narrowest) {
+        narrowest = width
+        removeAt = index
+      }
+    }
+    boundaries.splice(removeAt, 1)
+  }
+
+  const globalSummary = summarizeMusicFeatureRows(rows)
+  const sections = []
+
+  for (let index = 0; index < boundaries.length - 1; index++) {
+    const startSec = boundaries[index]
+    const endSec = boundaries[index + 1]
+    const sectionRows = rows.filter(row => row.timeSec >= startSec && row.timeSec < endSec)
+    if (!sectionRows.length) continue
+
+    const summary = summarizeMusicFeatureRows(sectionRows)
+    const relativeEnergy = summary.meanEnergy - globalSummary.meanEnergy
+    let label = 'steady'
+    if (relativeEnergy >= 0.16) label = 'high-energy'
+    else if (relativeEnergy <= -0.16) label = 'low-energy'
+    else if (summary.energyTrend >= 0.12) label = 'rising-energy'
+    else if (summary.energyTrend <= -0.12) label = 'falling-energy'
+
+    sections.push({
+      id: `music-section-${sections.length + 1}`,
+      startSec: round3(startSec),
+      endSec: round3(endSec),
+      durationSec: round3(endSec - startSec),
+      label,
+      summary: {
+        meanEnergyNorm: round4(summary.meanEnergy),
+        energyTrend: round4(summary.energyTrend),
+        meanLowNorm: summary.meanLow === null ? null : round4(summary.meanLow),
+        meanMidNorm: summary.meanMid === null ? null : round4(summary.meanMid),
+        meanHighNorm: summary.meanHigh === null ? null : round4(summary.meanHigh),
+        meanFluxNorm: summary.meanFlux === null ? null : round4(summary.meanFlux),
+        sampleCount: summary.sampleCount,
+      },
+      source: 'caller-supplied-normalized-audio-features',
+      confidence: null,
+      reviewRequired: true,
+      authority: 'heuristic-structure-candidate-not-verified-song-form',
+    })
+  }
+
+  return {
+    ok: true,
+    status: 'heuristic-structure-candidates',
+    durationSec: duration,
+    sections,
+    energyChangeCandidates: energyChanges.ok ? energyChanges.candidates : [],
+    source: 'caller-supplied-normalized-audio-features',
+    confidence: null,
+    reviewRequired: true,
+    authority: 'heuristic-structure-candidates-not-verified-song-form',
+  }
+}
+
+/**
+ * Add cautious mood descriptors from normalized features.
+ *
+ * This intentionally returns heuristic tags rather than claiming to measure
+ * emotion, genre, intent, or listener response. Confidence is always null.
+ */
+export function annotateMusicEmotionHeuristics({
+  audioFeatures = [],
+  sections = [],
+  durationSec = 12,
+} = {}) {
+  const duration = Number(durationSec)
+  if (!Number.isFinite(duration) || duration <= 0 || duration > 86400) {
+    return { ok: false, status: 'unknown', reason: 'durationSec must be positive and <= 24 hours', annotations: [] }
+  }
+
+  const rows = normalizeMusicFeatureRows(audioFeatures, duration)
+  if (rows.length < 3) {
+    return {
+      ok: true,
+      status: 'insufficient-data',
+      annotations: [],
+      reason: 'at-least-three-normalized-energy-feature-rows-required',
+      confidence: null,
+      reviewRequired: true,
+      authority: 'heuristic-mood-hints-not-emotion-measurement',
+    }
+  }
+
+  const suppliedSections = Array.isArray(sections) && sections.length
+    ? sections
+      .map((section, index) => ({
+        id: String(section?.id || `section-${index + 1}`),
+        startSec: Number(section?.startSec),
+        endSec: Number(section?.endSec),
+      }))
+      .filter(section => Number.isFinite(section.startSec)
+        && Number.isFinite(section.endSec)
+        && section.startSec >= 0
+        && section.endSec > section.startSec
+        && section.endSec <= duration)
+    : [{ id: 'music-overall', startSec: 0, endSec: duration }]
+
+  const annotations = []
+  for (const section of suppliedSections) {
+    const sectionRows = rows.filter(row => row.timeSec >= section.startSec && row.timeSec < section.endSec)
+    if (sectionRows.length < 2) continue
+
+    const summary = summarizeMusicFeatureRows(sectionRows)
+    const tags = []
+    const rationale = []
+
+    if (summary.meanEnergy >= 0.68) {
+      tags.push('energetic')
+      rationale.push('relative energy level is high')
+    } else if (summary.meanEnergy <= 0.32) {
+      tags.push('calm')
+      rationale.push('relative energy level is low')
+    }
+
+    if (summary.meanHigh !== null && summary.meanLow !== null) {
+      const brightness = summary.meanHigh - summary.meanLow
+      if (brightness >= 0.2) {
+        tags.push('bright')
+        rationale.push('high-frequency feature level exceeds low-frequency feature level')
+      } else if (brightness <= -0.2) {
+        tags.push('dark-toned')
+        rationale.push('low-frequency feature level exceeds high-frequency feature level')
+      }
+    }
+
+    if (summary.meanFlux !== null && summary.meanFlux >= 0.65) {
+      tags.push('restless')
+      rationale.push('transient-flux feature level is high')
+    }
+
+    if (summary.energyTrend >= 0.2) {
+      tags.push('building')
+      rationale.push('energy trend rises across the section')
+    } else if (summary.energyTrend <= -0.2) {
+      tags.push('settling')
+      rationale.push('energy trend falls across the section')
+    }
+
+    if (!tags.length) {
+      tags.push('neutral-or-undetermined')
+      rationale.push('available normalized features do not support a stronger heuristic tag')
+    }
+
+    annotations.push({
+      sectionId: section.id,
+      startSec: round3(section.startSec),
+      endSec: round3(section.endSec),
+      tags,
+      rationale,
+      featureSummary: {
+        meanEnergyNorm: round4(summary.meanEnergy),
+        meanLowNorm: summary.meanLow === null ? null : round4(summary.meanLow),
+        meanHighNorm: summary.meanHigh === null ? null : round4(summary.meanHigh),
+        meanFluxNorm: summary.meanFlux === null ? null : round4(summary.meanFlux),
+        energyTrend: round4(summary.energyTrend),
+        sampleCount: summary.sampleCount,
+      },
+      confidence: null,
+      reviewRequired: true,
+      source: 'heuristic-from-caller-supplied-normalized-features',
+      authority: 'heuristic-mood-hints-not-emotion-measurement',
+    })
+  }
+
+  return {
+    ok: true,
+    status: 'heuristic-mood-annotations',
+    annotations,
+    confidence: null,
+    reviewRequired: true,
+    source: 'caller-supplied-normalized-audio-features',
+    authority: 'heuristic-mood-hints-not-emotion-measurement',
+    note: 'Mood tags are heuristic review prompts, not measured emotions or listener-response predictions.',
+  }
+}
+

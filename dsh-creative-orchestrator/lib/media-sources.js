@@ -66,41 +66,299 @@ function isSafeHttpsUrl(raw) {
   }
 }
 
+// Muse adaptation (r111, pending GPT confirmation): Kazumi `api` is a capability
+// level, documented to 5 with real rules at 8/9 (kazumi-sources-REVIEW); this
+// plugin only validates/stores, so levels 1-9 are supported, not just 1.
+const KAZUMI_SUPPORTED_API_LEVELS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9])
+const KAZUMI_SUPPORTED_TYPES = new Set(['anime'])
+
+const KAZUMI_CREDENTIAL_FIELD =
+  /(?:^|[_-])(password|passwd|token|secret|credential|authorization|cookie|api[_-]?key)(?:$|[_-])/i
+
+function cloneJsonValue(value) {
+  return JSON.parse(JSON.stringify(value))
+}
+
+function containsCredentialField(value, path = '$') {
+  if (!value || typeof value !== 'object') return null
+
+  for (const [key, child] of Object.entries(value)) {
+    if (KAZUMI_CREDENTIAL_FIELD.test(key)) {
+      return `${path}.${key}`
+    }
+
+    const nested = containsCredentialField(child, `${path}.${key}`)
+    if (nested) return nested
+  }
+
+  return null
+}
+
+function parseKazumiRulesInput(input) {
+  let value = input
+
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return {
+        ok: false,
+        error: 'import payload is not valid JSON',
+      }
+    }
+  }
+
+  if (Array.isArray(value)) {
+    return { ok: true, rules: value }
+  }
+
+  if (
+    value &&
+    typeof value === 'object' &&
+    Array.isArray(value.rules)
+  ) {
+    return { ok: true, rules: value.rules }
+  }
+
+  return {
+    ok: false,
+    error: 'import payload must be a rules array or an object containing rules',
+  }
+}
+
 /**
- * Validate a Kazumi rule JSON object according to Predidit/KazumiRules structure.
+ * Validate a user-provided Kazumi rule.
+ *
+ * This plugin validates and stores rule data only. It does not execute XPath,
+ * fetch rule endpoints, or provide anime playback.
  */
 export function validateKazumiRule(rule) {
   if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
-    return { ok: false, errors: ['rule must be a JSON object'] }
+    return {
+      ok: false,
+      status: 'invalid',
+      errors: ['rule must be a JSON object'],
+      normalized: null,
+    }
   }
+
+  let cloned
+
+  try {
+    cloned = cloneJsonValue(rule)
+  } catch {
+    return {
+      ok: false,
+      status: 'invalid',
+      errors: ['rule must contain JSON-serializable values only'],
+      normalized: null,
+    }
+  }
+
   const errors = []
+
   for (const field of KAZUMI_REQUIRED_FIELDS) {
-    if (typeof rule[field] !== 'string' || !rule[field].trim()) {
+    if (
+      typeof cloned[field] !== 'string' ||
+      !cloned[field].trim()
+    ) {
       errors.push(`missing or invalid required field: ${field}`)
     }
   }
-  if (rule.baseURL && !isSafeHttpsUrl(rule.baseURL)) {
-    errors.push('baseURL must be a valid https URL without embedded credentials')
+
+  if (
+    typeof cloned.baseURL === 'string' &&
+    cloned.baseURL.trim() &&
+    !isSafeHttpsUrl(cloned.baseURL)
+  ) {
+    errors.push(
+      'baseURL must be a valid https URL without embedded credentials',
+    )
   }
-  const apiLevel = rule.api !== undefined ? Number(rule.api) : 1
-  if (!Number.isInteger(apiLevel) || apiLevel < 1 || apiLevel > 10) {
+
+  const credentialPath = containsCredentialField(cloned)
+  if (credentialPath) {
+    errors.push(`credential-bearing field is not supported: ${credentialPath}`)
+  }
+
+  const apiLevel = cloned.api !== undefined
+    ? Number(cloned.api)
+    : 1
+
+  if (
+    !Number.isInteger(apiLevel) ||
+    apiLevel < 1 ||
+    apiLevel > 10
+  ) {
     errors.push('api must be an integer between 1 and 10')
   }
+
+  if (errors.length) {
+    return {
+      ok: false,
+      status: 'invalid',
+      executionScope: 'rule-validation-and-registry-only',
+      capabilitiesNote:
+        'Kazumi rule schema validation only; rules are not fetched, executed, or played inside this plugin.',
+      errors,
+      normalized: null,
+    }
+  }
+
+  const type = String(cloned.type || 'anime').trim()
+
+  // Keep the complete JSON rule. Do not project it onto a reduced schema:
+  // fields such as searchList/searchName/searchResult are semantic rule data.
+  const normalized = {
+    ...cloned,
+    type,
+    api: apiLevel,
+    name: cloned.name.trim(),
+    version: cloned.version.trim(),
+    baseURL: cloned.baseURL.trim(),
+    searchURL: cloned.searchURL.trim(),
+  }
+
+  const unsupported = []
+
+  if (!KAZUMI_SUPPORTED_API_LEVELS.has(apiLevel)) {
+    unsupported.push(`unsupported Kazumi API level: ${apiLevel}`)
+  }
+
+  if (!KAZUMI_SUPPORTED_TYPES.has(type)) {
+    unsupported.push(`unsupported Kazumi rule type: ${type}`)
+  }
+
+  const status = unsupported.length ? 'unsupported' : 'valid'
+
   return {
-    ok: errors.length === 0,
+    ok: status === 'valid',
+    status,
     executionScope: 'rule-validation-and-registry-only',
-    capabilitiesNote: 'Kazumi rule schema validation only; rules are not fetched, executed, or played inside this plugin.',
-    errors,
-    normalized: errors.length === 0 ? {
-      type: String(rule.type || 'anime'),
-      name: rule.name.trim(),
-      version: rule.version.trim(),
-      api: apiLevel,
-      baseURL: rule.baseURL.trim(),
-      searchURL: rule.searchURL.trim(),
-      useWebview: Boolean(rule.useWebview),
-      useNativePlayer: Boolean(rule.useNativePlayer),
-    } : null,
+    capabilitiesNote:
+      'Kazumi rule schema validation only; rules are not fetched, executed, or played inside this plugin.',
+    errors: [],
+    unsupported,
+    normalized,
+  }
+}
+
+/**
+ * Validate an entire import before making any registry changes.
+ *
+ * Any invalid or unsupported item rejects the complete import.
+ */
+export function validateKazumiRulesImport(input) {
+  const parsed = parseKazumiRulesInput(input)
+
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      status: 'invalid',
+      errors: [parsed.error],
+      rules: [],
+      invalid: [],
+      unsupported: [],
+    }
+  }
+
+  const rules = []
+  const invalid = []
+  const unsupported = []
+  const seenNames = new Set()
+
+  for (let index = 0; index < parsed.rules.length; index += 1) {
+    const result = validateKazumiRule(parsed.rules[index])
+
+    if (result.status === 'invalid') {
+      invalid.push({
+        index,
+        status: 'invalid',
+        errors: result.errors,
+      })
+      continue
+    }
+
+    if (result.status === 'unsupported') {
+      unsupported.push({
+        index,
+        status: 'unsupported',
+        reasons: result.unsupported,
+      })
+      continue
+    }
+
+    const nameKey = result.normalized.name.toLowerCase()
+
+    if (seenNames.has(nameKey)) {
+      invalid.push({
+        index,
+        status: 'invalid',
+        errors: [`duplicate rule name: ${result.normalized.name}`],
+      })
+      continue
+    }
+
+    seenNames.add(nameKey)
+    rules.push(result.normalized)
+  }
+
+  const ok = invalid.length === 0 && unsupported.length === 0
+
+  return {
+    ok,
+    status: ok
+      ? 'valid'
+      : invalid.length
+        ? 'invalid'
+        : 'unsupported',
+    errors: invalid,
+    invalid,
+    unsupported,
+    rules: ok ? rules : [],
+  }
+}
+
+/**
+ * Export user rules only.
+ *
+ * This function intentionally accepts only a user-rule collection. It does
+ * not accept or serialize repository, audio-source, or credential state.
+ */
+export function exportKazumiRules(userRules) {
+  const values = userRules instanceof Map
+    ? [...userRules.values()]
+    : Array.isArray(userRules)
+      ? userRules
+      : null
+
+  if (!values) {
+    return {
+      ok: false,
+      error: 'userRules must be an array or Map',
+      data: null,
+    }
+  }
+
+  const validated = validateKazumiRulesImport(values)
+
+  if (!validated.ok) {
+    return {
+      ok: false,
+      status: validated.status,
+      errors: validated.invalid,
+      unsupported: validated.unsupported,
+      data: null,
+    }
+  }
+
+  return {
+    ok: true,
+    status: 'valid',
+    data: {
+      schemaVersion: 1,
+      rules: validated.rules.map(rule => cloneJsonValue(rule)),
+    },
   }
 }
 
@@ -255,9 +513,21 @@ export function buildSafeVideoParseCommand({ url, outputDir = 'auto-study-media'
 /**
  * In-memory pluggable registry for Audio Sources, Kazumi Rule Repos, and Video Parsers.
  */
-export function createMediaSourceRegistry({ initialAudioSources = [], initialKazumiRepos = [] } = {}) {
+export function createMediaSourceRegistry({
+  initialAudioSources = [],
+  initialKazumiRepos = [],
+  initialKazumiRules = [],
+} = {}) {
   const audioSources = new Map(OFFICIAL_AUDIO_SOURCES.map(s => [s.id, { ...s }]))
   const kazumiRepos = new Map([[OFFICIAL_KAZUMI_RULES_REPO.id, { ...OFFICIAL_KAZUMI_RULES_REPO }]])
+  const userKazumiRules = new Map()
+
+  const initialRulesResult = validateKazumiRulesImport(initialKazumiRules)
+  if (initialRulesResult.ok) {
+    for (const rule of initialRulesResult.rules) {
+      userKazumiRules.set(rule.name.toLowerCase(), cloneJsonValue(rule))
+    }
+  }
 
   for (const src of initialAudioSources) {
     const v = validateAudioSourcePlugin(src)
@@ -315,6 +585,63 @@ export function createMediaSourceRegistry({ initialAudioSources = [], initialKaz
       if (existing.builtin) return { ok: false, error: 'cannot delete built-in official KazumiRules repo' }
       kazumiRepos.delete(existing.id)
       return { ok: true, id: existing.id }
+    },
+    /**
+     * Atomically import user-provided Kazumi rules.
+     *
+     * No existing rule is changed unless every imported rule is valid and
+     * supported. Duplicate names within the import reject the whole batch.
+     */
+    importKazumiRules(input) {
+      const validated = validateKazumiRulesImport(input)
+
+      if (!validated.ok) {
+        return {
+          ok: false,
+          status: validated.status,
+          errors: validated.invalid,
+          invalid: validated.invalid,
+          unsupported: validated.unsupported,
+          imported: 0,
+        }
+      }
+
+      // Prepare a replacement map first. Do not mutate the live map while
+      // validation or cloning is still in progress.
+      const nextRules = new Map(userKazumiRules)
+
+      for (const rule of validated.rules) {
+        nextRules.set(
+          rule.name.toLowerCase(),
+          cloneJsonValue(rule),
+        )
+      }
+
+      userKazumiRules.clear()
+      for (const [key, rule] of nextRules) {
+        userKazumiRules.set(key, rule)
+      }
+
+      return {
+        ok: true,
+        status: 'valid',
+        imported: validated.rules.length,
+        total: userKazumiRules.size,
+      }
+    },
+
+    /**
+     * Export only user-provided rules. Built-in repositories are never read.
+     */
+    exportKazumiRules() {
+      return exportKazumiRules(userKazumiRules)
+    },
+
+    /**
+     * Return a detached snapshot of user-provided rules only.
+     */
+    getUserKazumiRules() {
+      return [...userKazumiRules.values()].map(rule => cloneJsonValue(rule))
     },
   }
 }

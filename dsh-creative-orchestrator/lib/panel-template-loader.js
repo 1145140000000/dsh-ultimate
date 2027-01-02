@@ -86,7 +86,10 @@ export async function collectPanelShards(uiDir) {
       `${file}: missing panel payload map`,
     )
 
-    shards.push(shard)
+    shards.push({
+      ...shard,
+      sourceFile: file,
+    })
   }
 
   return shards
@@ -127,19 +130,35 @@ export async function loadPanelTemplate(panelId, { uiDir } = {}) {
 }
 
 /**
- * Enumerate the actual registered panel templates, not dashboard remnants
- * or raw dictionary keys. The returned Map is the catalog's inventory.
+ * Complete template inventory, including sub-template fragments.
+ *
+ * sourceFile is the actual shard filename that contained the payload key.
+ * The existing loadAllPanelTemplates() Map API remains unchanged.
  */
-export async function loadAllPanelTemplates({ uiDir } = {}) {
+export async function loadAllPanelTemplateInventory({ uiDir } = {}) {
   assert.ok(uiDir, 'uiDir is required')
 
   const shards = await collectPanelShards(uiDir)
   const templates = new Map()
+  const fragments = new Map()
 
   for (const shard of shards) {
     for (const [panelId, encoded] of Object.entries(shard.payloadMap)) {
-      // Muse adaptation: __N keys are sub-template fragments, not panels.
-      if (/__\d+$/.test(panelId)) continue
+      const record = {
+        panelId,
+        sourceFile: shard.sourceFile,
+        template: decodeTemplate(panelId, encoded, shard.dictMap),
+      }
+
+      if (/__\d+$/.test(panelId)) {
+        assert.ok(
+          !fragments.has(panelId),
+          `Duplicate panel fragment registration: ${panelId}`,
+        )
+        fragments.set(panelId, record)
+        continue
+      }
+
       assert.match(
         panelId,
         /^[A-Za-z0-9]+Panel$/,
@@ -151,19 +170,30 @@ export async function loadAllPanelTemplates({ uiDir } = {}) {
         `Duplicate panel template registration: ${panelId}`,
       )
 
-      const template = decodeTemplate(panelId, encoded, shard.dictMap)
-
       assert.ok(
-        template.includes(`id="${panelId}"`),
+        record.template.includes(`id="${panelId}"`),
         `${panelId}: decoded template does not contain its expected DOM id`,
       )
 
-      templates.set(panelId, template)
+      templates.set(panelId, record)
     }
   }
 
   assert.ok(templates.size > 0, 'No decoded panel templates were registered')
 
-  return templates
+  return { templates, fragments }
 }
 
+/**
+ * Enumerate the actual registered panel templates, not dashboard remnants
+ * or raw dictionary keys. The returned Map is the catalog's inventory.
+ */
+export async function loadAllPanelTemplates({ uiDir } = {}) {
+  const inventory = await loadAllPanelTemplateInventory({ uiDir })
+  return new Map(
+    [...inventory.templates].map(([panelId, record]) => [
+      panelId,
+      record.template,
+    ]),
+  )
+}

@@ -12,7 +12,8 @@ export const AAC_BITRATE_DEFAULTS = Object.freeze({
   sourceTier: 'prior',
 })
 
-import { clampValue as clamp, isFiniteNumber, sanitizePlainText as sanitizeText } from './core/spec-engine.js'
+import { isFiniteNumber, sanitizePlainText as sanitizeText } from './core/spec-engine.js'
+import { createFieldTable } from './core/field-table.js'
 
 export function computeAacBitrateValue(a, b) {
   if (![a, b].every(isFiniteNumber)) return null
@@ -24,30 +25,47 @@ export function computeAacBitrateFinite(a, b) {
 }
 
 
-const FIELD_BANDS = [["bitrateKbps", 16, 1024, 96, 320, "码率", " kbps"], ["channels", 1, 8, 2, 6, "声道数", ""], ["perChannelKbps", 8, 256, 48, 128, "每声道码率", " kbps"], ["sbrEnabled", 0, 1, 0, 1, "SBR 启用", ""], ["artifactScore", 0, 1, 0, 0.1, "伪影评分", ""]]
+const FIELD_TABLE = createFieldTable({
+  version: 1,
+  unknownKeys: 'strip',
+  fields: [
+    { name: 'bitrateKbps', type: 'number', min: 16, max: 1024, coerce: false, label: '码率', unit: ' kbps', warnMin: 96, warnMax: 320 },
+    { name: 'channels', type: 'number', min: 1, max: 8, coerce: false, label: '声道数', unit: '', warnMin: 2, warnMax: 6 },
+    { name: 'perChannelKbps', type: 'number', min: 8, max: 256, coerce: false, label: '每声道码率', unit: ' kbps', warnMin: 48, warnMax: 128 },
+    { name: 'sbrEnabled', type: 'number', min: 0, max: 1, coerce: false, label: 'SBR 启用', unit: '', warnMin: 0, warnMax: 1 },
+    { name: 'artifactScore', type: 'number', min: 0, max: 1, coerce: false, label: '伪影评分', unit: '', warnMin: 0, warnMax: 0.1 },
+    {
+      name: 'declaredIntent',
+      type: 'string',
+      maxLength: 120,
+      trim: false,
+      allowEmpty: false,
+      transform: value => sanitizeText(value),
+    },
+  ],
+})
+
+// Kept as an internal compatibility projection for warning/card metadata.
+// Field names and numeric bounds are declared only in FIELD_TABLE.
+const FIELD_BANDS = FIELD_TABLE.fields.filter(field => field.type === 'number')
 
 export function sanitizeAacBitrateParam(input = {}) {
-  const src = input && typeof input === 'object' ? input : {}
-  const out = {}
-  for (const [name, lo, hi] of FIELD_BANDS) {
-    if (isFiniteNumber(src[name])) out[name] = clamp(src[name], lo, hi)
-  }
-  if (typeof src.declaredIntent === 'string') out.declaredIntent = sanitizeText(src.declaredIntent)
-  return out
+  return FIELD_TABLE.sanitize(input).value
 }
 
 export function validateAacBitrate(input = {}) {
   const params = sanitizeAacBitrateParam(input)
   const warnings = []
   const exemptions = []
-  const present = FIELD_BANDS.filter(([name]) => isFiniteNumber(params[name]))
+  const present = FIELD_BANDS.filter(field => isFiniteNumber(params[field.name]))
   if (present.length === 0) {
     return { status: 'not_evaluated', advisoryOnly: true, hardBlock: false, sourceTier: 'prior', warnings, exemptions, params }
   }
-  for (const [name, lo, hi, warnLo, warnHi, label] of FIELD_BANDS) {
+  for (const field of FIELD_BANDS) {
+    const { name, warnMin, warnMax, label } = field
     if (!isFiniteNumber(params[name])) continue
-    if (params[name] < warnLo || params[name] > warnHi) {
-      warnings.push({ code: 'OUT_OF_BAND', field: name, message: label + ' out of advisory band [' + warnLo + ', ' + warnHi + ']: ' + params[name] })
+    if (params[name] < warnMin || params[name] > warnMax) {
+      warnings.push({ code: 'OUT_OF_BAND', field: name, message: label + ' out of advisory band [' + warnMin + ', ' + warnMax + ']: ' + params[name] })
     }
   }
   if (warnings.length && params.declaredIntent) {
@@ -59,9 +77,10 @@ export function validateAacBitrate(input = {}) {
 
 export function buildAacBitrateSnapshot(input = {}) {
   const v = validateAacBitrate(input)
-  const cards = FIELD_BANDS.slice(0, 3).map(([name, lo, hi, warnLo, warnHi, label, unit]) => ({
-    label,
-    value: isFiniteNumber(v.params[name]) ? String(v.params[name]) + unit : 'not_evaluated',
+  const cards = FIELD_BANDS.slice(0, 3).map(field => ({
+    label: field.label,
+    value: isFiniteNumber(v.params[field.name]) ? String(v.params[field.name]) + field.unit : 'not_evaluated',
   }))
-  return { ...v, cards }
+  const snap = FIELD_TABLE.snapshot(v.params)
+  return { ...v, schemaVersion: snap.value.schemaVersion, cards }
 }

@@ -1,0 +1,332 @@
+{
+  "build": "3.0.0-20270102-ae113",
+  "basedOn": "SCREENSHOT-CHECKLIST-AE110.json",
+  "harnessScript": "backend/hw24-screenshot-harness.cjs",
+  "items": [
+    {
+      "id": "HW43_01_DASHBOARD",
+      "title": "HW40 · 01 首页总览",
+      "pageEntry": ".nav-item[data-view=\"dashboard\"]",
+      "domId": "view-dashboard",
+      "steps": [
+        "点击 .nav-item[data-view=\"dashboard\"] 切换至 01 首页总览",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "09 配置中心"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_02_PROJECTS",
+      "title": "HW40 · 02 视频项目",
+      "pageEntry": ".nav-item[data-view=\"projects\"]",
+      "domId": "view-projects",
+      "steps": [
+        "点击 .nav-item[data-view=\"projects\"] 切换至 02 视频项目",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "视频项目"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_03_TASKS",
+      "title": "HW40 · 03 任务中心",
+      "pageEntry": ".nav-item[data-view=\"tasks\"]",
+      "domId": "view-tasks",
+      "steps": [
+        "点击 .nav-item[data-view=\"tasks\"] 切换至 03 任务中心",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "任务中心"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_04_AUDIO",
+      "title": "HW40 · 04 音频工作站",
+      "pageEntry": ".nav-item[data-view=\"audio\"]",
+      "domId": "view-audio",
+      "steps": [
+        "点击 .nav-item[data-view=\"audio\"] 切换至 04 音频工作站",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "音频工程工作区"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_05_WORKFLOWS",
+      "title": "HW40 · 05 导演与工作流",
+      "pageEntry": ".nav-item[data-view=\"workflows\"]",
+      "domId": "view-workflows",
+      "steps": [
+        "点击 .nav-item[data-view=\"workflows\"] 切换至 05 导演与工作流",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "导演与工作流"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_06_MONITOR",
+      "title": "HW40 · 06 生产监控（实拍证明点击真切换）",
+      "pageEntry": "#navMonitor",
+      "domId": "view-monitor",
+      "steps": [
+        "点击 #navMonitor 切换至 06 生产监控（实拍证明点击真切换）",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "配置引导"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_07_THEME",
+      "title": "HW40 · 07 画风与无障碍",
+      "pageEntry": ".nav-item[data-view=\"theme\"]",
+      "domId": "view-theme",
+      "steps": [
+        "点击 .nav-item[data-view=\"theme\"] 切换至 07 画风与无障碍",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "动效控制与无障碍"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_08_PRESETS",
+      "title": "HW40 · 08 动效预设展厅",
+      "pageEntry": ".nav-item[data-view=\"presets\"]",
+      "domId": "view-presets",
+      "steps": [
+        "点击 .nav-item[data-view=\"presets\"] 切换至 08 动效预设展厅",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "动效"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_09_CONFIG_CENTER",
+      "title": "HW40 · 09 配置中心",
+      "pageEntry": "#navConfigCenter",
+      "domId": "view-config-center",
+      "steps": [
+        "点击 #navConfigCenter 切换至 09 配置中心",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "09 配置中心 · DSH FilmWorks"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_10_PARSER_CENTER",
+      "title": "HW40 · 10 解析中心",
+      "pageEntry": "#navParserCenter",
+      "domId": "view-parser-center",
+      "steps": [
+        "点击 #navParserCenter 切换至 10 解析中心",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "10 解析中心 · DSH FilmWorks"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_11_MUSICFREE",
+      "title": "HW40 · 11 MusicFree 音乐解析",
+      "pageEntry": "#hw39QuickMusic",
+      "domId": "hw31MusicParserSection",
+      "steps": [
+        "点击 #hw39QuickMusic 切换至 11 MusicFree 音乐解析",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "音乐解析"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_12_KAZUMI",
+      "title": "HW40 · 12 Kazumi 规则",
+      "pageEntry": "#hw39QuickKazumi",
+      "domId": "hw30KazumiRulesSection",
+      "steps": [
+        "点击 #hw39QuickKazumi 切换至 12 Kazumi 规则",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "Kazumi"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    },
+    {
+      "id": "HW43_13_SHORTVIDEO",
+      "title": "HW40 · 13 短视频解析",
+      "pageEntry": "#hw39QuickShortVideo",
+      "domId": "hw31ShortVideoSection",
+      "steps": [
+        "点击 #hw39QuickShortVideo 切换至 13 短视频解析",
+        "检查苹果极简 90/10 配色、4px 网格留白、无嵌套卡片与无渐变",
+        "桌面 1440px 与窄屏 480px 各实拍 1 张"
+      ],
+      "expectedVisibleText": [
+        "短视频解析"
+      ],
+      "desktopChecks": [
+        "Geist 字体清晰、#181818 主文/#6A6A6A 次文可读",
+        "零渐变、零重阴影、零重叠"
+      ],
+      "narrow480Checks": [
+        "移动端导航单行可滚无遮挡",
+        "零横向溢出"
+      ],
+      "unmountedHonestState": "离线视图诚实显示空态或演示 fixture",
+      "screenshotRequired": true,
+      "status": "partial"
+    }
+  ]
+}

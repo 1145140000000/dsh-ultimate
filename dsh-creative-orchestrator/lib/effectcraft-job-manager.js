@@ -13,7 +13,7 @@ import { extractFirstFrameThumbnail } from './render-thumbnail.js'
 
 const TERMINAL = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMED_OUT'])
 
-export function createEffectCraftJobManager({ binaryPath, workDir, maxQueue = 16, defaultTimeoutMs = 300000, spawnFn = spawn, history = null, dataRoot = null } = {}) {
+export function createEffectCraftJobManager({ binaryPath, workDir, maxQueue = 16, defaultTimeoutMs = 300000, spawnFn = spawn, thumbnailFn = extractFirstFrameThumbnail, history = null, dataRoot = null } = {}) {
   if (!history && dataRoot) history = createRenderJobHistory({ historyPath: historyPathForDataRoot(dataRoot) })
   const jobs = new Map()
   const queue = []
@@ -109,13 +109,46 @@ export function createEffectCraftJobManager({ binaryPath, workDir, maxQueue = 16
             }
             fs.renameSync(inv.atomicRename.from, inv.atomicRename.to)
           } catch (e) { return finish(job, 'FAILED', { error: `output-verify-failed: ${e.message}` }) }
-          // Round 79: real first-frame thumbnail; failure never fails job.
-          extractFirstFrameThumbnail({ artifactPath: job.outputPath }).then((thumb) => {
-            const result = { artifactPath: job.outputPath, format: 'mp4', bytes: fs.statSync(job.outputPath).size, category: job.recipe.category, backend: 'effectcraft' }
-            if (thumb.ok) result.thumbnail = { kind: thumb.kind, thumbnailPath: thumb.thumbnailPath, bytes: thumb.bytes, width: thumb.width }
-            else result.thumbnailError = thumb.error
-            finish(job, 'SUCCEEDED', { result })
-          })
+          job.thumbnailPending = true
+          emit(job, 'validating-artifact', 99, 'extracting thumbnail')
+          const complete = (thumb) => {
+            if (TERMINAL.has(job.state)) return
+            try {
+              const result = {
+                artifactPath: job.outputPath,
+                format: 'mp4',
+                bytes: fs.statSync(job.outputPath).size,
+                category: job.recipe.category,
+                backend: 'effectcraft',
+              }
+              if (thumb?.ok) {
+                result.thumbnail = {
+                  kind: thumb.kind,
+                  thumbnailPath: thumb.thumbnailPath,
+                  bytes: thumb.bytes,
+                  width: thumb.width,
+                }
+              } else {
+                result.thumbnailError = thumb?.error || 'thumbnail-unavailable'
+              }
+              job.thumbnailPending = false
+              finish(job, 'SUCCEEDED', { result })
+            } catch (e) {
+              job.thumbnailPending = false
+              finish(job, 'FAILED', {
+                error: `artifact-result-failed: ${e.message}`,
+              })
+            }
+          }
+          Promise.resolve()
+            .then(() => thumbnailFn({ artifactPath: job.outputPath }))
+            .then(
+              (thumb) => complete(thumb),
+              (error) => complete({
+                ok: false,
+                error: `thumbnail-extraction-failed: ${error?.message || String(error)}`,
+              }),
+            )
           return
         }
         emit(job, steps[i].phase, null, steps[i].phase)
@@ -191,6 +224,13 @@ export function createEffectCraftJobManager({ binaryPath, workDir, maxQueue = 16
       if (!job) return { ok: false, error: 'job-not-found' }
       if (TERMINAL.has(job.state)) return { ok: true, jobId, state: job.state, alreadyTerminal: true }
       job.cancelRequested = true
+      if (job.thumbnailPending) {
+        job.thumbnailPending = false
+        finish(job, 'CANCELLED', {
+          error: 'cancelled during artifact thumbnail processing',
+        })
+        return { ok: true, jobId, state: job.state }
+      }
       const qi = queue.indexOf(job)
       if (qi >= 0) { queue.splice(qi, 1); finish(job, 'CANCELLED', { error: 'cancelled while queued' }) }
       else if (job.child) killGroup(job.child)
