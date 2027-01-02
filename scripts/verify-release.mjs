@@ -584,13 +584,13 @@ const readPkg = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'))
 const rootPkg = readPkg('package.json')
 // Single package: atomstudy / svg-motion are builtin modules under
 // dsh-creative-orchestrator/modules/{atomstudy,svg-motion}, assembled by the
-// orchestrator apply. Measured studio/full registration: 280 orchestrator
-// tools + 9 atomstudy + 15 svg-motion = 304.
+// orchestrator apply. Measured studio/full registration: 291 orchestrator
+// tools + 9 atomstudy + 15 svg-motion = 315.
 const plugins = [
   {
     name: 'dsh-creative-orchestrator',
     pkg: readPkg('dsh-creative-orchestrator/package.json'),
-    expectedTools: 304,
+    expectedTools: 315,
     builtinModules: [
       { name: 'modules/atomstudy', expectedTools: 9 },
       { name: 'modules/svg-motion', expectedTools: 15 },
@@ -737,10 +737,10 @@ if (_atomTools !== 9 || _svgTools !== 15) {
 }
 try { _mockOut?.dispose?.() } catch {}
 try { rmSync(_tmpRoot, { recursive: true, force: true }) } catch {}
-if (realRegisteredTools !== 304) {
-  throw new Error(`Real orchestrator tool registration drift: expected 304 (280 + 9 atomstudy + 15 svg-motion), got ${realRegisteredTools}`)
+if (realRegisteredTools !== 315) {
+  throw new Error(`Real orchestrator tool registration drift: expected 315 (291 + 9 atomstudy + 15 svg-motion), got ${realRegisteredTools}`)
 }
-console.log(`Live registration check passed: dsh-creative-orchestrator full surface = ${realRegisteredTools} tools (280 + ${_atomTools} atomstudy + ${_svgTools} svg-motion).`)
+console.log(`Live registration check passed: dsh-creative-orchestrator full surface = ${realRegisteredTools} tools (291 + ${_atomTools} atomstudy + ${_svgTools} svg-motion).`)
 endVerifyStage('tool-count', 'passed')
 
 

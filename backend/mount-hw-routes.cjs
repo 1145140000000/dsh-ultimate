@@ -22,6 +22,17 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
+const { createMapaMapSiteRoutes } = require('./mapa-map-site-routes.cjs');
+const { createMapbOsmWhitemodelRoutes } = require('./mapb-osm-whitemodel-routes.cjs');
+const { createMapcDemTerrainRoutes } = require('./mapc-dem-terrain-routes.cjs');
+const { createMapdOptionalSourcesRoutes } = require('./mapd-optional-sources-routes.cjs');
+const { createPbrdLightingRoutes } = require('./pbrd-lighting-routes.cjs');
+const { createPbrcWearNoiseRoutes } = require('./pbrc-wear-noise-routes.cjs');
+const { createPbrbPbrMapRoutes } = require('./pbrb-pbr-map-routes.cjs');
+const { createPbraTexelDensityRoutes } = require('./pbra-texel-density-routes.cjs');
+const { createHw48dMixCompareRoutes } = require('./hw48d-mix-compare-routes.cjs');
+const { createHw48cAnchorRelayRoutes } = require('./hw48c-anchor-relay-routes.cjs');
+const { createHw48bSplineClearanceRoutes } = require('./hw48b-spline-clearance-routes.cjs');
 const { createHw48FrameScreeningRoutes } = require('./hw48-frame-screening-routes.cjs');
 const { createHw41PolishRoutes } = require('./hw41-polish-routes.cjs');
 const { createHw40LayoutSpecRoutes } = require('./hw40-layout-spec-routes.cjs');
@@ -46,7 +57,7 @@ const { createHw13WorkflowGateRoutes } = require('./hw13-workflow-gate-routes.cj
 const { createHw14SourcesColabRoutes } = require('./hw14-sources-colab-routes.cjs');
 const { createHw15MusicShortVideoFlagsRoutes } = require('./hw15-music-shortvideo-flags-routes.cjs');
 
-const MOUNT_ORDER = ['hw48', 'hw41', 'hw40', 'hw39', 'hw38', 'hw37', 'hw36', 'hw35', 'hw34', 'hw33', 'hw32', 'hw31', 'hw30', 'hw29', 'hw22', 'hw15', 'hw14', 'hw13', 'hw12', 'hw7', 'hw9', 'hw10', 'hw11'];
+const MOUNT_ORDER = ['mapd', 'mapc', 'mapb', 'mapa', 'pbrd', 'pbrc', 'pbrb', 'pbra', 'hw48d', 'hw48c', 'hw48b', 'hw48', 'hw41', 'hw40', 'hw39', 'hw38', 'hw37', 'hw36', 'hw35', 'hw34', 'hw33', 'hw32', 'hw31', 'hw30', 'hw29', 'hw22', 'hw15', 'hw14', 'hw13', 'hw12', 'hw7', 'hw9', 'hw10', 'hw11'];
 
 const FIVE_FLAGS = [
   'musicParser',
@@ -108,6 +119,17 @@ function createHwRoutesMount(options = {}) {
   const common = verifyCsrf ? { verifyCsrf } : { csrfToken };
 
   const hw22StateFile = options.hw22StateFile || path.join(dataDir, 'hw22-providers.json');
+  const mapa = createMapaMapSiteRoutes(Object.assign({}, common));
+  const mapb = createMapbOsmWhitemodelRoutes(Object.assign({}, common));
+  const mapc = createMapcDemTerrainRoutes(Object.assign({}, common));
+  const mapd = createMapdOptionalSourcesRoutes(Object.assign({}, common, typeof options.fetchFn === 'function' ? { fetchFn: options.fetchFn } : {}));
+  const pbrd = createPbrdLightingRoutes(Object.assign({}, common));
+  const pbrc = createPbrcWearNoiseRoutes(Object.assign({}, common));
+  const pbrb = createPbrbPbrMapRoutes(Object.assign({}, common));
+  const pbra = createPbraTexelDensityRoutes(Object.assign({}, common));
+  const hw48d = createHw48dMixCompareRoutes(Object.assign({}, common));
+  const hw48c = createHw48cAnchorRelayRoutes(Object.assign({}, common));
+  const hw48b = createHw48bSplineClearanceRoutes(Object.assign({}, common));
   const hw48 = createHw48FrameScreeningRoutes(Object.assign({}, common));
   const hw41 = createHw41PolishRoutes(Object.assign({ stateFile: options.hw41StateFile || path.join(dataDir, 'hw41-config-guide.json') }, common));
   const hw40 = createHw40LayoutSpecRoutes(Object.assign({}, common));
@@ -133,6 +155,17 @@ function createHwRoutesMount(options = {}) {
   const hw11 = createHw11StudioRoutes(Object.assign({ stateFile: hw11StateFile }, common));
 
   const registry = [
+    { name: 'mapd', mod: mapd },
+    { name: 'mapc', mod: mapc },
+    { name: 'mapb', mod: mapb },
+    { name: 'mapa', mod: mapa },
+    { name: 'pbrd', mod: pbrd },
+    { name: 'pbrc', mod: pbrc },
+    { name: 'pbrb', mod: pbrb },
+    { name: 'pbra', mod: pbra },
+    { name: 'hw48d', mod: hw48d },
+    { name: 'hw48c', mod: hw48c },
+    { name: 'hw48b', mod: hw48b },
     { name: 'hw48', mod: hw48 },
     { name: 'hw41', mod: hw41 },
     { name: 'hw40', mod: hw40 },

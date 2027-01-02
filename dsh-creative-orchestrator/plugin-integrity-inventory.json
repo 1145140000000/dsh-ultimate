@@ -1,6 +1,6 @@
 {
   "schema": "dsh-plugin-inventory/v1",
-  "version": "3.1.2",
+  "version": "3.3.0",
   "algorithm": "sha256",
   "files": [
     {
@@ -883,6 +883,12 @@
       "path": "lib/anchor-plate-gate.js",
       "sha256": "02d4266f558aa4fe9a62d0d95c1742a728fe3dd4e5621a03532d5c693730fb8b",
       "bytes": 17253,
+      "executable": false
+    },
+    {
+      "path": "lib/anchor-relay.js",
+      "sha256": "a298bd93400e8abc34b6079a9f775977025569279be1ff32aa7cfd7337247a43",
+      "bytes": 14748,
       "executable": false
     },
     {
@@ -5458,6 +5464,12 @@
       "executable": false
     },
     {
+      "path": "lib/dem-terrain.js",
+      "sha256": "c46642225bd28ac4a5cb7d5bdff347b67c8ff29133b41deb5f56389c0ddd0efa",
+      "bytes": 42666,
+      "executable": false
+    },
+    {
       "path": "lib/denoise-pass-schedule-plan.js",
       "sha256": "28782a558433b8e1efbcc0bfeaee4f55ce6af72514aab8a901d85bdcaba7bab7",
       "bytes": 3010,
@@ -8501,8 +8513,8 @@
     },
     {
       "path": "lib/github-updater.js",
-      "sha256": "ca49d64ab8fa958951f53c0cfe52e9b2e1eb36cfd4da8626d9009ea5fa53dc13",
-      "bytes": 49280,
+      "sha256": "784d621c7ccbfcaeed4767c55e28ddbc36c18f9fb75ef37d7386efee8bd50cfa",
+      "bytes": 52363,
       "executable": false
     },
     {
@@ -10966,6 +10978,12 @@
       "executable": false
     },
     {
+      "path": "lib/lighting-acceptance.js",
+      "sha256": "de2e6e62701bacc73b44e04ca194aa19bc93454751bc4606aab98829fee31ae3",
+      "bytes": 12955,
+      "executable": false
+    },
+    {
       "path": "lib/lighting-color-plan.js",
       "sha256": "fb83f80640ae6b6398274931f2c64304a52cbe479c440ad5bd5c61409f08ce43",
       "bytes": 2955,
@@ -11590,6 +11608,18 @@
       "executable": false
     },
     {
+      "path": "lib/map-optional-sources.js",
+      "sha256": "08da0af9e5a3c55f576df64e6ad8d1aa8de15df03feaf0c3ea7a5395cb48be0f",
+      "bytes": 27516,
+      "executable": false
+    },
+    {
+      "path": "lib/map-site-selection.js",
+      "sha256": "04ff9907956212e2f8ec92d1e3f8233f39da2f884025afeec708e03443f247d3",
+      "bytes": 22050,
+      "executable": false
+    },
+    {
       "path": "lib/marathon-screening-plan.js",
       "sha256": "c7d2496afe0f3eeef55c33c177ecc5827af6be4c3e33fbf824f25e858c4fd528",
       "bytes": 2990,
@@ -12055,6 +12085,12 @@
       "path": "lib/mix-automation-plan.js",
       "sha256": "51baffcf5cd2e041d7eb91534b5e4d1831b3f45886d7f8d0722b06de18903564",
       "bytes": 2955,
+      "executable": false
+    },
+    {
+      "path": "lib/mix-compare.js",
+      "sha256": "ecaa464c55bb12747f82681bb1d3a5851d0c64b315b8283a56d40d61afadf375",
+      "bytes": 11736,
       "executable": false
     },
     {
@@ -14159,14 +14195,20 @@
     },
     {
       "path": "lib/orchestrator-config.js",
-      "sha256": "cb87365c091f05b18be0652722694e82136eb5d8cc530023c38aeb60667b7093",
-      "bytes": 3904,
+      "sha256": "3a7eaa07bfab48d15c4f4f148d7d6e2afe9513ba7d3fc71f9be2174b0676c601",
+      "bytes": 4809,
       "executable": false
     },
     {
       "path": "lib/origami-fold-transition.js",
       "sha256": "34329b74183594bff0395ecb971860481070a7a2d88707a8a545fa0c51affde5",
       "bytes": 12650,
+      "executable": false
+    },
+    {
+      "path": "lib/osm-whitemodel.js",
+      "sha256": "6c6d88b2798ec6e9f70ccea7fb02ff5339a322a7ecfc7bf1edde31e4d5385373",
+      "bytes": 24026,
       "executable": false
     },
     {
@@ -14425,6 +14467,12 @@
       "path": "lib/paywall-content-mix.js",
       "sha256": "3162e7d7851f12a79b96e0b2fa4e347cec5b3e3e19b93d7ae1ffac81e1816d5c",
       "bytes": 2954,
+      "executable": false
+    },
+    {
+      "path": "lib/pbr-map-check.js",
+      "sha256": "679d839d2f97918970ab4e76228cb1ca542a763459cc41db28db073804147e96",
+      "bytes": 7533,
       "executable": false
     },
     {
@@ -15047,7 +15095,7 @@
     },
     {
       "path": "lib/plugin-registry.js",
-      "sha256": "e62c36f9f7a337a460653ae62a650a53065dcc0cbdd1dd8e011666dc42fc5819",
+      "sha256": "aa91b7da58e4b5ebeb74fcab3f5eac0546e76d0673451a97abc8de93409b4bcb",
       "bytes": 8048,
       "executable": false
     },
@@ -16109,8 +16157,8 @@
     },
     {
       "path": "lib/registrars/director-tools.js",
-      "sha256": "3a20f5d18c2cfb17bc76126d1ac3fcbb99a36e286de269269a2e4c01645bcf4e",
-      "bytes": 9433,
+      "sha256": "8529f18d536701a0fe266a23968cb76135c87e2b69e327e06dea6b503f4e2f2e",
+      "bytes": 14239,
       "executable": false
     },
     {
@@ -16133,8 +16181,8 @@
     },
     {
       "path": "lib/registrars/render-and-audit-tools.js",
-      "sha256": "8ba83c78c362290c3fe25c3198ef56c3272129034dae4e077eb8f9eacbd2d1fe",
-      "bytes": 29202,
+      "sha256": "f8a08d18449cc0b8d419a16eb1aeb167fffd82d6c72861e9b10bd2ffcc47adfc",
+      "bytes": 34847,
       "executable": false
     },
     {
@@ -18808,6 +18856,12 @@
       "executable": false
     },
     {
+      "path": "lib/spline-clearance.js",
+      "sha256": "d7c0a5f4da56575ec4924e0ea6afb471b8d802de3923c915976bedf6dca13c89",
+      "bytes": 18157,
+      "executable": false
+    },
+    {
       "path": "lib/split-screen-slide-plan.js",
       "sha256": "500459d3979dd5b4c5811b3a5bc7984e6c06cd6432cc94c4156ac18450f625a1",
       "bytes": 2983,
@@ -20032,6 +20086,12 @@
       "executable": false
     },
     {
+      "path": "lib/texel-density-check.js",
+      "sha256": "fbb56c228babd34597daf41de15a1dba7a0b4a6dd28e5a862a27dbe169c78ce4",
+      "bytes": 9841,
+      "executable": false
+    },
+    {
       "path": "lib/text-mask-reveal-plan.js",
       "sha256": "b878a407fa0d755679bd274671384cc865fe8741ce7bbb544c42ffbb23aba2a7",
       "bytes": 2965,
@@ -20854,15 +20914,39 @@
       "executable": false
     },
     {
+      "path": "lib/upstream-adapters.js",
+      "sha256": "a5b03c56f88c7497691a5100a4e68e6377e8790c951f4bebb08fc5cd67262ffc",
+      "bytes": 14508,
+      "executable": false
+    },
+    {
+      "path": "lib/upstream-installer.js",
+      "sha256": "76464426a727e5ea113e75df09539eaaaa3bc3b9081e80aead6e75f25343ab7d",
+      "bytes": 15064,
+      "executable": false
+    },
+    {
       "path": "lib/upstream-registry.js",
-      "sha256": "20f3c4b8b7a51f379a5386ac2f74e7c01fa637d5e63c1285eaf46d05934dc4ee",
-      "bytes": 16730,
+      "sha256": "39e53644d9c67f7723131aed0e82a4aada57bb4fdd1638b62de590763c6550dc",
+      "bytes": 17524,
       "executable": false
     },
     {
       "path": "lib/upstream-registry.js.orig",
       "sha256": "cbe87d5f0cf6b6330ac53fc7bdbf42349bf8798b9669c2574f1825bc4b81b414",
       "bytes": 16661,
+      "executable": false
+    },
+    {
+      "path": "lib/upstream-scheduler.js",
+      "sha256": "0b450df6eea9046b8ff715f146e282a0631a77fd6c8442a9822a7ecc0b25c3cc",
+      "bytes": 8332,
+      "executable": false
+    },
+    {
+      "path": "lib/upstream-update-executor.js",
+      "sha256": "624e38809aa76854c66173797151c68f0846fdb094f102fa2f8479a8e58b1f3a",
+      "bytes": 26883,
       "executable": false
     },
     {
@@ -21976,6 +22060,12 @@
       "executable": false
     },
     {
+      "path": "lib/wear-noise-presets.js",
+      "sha256": "2c8bf8aa65323ce7d3f5947e6f02ab9688972968a014c7fb15919cae69129edf",
+      "bytes": 13023,
+      "executable": false
+    },
+    {
       "path": "lib/weather-ambience-plan.js",
       "sha256": "f0bb0eef5bf15881e4a9b9381b8678201a69f85e94a023cba679e9fe988504a9",
       "bytes": 2973,
@@ -23074,5 +23164,5 @@
       "executable": false
     }
   ],
-  "digest": "a129f6b6055a86b8b3b64326a8cdbccffbabb539d09bea30411d1689971ae65b"
+  "digest": "44f8ebdfdf74b7dd46676a4d761b500b53aa0bf6d6bafc17e2e013b737750889"
 }
