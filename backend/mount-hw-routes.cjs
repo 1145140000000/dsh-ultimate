@@ -22,6 +22,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
+const { createHw48FrameScreeningRoutes } = require('./hw48-frame-screening-routes.cjs');
 const { createHw41PolishRoutes } = require('./hw41-polish-routes.cjs');
 const { createHw40LayoutSpecRoutes } = require('./hw40-layout-spec-routes.cjs');
 const { createHw39NavCentersRoutes } = require('./hw39-nav-centers-routes.cjs');
@@ -45,7 +46,7 @@ const { createHw13WorkflowGateRoutes } = require('./hw13-workflow-gate-routes.cj
 const { createHw14SourcesColabRoutes } = require('./hw14-sources-colab-routes.cjs');
 const { createHw15MusicShortVideoFlagsRoutes } = require('./hw15-music-shortvideo-flags-routes.cjs');
 
-const MOUNT_ORDER = ['hw41', 'hw40', 'hw39', 'hw38', 'hw37', 'hw36', 'hw35', 'hw34', 'hw33', 'hw32', 'hw31', 'hw30', 'hw29', 'hw22', 'hw15', 'hw14', 'hw13', 'hw12', 'hw7', 'hw9', 'hw10', 'hw11'];
+const MOUNT_ORDER = ['hw48', 'hw41', 'hw40', 'hw39', 'hw38', 'hw37', 'hw36', 'hw35', 'hw34', 'hw33', 'hw32', 'hw31', 'hw30', 'hw29', 'hw22', 'hw15', 'hw14', 'hw13', 'hw12', 'hw7', 'hw9', 'hw10', 'hw11'];
 
 const FIVE_FLAGS = [
   'musicParser',
@@ -107,6 +108,7 @@ function createHwRoutesMount(options = {}) {
   const common = verifyCsrf ? { verifyCsrf } : { csrfToken };
 
   const hw22StateFile = options.hw22StateFile || path.join(dataDir, 'hw22-providers.json');
+  const hw48 = createHw48FrameScreeningRoutes(Object.assign({}, common));
   const hw41 = createHw41PolishRoutes(Object.assign({ stateFile: options.hw41StateFile || path.join(dataDir, 'hw41-config-guide.json') }, common));
   const hw40 = createHw40LayoutSpecRoutes(Object.assign({}, common));
   const hw39 = createHw39NavCentersRoutes(Object.assign({}, common));
@@ -131,6 +133,7 @@ function createHwRoutesMount(options = {}) {
   const hw11 = createHw11StudioRoutes(Object.assign({ stateFile: hw11StateFile }, common));
 
   const registry = [
+    { name: 'hw48', mod: hw48 },
     { name: 'hw41', mod: hw41 },
     { name: 'hw40', mod: hw40 },
     { name: 'hw39', mod: hw39 },

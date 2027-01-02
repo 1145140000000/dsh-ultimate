@@ -1,6 +1,6 @@
 {
   "schema": "dsh-plugin-inventory/v1",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "algorithm": "sha256",
   "files": [
     {
@@ -7834,6 +7834,12 @@
       "executable": false
     },
     {
+      "path": "lib/frame-screening.js",
+      "sha256": "c662b0ff8acd04bece3f7a9a29807870b12b257f01b152806cf53bad9478523c",
+      "bytes": 8640,
+      "executable": false
+    },
+    {
       "path": "lib/frame-subject-scale-plan.js",
       "sha256": "5169d4c93df928b5987ea2841dec54b3eedca0ee45dd5c9391a6de43401db09e",
       "bytes": 2992,
@@ -15041,7 +15047,7 @@
     },
     {
       "path": "lib/plugin-registry.js",
-      "sha256": "b7f67119b20c5927bf7d999da5134c35025484c2e89ada718d6cebe4bb846c1e",
+      "sha256": "e62c36f9f7a337a460653ae62a650a53065dcc0cbdd1dd8e011666dc42fc5819",
       "bytes": 8048,
       "executable": false
     },
@@ -16127,8 +16133,8 @@
     },
     {
       "path": "lib/registrars/render-and-audit-tools.js",
-      "sha256": "9af214d96040acf2a0e732e536cfff008fc7970d893ee8cc4be6b46e463da628",
-      "bytes": 28821,
+      "sha256": "8ba83c78c362290c3fe25c3198ef56c3272129034dae4e077eb8f9eacbd2d1fe",
+      "bytes": 29202,
       "executable": false
     },
     {
@@ -23068,5 +23074,5 @@
       "executable": false
     }
   ],
-  "digest": "6c56b6b60d36685a0967e0a23c468cf73aa86aabf816bd9d1400de0dfecbec68"
+  "digest": "a129f6b6055a86b8b3b64326a8cdbccffbabb539d09bea30411d1689971ae65b"
 }
