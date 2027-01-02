@@ -15,7 +15,7 @@ export const PLUGIN_REGISTRY = Object.freeze([
   {
     pluginId: 'dsh-creative-orchestrator',
     name: 'DSH Creative Orchestrator',
-    version: '3.1.0',
+    version: '3.1.1',
     compatibilityVersion: ECOSYSTEM_COMPATIBILITY_VERSION,
     role: 'core-control-plane',
     capabilities: [
@@ -63,7 +63,7 @@ export const PLUGIN_REGISTRY = Object.freeze([
     package: 'dsh-ultimate-creative-orchestrator',
     modulePath: 'modules/svg-motion',
     description: 'Builtin module in creative-orchestrator (modules/svg-motion); not a standalone plugin, do not install separately.',
-    version: '3.1.0',
+    version: '3.1.1',
     compatibilityVersion: ECOSYSTEM_COMPATIBILITY_VERSION,
     role: 'builtin-module:motion-intelligence-engine',
     capabilities: [
@@ -124,7 +124,7 @@ export const PLUGIN_REGISTRY = Object.freeze([
     package: 'dsh-ultimate-creative-orchestrator',
     modulePath: 'modules/atomstudy',
     description: 'Builtin module in creative-orchestrator (modules/atomstudy); not a standalone plugin, do not install separately.',
-    version: '3.1.0',
+    version: '3.1.1',
     compatibilityVersion: ECOSYSTEM_COMPATIBILITY_VERSION,
     role: 'builtin-module:asset-and-style-evidence',
     capabilities: [

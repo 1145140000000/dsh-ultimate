@@ -1317,6 +1317,16 @@
                     "插件热更新 · GitHub",
                     h("span", { style: { fontSize: "11px", padding: "2px 8px", borderRadius: "99px", border: "1px solid " + C.line, color: C.sub } },
                       "v" + ((st.update && st.update.currentVersion) || "—")),
+                    (function () {
+                      var u = st.update || {};
+                      var hasErr = (st.updateMsg && String(st.updateMsg).indexOf("失败") === 0) || Boolean(u.lastError || (u.lastCheck && u.lastCheck.error));
+                      var label = hasErr ? "更新失败"
+                        : u.updateAvailable ? ("有新版 v" + (u.latestVersion || "?"))
+                        : (u.lastCheck || u.latestVersion) ? "已是最新"
+                        : "未检查";
+                      var tone = hasErr ? "#ef4444" : u.updateAvailable ? "#f59e0b" : (u.lastCheck || u.latestVersion) ? "#22c55e" : C.sub;
+                      return h("span", { style: { fontSize: "11px", padding: "2px 8px", borderRadius: "99px", border: "1px solid " + tone, color: tone } }, label);
+                    })(),
                   ),
                   h("div", { style: DESC },
                     st.updateMsg || ((st.update && st.update.repo) ? ("更新源：" + st.update.repo) : "更新源未配置或尚未检查")),

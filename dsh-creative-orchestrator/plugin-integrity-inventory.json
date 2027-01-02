@@ -1,6 +1,6 @@
 {
   "schema": "dsh-plugin-inventory/v1",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "algorithm": "sha256",
   "files": [
     {
@@ -8495,8 +8495,8 @@
     },
     {
       "path": "lib/github-updater.js",
-      "sha256": "1989ea7ef9709c52b7dc8ddca484c76f5a605e5cc0c6ea319ffe56a4e45c84ed",
-      "bytes": 48308,
+      "sha256": "ca49d64ab8fa958951f53c0cfe52e9b2e1eb36cfd4da8626d9009ea5fa53dc13",
+      "bytes": 49280,
       "executable": false
     },
     {
@@ -15041,7 +15041,7 @@
     },
     {
       "path": "lib/plugin-registry.js",
-      "sha256": "2bf8909a994b202b2762901ffa30fe2c0a13785027559e95eceb6894700191db",
+      "sha256": "b7f67119b20c5927bf7d999da5134c35025484c2e89ada718d6cebe4bb846c1e",
       "bytes": 8048,
       "executable": false
     },
@@ -23068,5 +23068,5 @@
       "executable": false
     }
   ],
-  "digest": "98da34739f47989744924c10cf75dc49190b71292b3840776fc849d0f788c8de"
+  "digest": "6c56b6b60d36685a0967e0a23c468cf73aa86aabf816bd9d1400de0dfecbec68"
 }

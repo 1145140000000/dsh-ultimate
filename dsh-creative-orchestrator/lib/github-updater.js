@@ -252,6 +252,23 @@ export function apiHeaders(token, accept = 'application/vnd.github+json') {
   return headers
 }
 
+export function acceptForDownloadUrl(url) {
+  try {
+    const parsed = new URL(String(url || ''))
+    const host = parsed.hostname.toLowerCase()
+    const path = parsed.pathname
+    if (host === 'api.github.com') {
+      if (path.includes('/tarball/') || path.includes('/zipball/') || /\/(tarball|zipball)$/.test(path)) {
+        return 'application/vnd.github+json'
+      }
+      if (path.includes('/releases/assets/')) {
+        return 'application/octet-stream'
+      }
+    }
+  } catch {}
+  return '*/*'
+}
+
 function resolveToken(options = {}) {
   return options.token || process.env.DSH_ULTIMATE_GITHUB_TOKEN || process.env.GITHUB_TOKEN || process.env.GH_TOKEN || ''
 }
@@ -542,8 +559,15 @@ async function fetchHttpsWithCheckedRedirects(url, { headers, timeoutMs, fetchIm
   let current = String(url || '')
   for (let hop = 0; hop <= maxRedirects; hop++) {
     if (!/^https:\/\//i.test(current)) throw new Error('update download URL must use HTTPS')
+    const reqHeaders = { ...headers }
+    try {
+      if (new URL(current).hostname.toLowerCase() !== 'api.github.com') {
+        delete reqHeaders.authorization
+        delete reqHeaders.Authorization
+      }
+    } catch {}
     const response = await fetchImpl(current, {
-      headers,
+      headers: reqHeaders,
       redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
     })
@@ -559,14 +583,14 @@ async function fetchHttpsWithCheckedRedirects(url, { headers, timeoutMs, fetchIm
   throw new Error('too many redirects')
 }
 
-async function downloadToFile(url, destination, options = {}) {
+export async function downloadToFile(url, destination, options = {}) {
   if (!/^https:\/\//i.test(String(url || ''))) throw new Error('update download URL must use HTTPS')
   const fetchImpl = resolveFetch(options)
   const rawMax = Number(options.maxBytes)
   const maxBytes = (Number.isFinite(rawMax) && rawMax > 0) ? Math.min(MAX_ARCHIVE_BYTES, Math.trunc(rawMax)) : MAX_ARCHIVE_BYTES
   const timeoutMs = (Number.isFinite(Number(options.timeoutMs)) && Number(options.timeoutMs) > 0) ? Math.min(300000, Math.trunc(Number(options.timeoutMs))) : 120000
   const { response, finalUrl } = await fetchHttpsWithCheckedRedirects(url, {
-    headers: apiHeaders(resolveToken(options), 'application/octet-stream'),
+    headers: apiHeaders(resolveToken(options), acceptForDownloadUrl(url)),
     timeoutMs,
     fetchImpl,
   })
@@ -609,7 +633,7 @@ async function fetchText(url, options = {}) {
   const fetchImpl = resolveFetch(options)
   const timeoutMs = (Number.isFinite(Number(options.timeoutMs)) && Number(options.timeoutMs) > 0) ? Math.min(60000, Math.trunc(Number(options.timeoutMs))) : 30000
   const { response } = await fetchHttpsWithCheckedRedirects(url, {
-    headers: apiHeaders(resolveToken(options), 'application/octet-stream'),
+    headers: apiHeaders(resolveToken(options), acceptForDownloadUrl(url)),
     timeoutMs,
     fetchImpl,
   })
@@ -853,16 +877,20 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
     const pkg = await readPackageVersion(packageRoot)
     const state = await readState()
     const backups = await listBackups(backupsRoot)
+    const lastCheck = state.lastCheck || null
     return {
       ok: true,
       repo,
       currentVersion: version,
+      latestVersion: lastCheck?.latestVersion || null,
+      updateAvailable: Boolean(lastCheck?.updateAvailable),
+      lastError: lastCheck?.error || null,
       packageName: pkg?.name || null,
       packageRoot,
       stateDir,
       backupsDir: backupsRoot,
       hmrAvailable: Boolean(resolveHmrService(ctx)),
-      lastCheck: state.lastCheck || null,
+      lastCheck,
       lastUpdate: state.lastUpdate || null,
       lastReload: state.lastReload || null,
       backups: backups.map(item => ({ name: item.name, dir: item.dir, createdAt: item.createdAt })),
@@ -891,7 +919,7 @@ export function createGithubUpdater({ dataRoot, packageRoot, ctx, repo = DEFAULT
         updateAvailable: Boolean(result.updateAvailable),
         ...(result.sourceKind ? { sourceKind: result.sourceKind } : {}),
         ...(result.rateLimitFallback ? { rateLimitFallback: true } : {}),
-        ...(result.error ? { error: result.error } : {}),
+        ...((result.error || !result.ok) ? { error: result.error || 'update check failed' } : {}),
       }
     }).catch(() => {})
     return result
