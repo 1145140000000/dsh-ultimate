@@ -3,6 +3,7 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { extractPanelParameterSchema } from './panel-result-render.js'
 import { parseFieldBands, buildPanelFormModel } from './panel-form.js'
+import { buildPanelProvenance } from './panel-provenance.js'
 /**
  * Panel catalog (Round 74, capability direction; Round 75 B-class wiring).
  * Classifies dashboard panels by execution readiness so wiring work targets
@@ -145,6 +146,10 @@ export function buildPanelCatalog({
   panelTemplates,
   libFileNames = [],
   libSources = null,
+  inventory = null,
+  fragmentIds = null,
+  sourceFileById = null,
+  probeResults = null,
 } = {}) {
   if (panelTemplates == null) {
     throw new TypeError(
@@ -183,7 +188,7 @@ export function buildPanelCatalog({
     ...dashboardIds,
   ])].sort()
 
-  const panels = allPanelIds.map((id) => {
+  let panels = allPanelIds.map((id) => {
     const parameterSource = templates.has(id)
       ? templates.get(id)
       : String(dashboardHtml)
@@ -240,6 +245,40 @@ export function buildPanelCatalog({
     return base
   })
 
+  const inventoryTemplateIds = inventory?.templates instanceof Map
+    ? [...inventory.templates.keys()]
+    : [...templates.keys()]
+  const inventoryFragmentIds = fragmentIds != null
+    ? fragmentIds
+    : inventory?.fragments instanceof Map
+      ? [...inventory.fragments.keys()]
+      : []
+  const inventorySourceFiles = new Map()
+  if (inventory?.templates instanceof Map) {
+    for (const [id, record] of inventory.templates) {
+      if (record?.sourceFile) inventorySourceFiles.set(id, record.sourceFile)
+    }
+  }
+  if (inventory?.fragments instanceof Map) {
+    for (const [id, record] of inventory.fragments) {
+      if (record?.sourceFile) inventorySourceFiles.set(id, record.sourceFile)
+    }
+  }
+  if (sourceFileById instanceof Map) {
+    for (const [id, sourceFile] of sourceFileById) inventorySourceFiles.set(id, sourceFile)
+  } else if (sourceFileById && typeof sourceFileById === 'object') {
+    for (const [id, sourceFile] of Object.entries(sourceFileById)) inventorySourceFiles.set(id, sourceFile)
+  }
+  const provenanceResult = buildPanelProvenance({
+    panels,
+    templateIds: inventoryTemplateIds,
+    dashboardIds: allPanelIds.filter((id) => !templates.has(id)),
+    fragmentIds: inventoryFragmentIds,
+    sourceFileById: inventorySourceFiles,
+    probeResults,
+  })
+  panels = provenanceResult.panels
+
   const counts = { A: 0, B: 0, C: 0, D: 0 }
   const executionCounts = { render: 0, compute: 0, none: 0 }
   
@@ -257,27 +296,190 @@ export function buildPanelCatalog({
     wired: panels.filter(panel => panel.execution === 'render'),
     computeWired: panels.filter(panel => panel.execution === 'compute'),
     panels,
+    reconciliation: provenanceResult.reconciliation,
+    misclassified: provenanceResult.misclassified,
   }
 }
 
-function recountPanelCatalog(catalog) {
-  catalog.executionCounts = { render: 0, compute: 0, none: 0 }
+// r71 (GPT): request-level shallow clone + serialized response cache.
+// Adaptation: actual catalog shape has executable as a number and
+// capability {status,reason,module,entry}; signature covers those fields.
+const panelCatalogIdentity = new WeakMap()
+const serializedPanelCatalogCache = new Map()
+const SERIALIZED_PANEL_CATALOG_CACHE_LIMIT = 8
+const serializedPanelCatalogBufferCache = new Map()
+const SERIALIZED_PANEL_CATALOG_BUFFER_CACHE_LIMIT = 8
 
-  for (const panel of catalog.panels) {
-    catalog.executionCounts[panel.execution || 'none'] += 1
+function rememberSerializedPanelCatalogBuffer(body) {
+  let buffer = serializedPanelCatalogBufferCache.get(body)
+  if (buffer) {
+    serializedPanelCatalogBufferCache.delete(body)
+    serializedPanelCatalogBufferCache.set(body, buffer)
+    return buffer
+  }
+  buffer = Buffer.from(body, 'utf8')
+  serializedPanelCatalogBufferCache.set(body, buffer)
+  while (serializedPanelCatalogBufferCache.size > SERIALIZED_PANEL_CATALOG_BUFFER_CACHE_LIMIT) {
+    serializedPanelCatalogBufferCache.delete(serializedPanelCatalogBufferCache.keys().next().value)
+  }
+  return buffer
+}
+
+// r76 (GPT): compute-only clone; saved panels copy-on-write in
+// attachPanelCatalogSavedValues(). Adaptation: clone clears savedValues
+// (r75 behaviour) so a polluted source can never leak into a request.
+function clonePanelForRequest(panel) {
+  return {
+    ...panel,
+    capability: panel.capability
+      ? { ...panel.capability }
+      : panel.capability,
+    savedValues: undefined,
+  }
+}
+
+function clonePanelCatalogForRequest(source, identity) {
+  const panels = source.panels.map(panel => (
+    panel.candidateExecution === 'compute'
+      ? clonePanelForRequest(panel)
+      : panel
+  ))
+  const catalog = {
+    ...source,
+    counts: { ...source.counts },
+    executionCounts: { ...source.executionCounts },
+    panels,
+    savedValues: undefined,
+    savedValuesRevision: undefined,
+    capabilityRevision: undefined,
+    wired: [],
+    computeWired: [],
+    staticFingerprint: identity,
+  }
+  recountPanelCatalog(catalog)
+  panelCatalogIdentity.set(catalog, identity)
+  return catalog
+}
+
+export function attachPanelCatalogSavedValues(catalog, savedPanels) {
+  if (!catalog || !Array.isArray(catalog.panels)) {
+    throw new TypeError('Invalid panel catalog')
   }
 
-  catalog.executable =
-    catalog.executionCounts.render + catalog.executionCounts.compute
+  const values = savedPanels && typeof savedPanels === 'object'
+    ? savedPanels
+    : {}
 
-  catalog.wired = catalog.panels.filter(
-    panel => panel.execution === 'render',
-  )
+  const indexById = new Map()
 
-  catalog.computeWired = catalog.panels.filter(
-    panel => panel.execution === 'compute',
-  )
+  for (let i = 0; i < catalog.panels.length; i++) {
+    indexById.set(catalog.panels[i].panelId, i)
+  }
 
+  let changed = false
+
+  for (const [panelId, index] of indexById) {
+    const current = catalog.panels[index]
+    const hasIncomingValue = Object.prototype.hasOwnProperty.call(values, panelId)
+    const hasCurrentValue = Object.prototype.hasOwnProperty.call(current, 'savedValues') && current.savedValues !== undefined
+    if (!hasIncomingValue && !hasCurrentValue) continue
+    let panel = current
+    if (panel.candidateExecution !== 'compute') {
+      panel = clonePanelForRequest(panel)
+      catalog.panels[index] = panel
+    }
+    if (hasIncomingValue) panel.savedValues = values[panelId]
+    else delete panel.savedValues
+    changed = true
+  }
+
+  catalog.savedValues = values
+  catalog.savedValuesRevision = panelCatalogValueRevision(values)
+
+  if (changed) {
+    // wired / computeWired 必须指向更新后的 panels 对象。
+    recountPanelCatalog(catalog)
+  }
+
+  return catalog
+}
+
+function panelCatalogResponseSignature(catalog) {
+  return JSON.stringify({
+    staticFingerprint: catalog.staticFingerprint || null,
+    capabilityRevision: catalog.capabilityRevision || null,
+    savedValuesRevision: catalog.savedValuesRevision || panelCatalogValueRevision(catalog.savedValues),
+    counts: catalog.counts,
+    executionCounts: catalog.executionCounts,
+    executable: catalog.executable,
+    wired: (catalog.wired || []).map(panel => panel.panelId),
+    computeWired: (catalog.computeWired || []).map(panel => panel.panelId),
+  })
+}
+
+export function serializePanelCatalogResponse(catalog) {
+  const identity = panelCatalogIdentity.get(catalog) || catalog.staticFingerprint
+  if (!identity) return JSON.stringify(catalog)
+  if (!catalog.capabilityRevision) {
+    catalog.capabilityRevision = computePanelCapabilityRevision(catalog)
+  }
+  const key = `${identity}:${panelCatalogResponseSignature(catalog)}`
+  const cached = serializedPanelCatalogCache.get(key)
+  if (cached !== undefined) {
+    serializedPanelCatalogCache.delete(key)
+    serializedPanelCatalogCache.set(key, cached)
+    return cached
+  }
+  const body = JSON.stringify(catalog)
+  serializedPanelCatalogCache.set(key, body)
+  while (serializedPanelCatalogCache.size > SERIALIZED_PANEL_CATALOG_CACHE_LIMIT) {
+    serializedPanelCatalogCache.delete(serializedPanelCatalogCache.keys().next().value)
+  }
+  return body
+}
+
+export function serializePanelCatalogResponseBuffer(catalog) {
+  return rememberSerializedPanelCatalogBuffer(serializePanelCatalogResponse(catalog))
+}
+
+export function computePanelCapabilityRevision(catalog) {
+  const hash = createHash('sha256')
+  for (const panel of catalog?.panels || []) {
+    if (panel.candidateExecution !== 'compute') continue
+    hash.update(JSON.stringify([
+      panel.panelId, panel.execution || null, panel.backend || null,
+      panel.operation || null, panel.module || null, panel.entry || null,
+      panel.capability?.status || null, panel.capability?.reason || null,
+      panel.capability?.module || null, panel.capability?.entry || null,
+      panel.capability?.error || null,
+    ]))
+    hash.update('\n')
+  }
+  return hash.digest('hex')
+}
+
+export function panelCatalogValueRevision(value) {
+  return createHash('sha256').update(JSON.stringify(value ?? null)).digest('hex')
+}
+
+export function recountPanelCatalog(catalog) {
+  catalog.counts = { A: 0, B: 0, C: 0, D: 0 }
+  catalog.executionCounts = { render: 0, compute: 0, none: 0 }
+  for (const panel of catalog.panels) {
+    if (Object.prototype.hasOwnProperty.call(catalog.counts, panel.class)) {
+      catalog.counts[panel.class] += 1
+    }
+    const execution = panel.execution || 'none'
+    if (!Object.prototype.hasOwnProperty.call(catalog.executionCounts, execution)) {
+      throw new Error(`Unknown panel execution type: ${execution}`)
+    }
+    catalog.executionCounts[execution] += 1
+  }
+  catalog.total = catalog.panels.length
+  catalog.executable = catalog.executionCounts.render + catalog.executionCounts.compute
+  catalog.wired = catalog.panels.filter(panel => panel.execution === 'render')
+  catalog.computeWired = catalog.panels.filter(panel => panel.execution === 'compute')
+  catalog.capabilityRevision = computePanelCapabilityRevision(catalog)
   return catalog
 }
 
@@ -332,8 +534,6 @@ export async function resolvePanelCatalogCapabilities(
   let nextIndex = 0
   let finished = false
 
-  const pendingResults = new Map()
-
   const markUnavailable = (panel, reason, error = null) => {
     panel.execution = null
     panel.backend = null
@@ -373,6 +573,8 @@ export async function resolvePanelCatalogCapabilities(
     ])
 
     clearTimeout(timer)
+
+    if (finished) return
 
     if (outcome.kind === 'timeout') {
       // Do not release the worker slot while import/describe is still live.
@@ -425,70 +627,40 @@ export async function resolvePanelCatalogCapabilities(
     }
   }
 
-  const workers = Array.from(
-    { length: Math.min(workerCount, candidates.length) },
-    async () => {
-      while (!finished) {
-        const index = nextIndex++
-        if (index >= candidates.length) return
-
-        const panel = candidates[index]
-        const result = resolveOne(panel)
-
-        pendingResults.set(panel.panelId, result)
-
-        // The worker only advances after resolveOne's underlying describe
-        // settles, including when its public per-item timeout has fired.
-        await result
-      }
-    },
-  )
+  const worker = async () => {
+    while (!finished) {
+      const index = nextIndex++
+      if (index >= candidates.length) return
+      await resolveOne(candidates[index])
+    }
+  }
 
   let globalTimer
-
-  const allResults = Promise.all(
-    candidates.map(panel => {
-      // ResolveOne promises are assigned by workers. Wait until the panel is
-      // either assigned or the global budget expires.
-      return new Promise(resolve => {
-        const poll = () => {
-          const result = pendingResults.get(panel.panelId)
-          if (result) {
-            result.then(resolve)
-            return
-          }
-          if (finished) {
-            resolve()
-            return
-          }
-          setTimeout(poll, 1)
-        }
-        poll()
-      })
-    }),
+  const workersPromise = Promise.all(
+    Array.from({ length: Math.min(workerCount, candidates.length) }, () => worker()),
   )
-
-  await Promise.race([
-    allResults,
+  const outcome = await Promise.race([
+    workersPromise.then(() => 'completed'),
     new Promise(resolve => {
-      globalTimer = setTimeout(resolve, totalTimeoutMs)
+      // Not unref'd: if every worker is stuck on a handle-less promise,
+      // this timer is the only thing that can settle the route budget.
+      globalTimer = setTimeout(() => resolve('total-timeout'), totalTimeoutMs)
     }),
   ])
-
   clearTimeout(globalTimer)
   finished = true
 
   // Anything not completed by the route deadline must be terminal in the
-  // response. This includes work still queued behind stuck imports.
+  // response; late describe results must not mutate it (finished guard).
   for (const panel of candidates) {
     if (panel.capability?.status === 'pending') {
-      markUnavailable(panel, 'describe-timeout')
+      markUnavailable(panel, outcome === 'total-timeout' ? 'total-timeout' : 'describe-incomplete')
     }
   }
 
   // Worker promises are intentionally not awaited here: an import may never
   // settle, and waiting would defeat route-level timeout isolation.
-  void Promise.allSettled(workers)
+  void Promise.allSettled([workersPromise])
 
   return recountPanelCatalog(catalog)
 }
@@ -527,6 +699,19 @@ function directoryFingerprint(directory, extension = '.js') {
   return createHash('sha256').update(rows.join('\n')).digest('hex')
 }
 
+function directoryNamesFingerprint(directory, extension = '.js') {
+  let names = []
+  try {
+    names = fs.readdirSync(directory).filter(name => name.endsWith(extension)).sort()
+  } catch { return 'missing' }
+  let directoryStat = 'unknown'
+  try {
+    const stat = fs.statSync(directory, { bigint: true })
+    directoryStat = [String(stat.dev), String(stat.ino), String(stat.mtimeNs ?? stat.mtimeMs)].join(':')
+  } catch { return 'missing' }
+  return createHash('sha256').update(directoryStat).update('\0').update(names.join('\0')).digest('hex')
+}
+
 function fileSetFingerprint(filePaths) {
   const rows = [...filePaths].sort().map(filePath => (
     `${filePath}:${statFingerprint(filePath)}`
@@ -536,13 +721,19 @@ function fileSetFingerprint(filePaths) {
 }
 
 function catalogInputFingerprint({
-  dashboardPath,
+  dashboardHtml,
   uiDir,
   libDir,
 }) {
-  const dashboard = statFingerprint(dashboardPath)
+  const dashboard = createHash('sha256')
+    .update(String(dashboardHtml))
+    .digest('hex')
   const shards = directoryFingerprint(uiDir, '.js')
-  const libs = directoryFingerprint(libDir, '.js')
+  // r74: lib classification depends on filenames only; per-file stat of
+  // 700+ modules per hot request is waste. Module content changes are
+  // caught by registry module fingerprint. UI shards keep stat checks
+  // (few files, content matters for templates).
+  const libs = directoryNamesFingerprint(libDir, '.js')
 
   return createHash('sha256')
     .update([dashboard, shards, libs].join('\n'))
@@ -582,37 +773,48 @@ function readCandidateLibSources(catalog, libDir) {
  * resolve against its current adapter before sending the route response.
  */
 export async function getStaticPanelCatalog({
-  dashboardPath,
   uiDir,
   libDir,
   loadDashboardHtml,
   loadTemplates,
+  loadInventory,
 }) {
   if (
-    typeof dashboardPath !== 'string' ||
     typeof uiDir !== 'string' ||
     typeof libDir !== 'string' ||
     typeof loadDashboardHtml !== 'function' ||
     typeof loadTemplates !== 'function'
   ) {
-    throw new TypeError('getStaticPanelCatalog requires paths and loaders')
+    throw new TypeError(
+      'getStaticPanelCatalog requires uiDir, libDir and loaders',
+    )
+  }
+
+  // Read the exact HTML content that the route will use.
+  // The caller owns resource resolution; this helper does not assume a path.
+  const dashboardHtml = await loadDashboardHtml()
+
+  if (typeof dashboardHtml !== 'string') {
+    throw new TypeError('loadDashboardHtml must return a string')
   }
 
   const fingerprint = catalogInputFingerprint({
-    dashboardPath,
+    dashboardHtml,
     uiDir,
     libDir,
   })
 
-  const cacheKey = `${dashboardPath}\n${uiDir}\n${libDir}`
+  const cacheKey = `${uiDir}\n${libDir}`
   const cached = panelCatalogStaticCache.get(cacheKey)
 
   if (cached?.fingerprint === fingerprint) {
-    return structuredClone(cached.catalog)
+    return clonePanelCatalogForRequest(cached.catalog, cached.fingerprint)
   }
 
-  const dashboardHtml = loadDashboardHtml()
-  const panelTemplates = await loadTemplates()
+  const inventory = typeof loadInventory === 'function' ? await loadInventory() : null
+  const panelTemplates = inventory
+    ? new Map([...inventory.templates].map(([id, record]) => [id, record.template]))
+    : await loadTemplates()
   const libFileNames = fs.readdirSync(libDir)
     .filter(name => name.endsWith('.js'))
 
@@ -622,6 +824,7 @@ export async function getStaticPanelCatalog({
     dashboardHtml,
     panelTemplates,
     libFileNames,
+    inventory,
   })
 
   const libSources = readCandidateLibSources(preliminary, libDir)
@@ -631,18 +834,21 @@ export async function getStaticPanelCatalog({
     panelTemplates,
     libFileNames,
     libSources,
+    inventory,
   })
 
   // Avoid storing mutable objects that route handlers can enrich.
+  catalog.staticFingerprint = fingerprint
   panelCatalogStaticCache.set(cacheKey, {
     fingerprint,
-    catalog: structuredClone(catalog),
+    catalog,
   })
 
-  return structuredClone(catalog)
+  return clonePanelCatalogForRequest(catalog, fingerprint)
 }
 
 /** Test-only cache reset; not exposed as a route or production tool. */
 export function clearPanelCatalogStaticCacheForTests() {
   panelCatalogStaticCache.clear()
+  serializedPanelCatalogCache.clear()
 }

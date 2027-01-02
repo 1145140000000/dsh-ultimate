@@ -30,6 +30,50 @@ export function createPanelExecutionAdapter({ effectcraftJobs, computeExecutor, 
   if (!formValues && dataRoot) formValues = createPanelFormValuesStore({ valuesPath: formValuesPathForDataRoot(dataRoot) })
   const compute = computeExecutor || createPanelComputeExecutor()
   const computeJobs = new Map()
+  // r73 (GPT): bounded compute execution pool. Timeout does not release
+  // the slot while the underlying computation still runs.
+  const COMPUTE_MAX_CONCURRENCY = 4
+  const COMPUTE_MAX_QUEUE = 64
+  const COMPUTE_TIMEOUT_MS = 15000
+  let computeActive = 0
+  const computeQueue = []
+  function pumpComputeQueue() {
+    while (computeActive < COMPUTE_MAX_CONCURRENCY && computeQueue.length) {
+      const item = computeQueue.shift()
+      if (!item || item.cancelled) continue
+      computeActive++
+      Promise.resolve().then(item.run).then(item.resolve, item.reject).finally(() => {
+        computeActive--
+        pumpComputeQueue()
+      })
+    }
+  }
+  function enqueueCompute(run) {
+    if (computeActive >= COMPUTE_MAX_CONCURRENCY && computeQueue.length >= COMPUTE_MAX_QUEUE) {
+      return { promise: Promise.resolve({ ok: false, error: 'compute-queue-full' }), cancel() {} }
+    }
+    let item
+    const promise = new Promise((resolve, reject) => {
+      item = { run, resolve, reject, cancelled: false }
+      computeQueue.push(item)
+      pumpComputeQueue()
+    })
+    return {
+      promise,
+      cancel() {
+        if (!item || item.cancelled) return
+        if (computeQueue.includes(item)) {
+          item.cancelled = true
+          item.resolve({ ok: false, error: 'compute-queue-cancelled' })
+        }
+      },
+    }
+  }
+  function withComputeTimeout(promise, timeoutMs, onTimeout) {
+    let timer
+    const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(onTimeout()), timeoutMs) })
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+  }
   // Round 111: first-frame bytes cache for batch prewarm. The
   // distribution gate still rescans on every thumbnail() call --
   // the cache only avoids re-reading bytes after the gate passes,
@@ -100,13 +144,12 @@ export function createPanelExecutionAdapter({ effectcraftJobs, computeExecutor, 
   async function executeCompute({ panelId, parameters = {} } = {}) {
     const job = {
       jobId: `pc-${randomUUID().slice(0, 8)}`, panelId: panelId || null,
-      backend: 'panel-compute', operation: 'compute', state: 'RUNNING',
+      backend: 'panel-compute', operation: 'compute', state: 'QUEUED',
       parameters, result: null, error: null, entry: null, module: null,
-      createdAt: Date.now(), startedAt: Date.now(), finishedAt: null,
+      createdAt: Date.now(), startedAt: null, finishedAt: null,
     }
     computeJobs.set(job.jobId, job)
     recordCompute(job)
-    // Round 79: coerce form values against the panel schema (FIELD_BANDS).
     let coerced = parameters
     if (panelId && typeof compute.form === 'function') {
       const form = compute.form(panelId)
@@ -114,7 +157,33 @@ export function createPanelExecutionAdapter({ effectcraftJobs, computeExecutor, 
     }
     job.parameters = coerced
     if (panelId && formValues) formValues.set(panelId, coerced)
-    const r = await compute.execute(panelId, coerced)
+    const queued = enqueueCompute(async () => {
+      if (job.state !== 'QUEUED') return { ok: false, error: 'compute-job-no-longer-active' }
+      job.state = 'RUNNING'
+      job.startedAt = Date.now()
+      recordCompute(job)
+      return compute.execute(panelId, coerced)
+    })
+    const r = await withComputeTimeout(queued.promise, COMPUTE_TIMEOUT_MS, () => {
+      queued.cancel()
+      if (job.state === 'QUEUED' || job.state === 'RUNNING') {
+        job.state = 'FAILED'
+        job.error = job.startedAt
+          ? `compute-timeout: exceeded ${COMPUTE_TIMEOUT_MS}ms`
+          : `compute-queue-timeout: exceeded ${COMPUTE_TIMEOUT_MS}ms`
+        job.finishedAt = Date.now()
+        recordCompute(job)
+      }
+      return { ok: false, error: job.error, timeout: true }
+    })
+    if (job.state === 'FAILED' && job.error?.includes('timeout')) {
+      return {
+        ok: false, jobId: job.jobId, state: job.state, panelId: job.panelId,
+        backend: 'panel-compute', operation: 'compute', module: job.module,
+        entry: job.entry, error: job.error, timeout: true,
+        statusUrl: `/api/studio/render-jobs/${job.jobId}`,
+      }
+    }
     job.entry = r.entry || null
     job.module = r.module || null
     job.finishedAt = Date.now()
@@ -149,6 +218,10 @@ export function createPanelExecutionAdapter({ effectcraftJobs, computeExecutor, 
   }
 
   const adapter = {
+    getCapabilityRevision(panelIds = []) {
+      if (typeof compute.getCapabilityRevision !== 'function') return null
+      return compute.getCapabilityRevision(panelIds)
+    },
     capabilities() {
       return {
         ok: true,
@@ -201,6 +274,23 @@ export function createPanelExecutionAdapter({ effectcraftJobs, computeExecutor, 
       }
     
       return compute.describe(panelId)
+    },
+    /**
+     * Static catalog probe.
+     *
+     * This is deliberately separate from provenance classification.
+     * It describes the adapter's current execution capability without
+     * submitting work, creating jobs, or persisting form values.
+     */
+    async probePanel(panelId) {
+      if (typeof panelId !== 'string' || !panelId) {
+        return {
+          ok: false,
+          panelId: panelId ?? null,
+          error: 'invalid-panel-id',
+        }
+      }
+      return adapter.describePanel(panelId)
     },
     /** Round 79: schema-driven form model for a panel. */
     form(panelId, parameters = []) {

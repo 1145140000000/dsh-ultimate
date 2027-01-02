@@ -22019,8 +22019,8 @@
     },
     {
       "path": "lib/webui-server.js",
-      "sha256": "a6fef7ef792b99f0adab4e3e09bf8bec694f24b66fc63e8386a8054b647a11b5",
-      "bytes": 136215,
+      "sha256": "73c4140bc8566a6229664c8aa7d6860f4d498080356c2bdc6de7a6df50e107cf",
+      "bytes": 336,
       "executable": false
     },
     {
@@ -23068,5 +23068,5 @@
       "executable": false
     }
   ],
-  "digest": "e17c47f50f69f7f358e8e9a06adbc8d5acbc81cf51ef42aaf741181954b749ba"
+  "digest": "d92dabc41d01e25b601e6e2a91b66d4e71b99842a03a6b357d67befdd853cdf6"
 }

@@ -1,4 +1,5 @@
 import { clampValue } from './core/spec-engine.js'
+import { preflightTranscodeExportSpec } from './export-spec-preflight.js'
 import { spawn } from 'node:child_process'
 import { randomUUID, createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -772,33 +773,31 @@ export function createMediaToolkit({ runProcess = runMediaProcess } = {}) {
   }
 
   async function transcodeVideo(inputPath, outputPath, { allowedRoots, ffprobePath = 'ffprobe', ffmpegPath = 'ffmpeg', profile = 'mp4-h264', crf, preset = 'medium', maxWidth = 1920, maxHeight = 1080, audioBitrate = '192k', overwrite = false, timeoutMs = 60 * 60 * 1000, signal } = {}) {
-    const profiles = {
-      'mp4-h264': { extension: '.mp4', codec: ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', '-c:a', 'aac'] },
-      'mp4-h265': { extension: '.mp4', codec: ['-c:v', 'libx265', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', '-c:a', 'aac'] },
-      'webm-vp9': { extension: '.webm', codec: ['-c:v', 'libvpx-vp9', '-b:v', '0', '-c:a', 'libopus'] },
+    const preflight = preflightTranscodeExportSpec({ profile, crf, preset, maxWidth, maxHeight, audioBitrate })
+    if (!preflight.valid) {
+      const error = new Error(preflight.errors.map(item => item.message).join('; '))
+      error.name = 'ExportSpecValidationError'
+      error.preflight = preflight
+      throw error
     }
-    const selected = profiles[profile]
-    if (!selected) throw new Error(`unsupported transcode profile: ${profile}`)
-    const quality = Math.floor(numberOption(crf, profile === 'webm-vp9' ? 32 : 20, 0, 51, 'crf'))
-    if (!['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow'].includes(preset)) throw new Error('unsupported encoder preset')
-    if (typeof audioBitrate !== 'string' || !/^([6-9]\d|[1-3]\d\d)k$/.test(audioBitrate)) throw new Error('audioBitrate must be a safe bitrate such as 128k or 192k')
-    const width = Math.floor(numberOption(maxWidth, 1920, 64, 7680, 'maxWidth'))
-    const height = Math.floor(numberOption(maxHeight, 1080, 64, 4320, 'maxHeight'))
+    const normalized = preflight.normalizedSpec
+    const quality = normalized.crf
+    const width = normalized.maxWidth
+    const height = normalized.maxHeight
     const roots = await canonicalRoots(allowedRoots)
     const { file } = await resolveInput(inputPath, roots, VIDEO_EXT)
-    const output = await resolveOutput(outputPath, roots, new Set([selected.extension]), { overwrite })
+    const output = await resolveOutput(outputPath, roots, new Set([normalized.extension]), { overwrite })
     if (file === output) throw new Error('transcode output must not replace its source media')
     const temporaryPath = temporarySiblingPath(output)
     try {
-      const args = ['-hide_banner', '-nostdin', '-y', '-i', file, '-map', '0:v:0', '-map', '0:a?', '-vf', `scale='min(${width},iw)':'min(${height},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`, ...selected.codec, '-crf', String(quality)]
-      if (profile !== 'webm-vp9') args.push('-preset', preset, '-b:a', audioBitrate)
+      const args = ['-hide_banner', '-nostdin', '-y', '-i', file, '-map', '0:v:0', '-map', '0:a?', '-vf', `scale='min(${width},iw)':'min(${height},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`, ...preflight.encoderArgsPreview]
       args.push(temporaryPath)
       await runProcess(ffmpegPath, args, { timeoutMs, signal })
       const verified = await probe(temporaryPath, { allowedRoots, ffprobePath, timeoutMs, signal })
       if (!verified.video || !verified.durationSec) throw new Error('transcoded output failed ffprobe verification')
       await publishTemporaryOutput(temporaryPath, output, overwrite)
       const receipt = await outputReceipt(output)
-      return { ...receipt, source: file, profile, crf: quality, media: verified }
+      return { ...receipt, source: file, profile: normalized.profile, crf: quality, media: verified }
     } finally { await unlink(temporaryPath).catch(() => {}) }
   }
 
