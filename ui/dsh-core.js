@@ -15,7 +15,26 @@
     }
   }
 
-  /* --- Core module #3 (6464 B) --- */
+  /* AE42: unified timeout wrapper for all 57 dsh-core.js fetch() calls */
+  function __dshCoreFetchWithTimeout(url, init, timeoutMs) {
+    var ms = (typeof timeoutMs === 'number' && timeoutMs > 0) ? timeoutMs : 10000;
+    var opts = Object.assign({}, init || {});
+    if (opts.signal || typeof AbortController !== 'function') {
+      return Promise.resolve(fetch(url, opts));
+    }
+    var ctrl = new AbortController();
+    opts.signal = ctrl.signal;
+    var tid = setTimeout(function () { try { ctrl.abort(); } catch (_ae42e) {} }, ms);
+    try {
+      return Promise.resolve(fetch(url, opts)).finally(function () { clearTimeout(tid); });
+    } catch (syncErr) {
+      clearTimeout(tid);
+      return Promise.reject(syncErr);
+    }
+  }
+  if (typeof window !== 'undefined') window.__dshCoreFetchWithTimeout = __dshCoreFetchWithTimeout;
+
+    /* --- Core module #3 (6464 B) --- */
   __dshRun(3, function () {
 
 (() => {
@@ -33,7 +52,7 @@
     if (isMut && !headers['x-dsh-csrf-token'] && window.__DSH_CSRF_TOKEN__) {
       headers['x-dsh-csrf-token'] = window.__DSH_CSRF_TOKEN__;
     }
-    const r = await fetch(url, { ...(opts || {}), headers });
+    const r = await __dshCoreFetchWithTimeout(url, { ...(opts || {}), headers });
     if (!r.ok) {
       let msg = 'HTTP ' + r.status;
       try { const j = await r.json(); if (j && j.error) msg = j.error; } catch {}
@@ -122,27 +141,56 @@
   };
   let sseOpened = false;
   if (window.DSHDashboardBridge) {
-    if (window.__dshLogPollTimer) clearInterval(window.__dshLogPollTimer);
-    window.__dshLogPollTimer = setInterval(async () => {
+    const _pollToolLogs = async () => {
       try {
         const res = await apiFetch('/api/studio/tool-logs?limit=30');
         if (res?.logs) renderToolLogRows(res.logs);
       } catch {}
-    }, 3000);
-    window.addEventListener('beforeunload', () => {
+    };
+    const _stopLogPoll = () => {
       if (window.__dshLogPollTimer) { clearInterval(window.__dshLogPollTimer); window.__dshLogPollTimer = null; }
-    }, { once: true });
+    };
+    const _startLogPoll = () => {
+      if (window.__dshLogPollTimer || document.hidden) return;
+      window.__dshLogPollTimer = setInterval(_pollToolLogs, 3000);
+    };
+    _stopLogPoll();
+    _startLogPoll();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { _stopLogPoll(); }
+      else { _pollToolLogs(); _startLogPoll(); }
+    });
+    window.addEventListener('pagehide', _stopLogPoll);
   } else if (typeof EventSource === 'function') {
-    try {
-      const es = new EventSource('/api/studio/logs-stream');
-      es.onmessage = (ev) => {
-        try {
-          const payload = JSON.parse(ev.data);
-          if (payload?.logs) { sseOpened = true; renderToolLogRows(payload.logs); }
-        } catch {}
-      };
-      es.onerror = () => { try { es.close(); } catch {} };
-    } catch {}
+    let _logEs = null;
+    const _closeLogStream = () => {
+      if (_logEs) {
+        try { _logEs.close(); } catch {}
+        _logEs = null;
+      }
+    };
+    const _openLogStream = () => {
+      if (_logEs || document.hidden) return;
+      try {
+        const es = new EventSource('/api/studio/logs-stream');
+        _logEs = es;
+        es.onmessage = (ev) => {
+          try {
+            const payload = JSON.parse(ev.data);
+            if (payload?.logs) { sseOpened = true; renderToolLogRows(payload.logs); }
+          } catch {}
+        };
+        es.onerror = () => { _closeLogStream(); };
+      } catch {
+        _closeLogStream();
+      }
+    };
+    _openLogStream();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) _closeLogStream();
+      else _openLogStream();
+    });
+    window.addEventListener('pagehide', _closeLogStream);
   }
   setTimeout(loadUnifiedCenter, 450);
 })();
@@ -8539,7 +8587,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
   }
   function saveValues(panelId, panel) {
     /* Round 80: persist form values per panel (debounced by caller). */
-    fetch('/api/studio/render-jobs', {
+    __dshCoreFetchWithTimeout('/api/studio/render-jobs', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action: 'form-values', op: 'set', panelId: panelId, values: collectParameters(panel) })
     }).catch(function () { /* persistence best-effort */ });
@@ -8572,7 +8620,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     resetBtn.textContent = '重置表单';
     resetBtn.style.cssText = 'background:var(--surface2,#f7f7f7);color:var(--ink,#181818);border:1px solid var(--line,#d4d4d4);border-radius:8px;padding:6px 14px;cursor:pointer;font:inherit';
     resetBtn.addEventListener('click', function () {
-      fetch('/api/studio/render-jobs', {
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'form-values', op: 'clear', panelId: panelId })
       }).catch(function () {});
@@ -8632,7 +8680,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     btn.addEventListener('click', function () {
       btn.disabled = true;
       out.textContent = '计算中…';
-      fetch('/api/studio/render-jobs', {
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ panelId: panelId, operation: 'compute', parameters: collectParameters(panel) })
@@ -8754,7 +8802,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     var pollTimer = null;
     function stopPolling() { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } renderBtn.disabled = false; cancelBtn.style.display = 'none'; }
     function pollJob(jobId, attempts) {
-      fetch('/api/studio/render-jobs/' + encodeURIComponent(jobId)).then(function (r) { return r.json(); }).then(function (r) {
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs/' + encodeURIComponent(jobId)).then(function (r) { return r.json(); }).then(function (r) {
         if (!r || !r.ok) { status.textContent = '状态查询失败：' + ((r && r.error) || 'unknown'); stopPolling(); return; }
         var pct = r.progress && r.progress.percent != null ? ' ' + Math.round(r.progress.percent) + '%' : '';
         status.textContent = '渲染 ' + r.state + pct;
@@ -8765,7 +8813,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
           openLink.href = '/api/studio/render-jobs/' + encodeURIComponent(jobId) + '/open';
           downloadLink.style.display = '';
           openLink.style.display = '';
-          fetch('/api/studio/render-jobs', {
+          __dshCoreFetchWithTimeout('/api/studio/render-jobs', {
             method: 'POST', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ action: 'thumbnail', jobId: jobId })
           }).then(function (x) { return x.json(); }).then(function (x) {
@@ -8785,7 +8833,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     renderBtn.addEventListener('click', function () {
       renderBtn.disabled = true;
       status.textContent = '提交渲染…';
-      fetch('/api/studio/render-jobs', {
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ panelId: panelId, operation: 'render', parameters: collectParameters(panel) })
       }).then(function (r) { return r.json(); }).then(function (r) {
@@ -8794,7 +8842,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
           window.__dshLastRenderJobId = r.jobId;
           cancelBtn.style.display = '';
           cancelBtn.onclick = function () {
-            fetch('/api/studio/render-jobs', {
+            __dshCoreFetchWithTimeout('/api/studio/render-jobs', {
               method: 'POST', headers: { 'content-type': 'application/json' },
               body: JSON.stringify({ action: 'cancel', jobId: r.jobId })
             }).catch(function () {});
@@ -8810,7 +8858,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       /* Round 79: real first frame when a render job finished, else SVG. */
       var jobId = panel.getAttribute('data-render-job-id') || window.__dshLastRenderJobId;
       var showSvg = function () {
-        fetch('/api/studio/render-jobs', {
+        __dshCoreFetchWithTimeout('/api/studio/render-jobs', {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ action: 'preview', panelId: panelId, parameters: collectParameters(panel) })
         }).then(function (r) { return r.json(); }).then(function (r) {
@@ -8821,7 +8869,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
         }).catch(function () { /* preview unavailable: leave hidden */ });
       };
       if (!jobId) { showSvg(); return; }
-      fetch('/api/studio/render-jobs', {
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'thumbnail', jobId: jobId })
       }).then(function (r) { return r.json(); }).then(function (r) {
@@ -8866,7 +8914,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     clearBtn.style.cssText = refresh.style.cssText;
     clearBtn.addEventListener('click', function () {
       clearBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'clear-history' }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'clear-history' }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           note.textContent = r && r.ok ? ('已清理 ' + r.removed + ' 条') : ('清理失败：' + ((r && r.error) || 'unknown'));
           clearBtn.disabled = false; load();
@@ -8882,7 +8930,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       list.querySelectorAll('input[data-render-history-check]:checked').forEach(function (c) { ids.push(c.getAttribute('data-render-history-check')); });
       if (!ids.length) { note.textContent = '未勾选任何条目'; return; }
       batchBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'delete-history-many', jobIds: ids }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'delete-history-many', jobIds: ids }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           note.textContent = r && r.ok ? ('已批量删除 ' + r.removed + ' 条' + (r.skipped && r.skipped.length ? '，跳过 ' + r.skipped.length + ' 条' : '')) : ('批量删除失败：' + ((r && r.error) || 'unknown'));
           batchBtn.disabled = false; load();
@@ -8924,7 +8972,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       if (stateSel.value) body.state = stateSel.value;
       if (!body.query && !body.state) { note.textContent = '先输入搜索或选状态，再按筛选删除'; return; }
       deleteFilteredBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
         .then(function (r) { return r.json(); }).then(function (r) {
           note.textContent = r && r.ok ? ('已按筛选删除 ' + r.removed + ' 条' + (r.skippedNonTerminal ? '，跳过未完成 ' + r.skippedNonTerminal + ' 条' : '')) : ('按筛选删除失败：' + ((r && r.error) || 'unknown'));
           deleteFilteredBtn.disabled = false; load();
@@ -8940,7 +8988,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       if (ids.length) body.jobIds = ids;
       else { if (search.value) body.query = search.value; if (stateSel.value) body.state = stateSel.value; }
       exportBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (r && r.ok) { downloadJson(r.fileName || 'render-history-export.json', r.json); note.textContent = '已导出 ' + r.count + ' 条'; }
           else note.textContent = '导出失败：' + ((r && r.error) || 'unknown');
@@ -8965,12 +9013,12 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
         var payload;
         try { payload = JSON.parse(text); } catch (e) { note.textContent = '导入失败：不是有效 JSON'; importBtn.disabled = false; return; }
         /* Round 87: dry-run preview first, confirm, then import (server backs up current history first). */
-        return fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-import-preview', payload: payload }) })
+        return __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-import-preview', payload: payload }) })
           .then(function (r) { return r.json(); }).then(function (pv) {
             if (!pv || !pv.ok) { note.textContent = '导入预览失败：' + ((pv && pv.error) || 'unknown'); importBtn.disabled = false; importFile.value = ''; return null; }
             var msg = '导入预览：将导入 ' + pv.wouldImport + ' 条，更新 ' + pv.wouldUpdate + ' 条，跳过 ' + pv.skippedCount + ' 条' + (pv.convertedInterrupted ? '（' + pv.convertedInterrupted + ' 条非终态将转为已中断）' : '') + '。导入前会自动备份当前历史，确认导入？';
             if (!window.confirm(msg)) { note.textContent = '已取消导入（预览：将导入 ' + pv.wouldImport + ' 条，更新 ' + pv.wouldUpdate + ' 条，跳过 ' + pv.skippedCount + ' 条）'; importBtn.disabled = false; importFile.value = ''; return null; }
-            return fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-import', payload: payload }) })
+            return __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-import', payload: payload }) })
               .then(function (r) { return r.json(); }).then(function (r) {
                 note.textContent = r && r.ok ? ('已导入 ' + r.imported + ' 条，更新 ' + r.updated + ' 条，跳过 ' + r.skippedCount + ' 条' + (r.backup ? '（导入前备份 ' + r.backup.backupFileName + '）' : '')) : ('导入失败：' + ((r && r.error) || 'unknown'));
                 importBtn.disabled = false; importFile.value = ''; load();
@@ -8996,7 +9044,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     backupNowBtn.style.cssText = refresh.style.cssText;
     backupNowBtn.addEventListener('click', function () {
       backupNowBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-now' }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-now' }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           note.textContent = r && r.ok ? ('已备份：' + r.backupFileName + '（' + r.entries + ' 条，现存 ' + r.remainingBackups + ' 份）') : ('备份失败：' + ((r && r.error) || 'unknown'));
           backupNowBtn.disabled = false; loadBackups();
@@ -9097,7 +9145,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     thumbBatchBtn.style.cssText = refresh.style.cssText;
     thumbBatchBtn.addEventListener('click', function () {
       thumbBatchBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-thumbnail-batch-preview', limit: 12 }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-thumbnail-batch-preview', limit: 12 }) })
         .then(function (r) { return r.json(); })
         .then(function (r) {
           note.textContent = r && r.ok
@@ -9113,7 +9161,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     thumbCacheBtn.style.cssText = refresh.style.cssText;
     thumbCacheBtn.addEventListener('click', function () {
       thumbCacheBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-thumbnail-cache-stats' }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-thumbnail-cache-stats' }) })
         .then(function (r) { return r.json(); })
         .then(function (r) {
           note.textContent = r && r.ok
@@ -9128,7 +9176,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     thumbCacheClearBtn.style.cssText = refresh.style.cssText;
     thumbCacheClearBtn.addEventListener('click', function () {
       thumbCacheClearBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-thumbnail-cache-clear' }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-thumbnail-cache-clear' }) })
         .then(function (r) { return r.json(); })
         .then(function (r) {
           note.textContent = r && r.ok
@@ -9146,7 +9194,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
        delete and asks for confirmation when the list is non-empty. */
     function fmtBytes(n) { if (typeof n !== 'number') return '未知大小'; if (n < 1024) return n + ' B'; if (n < 1048576) return (n / 1024).toFixed(1) + ' KB'; return (n / 1048576).toFixed(2) + ' MB'; }
     function retentionPreview() {
-      return fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-retention-preview', maxCount: Number(retentionCount.value), maxAgeDays: Number(retentionDays.value), maxTotalBytes: Math.round(Number(retentionQuotaMb.value || 0) * 1048576), quarantineMaxAgeDays: Number(retentionQuarantineDays.value || 0), quotaAlertWarnPercent: Number(retentionAlertWarn.value || 80), quotaAlertCriticalPercent: Number(retentionAlertCritical.value || 95), quotaAlertHistoryMaxEntries: Number(retentionAlertHistoryMax.value || 200), quotaAlertReadReceiptMaxEntries: Number(retentionReadReceiptMax.value || 200), quotaAlertRollingLoudThreshold: retentionLoudThreshold.value === '' ? null : Number(retentionLoudThreshold.value), quotaAlertRollingLoudConsecutive: Number(retentionLoudConsecutive.value || 2), quotaAlertRollingWindows: retentionRollingWindows.value === '' ? null : Number(retentionRollingWindows.value), quotaAlertRollingWindowMs: retentionRollingWindowDays.value === '' ? null : Number(retentionRollingWindowDays.value) * 86400000, quotaAlertRollingLoudThresholdNarrow: retentionLoudNarrow.value === '' ? null : Number(retentionLoudNarrow.value), quotaAlertRollingLoudThresholdWide: retentionLoudWide.value === '' ? null : Number(retentionLoudWide.value), quotaAlertRollingNarrowWindowMaxMs: retentionNarrowMaxDays.value === '' ? null : Number(retentionNarrowMaxDays.value) * 86400000 }) })
+      return __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-retention-preview', maxCount: Number(retentionCount.value), maxAgeDays: Number(retentionDays.value), maxTotalBytes: Math.round(Number(retentionQuotaMb.value || 0) * 1048576), quarantineMaxAgeDays: Number(retentionQuarantineDays.value || 0), quotaAlertWarnPercent: Number(retentionAlertWarn.value || 80), quotaAlertCriticalPercent: Number(retentionAlertCritical.value || 95), quotaAlertHistoryMaxEntries: Number(retentionAlertHistoryMax.value || 200), quotaAlertReadReceiptMaxEntries: Number(retentionReadReceiptMax.value || 200), quotaAlertRollingLoudThreshold: retentionLoudThreshold.value === '' ? null : Number(retentionLoudThreshold.value), quotaAlertRollingLoudConsecutive: Number(retentionLoudConsecutive.value || 2), quotaAlertRollingWindows: retentionRollingWindows.value === '' ? null : Number(retentionRollingWindows.value), quotaAlertRollingWindowMs: retentionRollingWindowDays.value === '' ? null : Number(retentionRollingWindowDays.value) * 86400000, quotaAlertRollingLoudThresholdNarrow: retentionLoudNarrow.value === '' ? null : Number(retentionLoudNarrow.value), quotaAlertRollingLoudThresholdWide: retentionLoudWide.value === '' ? null : Number(retentionLoudWide.value), quotaAlertRollingNarrowWindowMaxMs: retentionNarrowMaxDays.value === '' ? null : Number(retentionNarrowMaxDays.value) * 86400000 }) })
         .then(function (r) { return r.json(); });
     }
     function previewText(pv) {
@@ -9173,12 +9221,12 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     cleanupCorruptBtn.style.cssText = refresh.style.cssText;
     cleanupCorruptBtn.addEventListener('click', function () {
       cleanupCorruptBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-usage' }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-usage' }) })
         .then(function (r) { return r.json(); }).then(function (u) {
           if (!u || !u.ok) { note.textContent = '备份占用统计失败：' + ((u && u.error) || 'unknown'); cleanupCorruptBtn.disabled = false; return null; }
           if (!u.usage.corruptCount) { note.textContent = '没有损坏备份（共 ' + u.usage.count + ' 份，占用 ' + fmtBytes(u.usage.totalBytes) + '）'; cleanupCorruptBtn.disabled = false; return null; }
           if (!window.confirm('清理 ' + u.usage.corruptCount + ' 份损坏备份（释放 ' + fmtBytes(u.usage.corruptBytes) + '）？只删损坏备份，不动完好备份、历史与成片。')) { note.textContent = '已取消清理损坏备份'; cleanupCorruptBtn.disabled = false; return null; }
-          return fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-cleanup-corrupt-backups' }) })
+          return __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-cleanup-corrupt-backups' }) })
             .then(function (r) { return r.json(); }).then(function (r) {
               note.textContent = r && r.ok ? ('已清理 ' + r.removedCount + ' 份损坏备份，释放 ' + fmtBytes(r.bytesFreed) + '，现存 ' + r.remainingBackups + ' 份') : ('清理损坏备份失败：' + ((r && r.error) || 'unknown'));
               cleanupCorruptBtn.disabled = false; loadBackups();
@@ -9192,12 +9240,12 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     quarantineCorruptBtn.style.cssText = refresh.style.cssText;
     quarantineCorruptBtn.addEventListener('click', function () {
       quarantineCorruptBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-usage' }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-usage' }) })
         .then(function (r) { return r.json(); }).then(function (u) {
           if (!u || !u.ok) { note.textContent = '备份占用统计失败：' + ((u && u.error) || 'unknown'); quarantineCorruptBtn.disabled = false; return null; }
           if (!u.usage.corruptCount) { note.textContent = '没有损坏备份可隔离'; quarantineCorruptBtn.disabled = false; return null; }
           if (!window.confirm('隔离 ' + u.usage.corruptCount + ' 份损坏备份？改名保留取证，不再计入备份列表与配额，可下载或删除。')) { note.textContent = '已取消隔离损坏备份'; quarantineCorruptBtn.disabled = false; return null; }
-          return fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-quarantine-corrupt-backups' }) })
+          return __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-quarantine-corrupt-backups' }) })
             .then(function (r) { return r.json(); }).then(function (r) {
               note.textContent = r && r.ok ? ('已隔离 ' + r.quarantinedCount + ' 份损坏备份，现存 ' + r.remainingBackups + ' 份') : ('隔离损坏备份失败：' + ((r && r.error) || 'unknown'));
               quarantineCorruptBtn.disabled = false; loadBackups();
@@ -9211,7 +9259,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     quarantineCleanupPreviewBtn.style.cssText = refresh.style.cssText;
     quarantineCleanupPreviewBtn.addEventListener('click', function () {
       quarantineCleanupPreviewBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-quarantine-cleanup-preview', maxAgeDays: Number(retentionQuarantineDays.value || 0) }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-quarantine-cleanup-preview', maxAgeDays: Number(retentionQuarantineDays.value || 0) }) })
         .then(function (r) { return r.json(); }).then(function (pv) {
           note.textContent = pv && pv.ok ? (pv.retentionOff ? '隔离保留期限未开启（0 天不自动清理），现存隔离文件 ' + pv.wouldKeepCount + ' 份' : ('隔离清理预览：将删除 ' + pv.wouldRemoveCount + ' 份过期隔离文件，释放 ' + fmtBytes(pv.bytesFreed) + '，保留 ' + pv.wouldKeepCount + ' 份')) : ('隔离清理预览失败：' + ((pv && pv.error) || 'unknown'));
           quarantineCleanupPreviewBtn.disabled = false;
@@ -9223,13 +9271,13 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     quarantineCleanupBtn.style.cssText = refresh.style.cssText;
     quarantineCleanupBtn.addEventListener('click', function () {
       quarantineCleanupBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-quarantine-cleanup-preview', maxAgeDays: Number(retentionQuarantineDays.value || 0) }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-quarantine-cleanup-preview', maxAgeDays: Number(retentionQuarantineDays.value || 0) }) })
         .then(function (r) { return r.json(); }).then(function (pv) {
           if (!pv || !pv.ok) { note.textContent = '隔离清理预览失败：' + ((pv && pv.error) || 'unknown'); quarantineCleanupBtn.disabled = false; return null; }
           if (pv.retentionOff) { note.textContent = '隔离保留期限未开启，先填保留天数再清理'; quarantineCleanupBtn.disabled = false; return null; }
           if (!pv.wouldRemoveCount) { note.textContent = '没有过期隔离文件'; quarantineCleanupBtn.disabled = false; return null; }
           if (!window.confirm('删除 ' + pv.wouldRemoveCount + ' 份过期隔离文件，释放 ' + fmtBytes(pv.bytesFreed) + '？只删隔离文件，不动备份、历史与成片。')) { note.textContent = '已取消清理过期隔离文件'; quarantineCleanupBtn.disabled = false; return null; }
-          return fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-cleanup-expired-quarantined', maxAgeDays: Number(retentionQuarantineDays.value || 0) }) })
+          return __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-cleanup-expired-quarantined', maxAgeDays: Number(retentionQuarantineDays.value || 0) }) })
             .then(function (r) { return r.json(); }).then(function (r) {
               note.textContent = r && r.ok ? ('已清理 ' + r.removedCount + ' 份过期隔离文件，释放 ' + fmtBytes(r.bytesFreed)) : ('清理过期隔离文件失败：' + ((r && r.error) || 'unknown'));
               quarantineCleanupBtn.disabled = false; loadBackups();
@@ -9242,7 +9290,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     backupTrendBtn.style.cssText = refresh.style.cssText;
     backupTrendBtn.addEventListener('click', function () {
       backupTrendBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-usage-trend', days: 30 }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-usage-trend', days: 30 }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (!r || !r.ok) { note.textContent = '占用趋势失败：' + ((r && r.error) || 'unknown'); backupTrendBtn.disabled = false; return; }
           var recent = r.trend.series.slice(-7).map(function (d) { return d.date.slice(5) + ' ' + fmtBytes(d.cumulativeBytes); }).join(' → ');
@@ -9270,7 +9318,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     quotaAlertBannerDismiss.addEventListener('click', function () {
       quotaAlertDismissedKey = quotaAlertBannerKey;
       quotaAlertBanner.style.display = 'none';
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-mark-quota-alert-history-read' }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-mark-quota-alert-history-read' }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           /* Round 99: graded read receipt — record what this
              dismissal cleared (alerting warn+ vs quiet). */
@@ -9316,16 +9364,26 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       quotaAlertBanner.style.display = 'flex';
     }
     function proactiveQuotaAlertCheck() {
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-view', days: 30 }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-view', days: 30 }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (r && r.ok) showQuotaAlertBanner(r.alert, r.alertTransition || r.alertLatestUnread, r.alertUnreadCount, { alertingUnreadCount: r.alertAlertingUnreadCount, quietUnreadCount: r.alertQuietUnreadCount, latestAlertingUnread: r.alertLatestAlertingUnread });
         }).catch(function () { /* proactive check stays silent on failure */ });
     }
     document.body.appendChild(quotaAlertBanner);
     proactiveQuotaAlertCheck();
-    if (!window.__dshQuotaAlertPoll) {
+    function _stopQuotaAlertPoll() {
+      if (window.__dshQuotaAlertPoll) { clearInterval(window.__dshQuotaAlertPoll); window.__dshQuotaAlertPoll = null; }
+    }
+    function _startQuotaAlertPoll() {
+      if (window.__dshQuotaAlertPoll || document.hidden) return;
       window.__dshQuotaAlertPoll = setInterval(proactiveQuotaAlertCheck, 60000);
     }
+    _startQuotaAlertPoll();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { _stopQuotaAlertPoll(); }
+      else { proactiveQuotaAlertCheck(); _startQuotaAlertPoll(); }
+    });
+    window.addEventListener('pagehide', _stopQuotaAlertPoll);
     /* Round 93: merged backup+quarantine quota view + trend export. */
     var quotaViewBtn = document.createElement('button');
     quotaViewBtn.type = 'button'; quotaViewBtn.textContent = '合并配额视图';
@@ -9333,7 +9391,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     quotaViewBtn.style.cssText = refresh.style.cssText;
     quotaViewBtn.addEventListener('click', function () {
       quotaViewBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-view', days: 30 }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-view', days: 30 }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (!r || !r.ok) { note.textContent = '合并配额视图失败：' + ((r && r.error) || 'unknown'); quotaViewBtn.disabled = false; return; }
           var c = r.combined;
@@ -9353,7 +9411,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       btn.style.cssText = refresh.style.cssText;
       btn.addEventListener('click', function () {
         btn.disabled = true;
-        fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-usage-trend-export', format: format, days: 30, granularity: granularity || 'day' }) })
+        __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-usage-trend-export', format: format, days: 30, granularity: granularity || 'day' }) })
           .then(function (r) { return r.json(); }).then(function (r) {
             if (r && r.ok) {
               var blob = new Blob([r.content], { type: r.contentType || 'application/octet-stream' });
@@ -9379,7 +9437,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     alertHistoryBtn.style.cssText = refresh.style.cssText;
     alertHistoryBtn.addEventListener('click', function () {
       alertHistoryBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-alert-history', limit: 20, levels: alertHistoryLevelSel.value || undefined, reasons: alertHistoryReasonSel.value || undefined, transitions: alertHistoryTransitionSel.value || undefined, directions: alertHistoryDirectionSel.value || undefined, from: alertHistoryFrom.value || undefined, to: alertHistoryTo.value || undefined }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-alert-history', limit: 20, levels: alertHistoryLevelSel.value || undefined, reasons: alertHistoryReasonSel.value || undefined, transitions: alertHistoryTransitionSel.value || undefined, directions: alertHistoryDirectionSel.value || undefined, from: alertHistoryFrom.value || undefined, to: alertHistoryTo.value || undefined }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (!r || !r.ok) { note.textContent = '告警历史失败：' + ((r && r.error) || 'unknown'); alertHistoryBtn.disabled = false; return; }
           if (!r.count) { note.textContent = '暂无配额告警等级变化记录（点合并配额视图后开始留痕）'; alertHistoryBtn.disabled = false; return; }
@@ -9425,7 +9483,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     alertReadReceiptsBtn.style.cssText = refresh.style.cssText;
     alertReadReceiptsBtn.addEventListener('click', function () {
       alertReadReceiptsBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-alert-read-receipts', limit: 20, clearedClasses: alertReadReceiptClearedSel.value || undefined, highestClearedLevels: alertReadReceiptLevelSel.value || undefined, remainingLevels: alertReadReceiptRemainingSel.value || undefined, compareWindowMs: alertReadReceiptCompareSel.value ? Number(alertReadReceiptCompareSel.value) : undefined, rollingWindows: alertReadReceiptRollingSel.value === 'off' ? null : alertReadReceiptRollingSel.value ? Number(alertReadReceiptRollingSel.value) : undefined, rollingLoudThreshold: alertReadReceiptLoudThresholdSel.value === 'off' ? null : alertReadReceiptLoudThresholdSel.value ? Number(alertReadReceiptLoudThresholdSel.value) : undefined }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-alert-read-receipts', limit: 20, clearedClasses: alertReadReceiptClearedSel.value || undefined, highestClearedLevels: alertReadReceiptLevelSel.value || undefined, remainingLevels: alertReadReceiptRemainingSel.value || undefined, compareWindowMs: alertReadReceiptCompareSel.value ? Number(alertReadReceiptCompareSel.value) : undefined, rollingWindows: alertReadReceiptRollingSel.value === 'off' ? null : alertReadReceiptRollingSel.value ? Number(alertReadReceiptRollingSel.value) : undefined, rollingLoudThreshold: alertReadReceiptLoudThresholdSel.value === 'off' ? null : alertReadReceiptLoudThresholdSel.value ? Number(alertReadReceiptLoudThresholdSel.value) : undefined }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (!r || !r.ok) { note.textContent = '已读回执失败：' + ((r && r.error) || 'unknown'); alertReadReceiptsBtn.disabled = false; return; }
           if (!r.count) { note.textContent = '暂无已读回执（点横幅知道了后开始留痕）'; alertReadReceiptsBtn.disabled = false; return; }
@@ -9492,7 +9550,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     jobTopologyAuditBtn.style.cssText = refresh.style.cssText;
     jobTopologyAuditBtn.addEventListener('click', function () {
       jobTopologyAuditBtn.disabled = true;
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-job-topology-audit' }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-job-topology-audit' }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (!r) { note.textContent = '结果拓扑审计失败：unknown'; jobTopologyAuditBtn.disabled = false; return; }
           note.textContent = r.ok
@@ -9509,7 +9567,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       btn.style.cssText = refresh.style.cssText;
       btn.addEventListener('click', function () {
         btn.disabled = true;
-        fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-alert-read-receipt-export', format: format, from: alertHistoryFrom.value || undefined, to: alertHistoryTo.value || undefined, clearedClasses: alertReadReceiptClearedSel.value || undefined, highestClearedLevels: alertReadReceiptLevelSel.value || undefined, remainingLevels: alertReadReceiptRemainingSel.value || undefined, compareWindowMs: alertReadReceiptCompareSel.value ? Number(alertReadReceiptCompareSel.value) : undefined, rollingWindows: alertReadReceiptRollingSel.value === 'off' ? null : alertReadReceiptRollingSel.value ? Number(alertReadReceiptRollingSel.value) : undefined, rollingLoudThreshold: alertReadReceiptLoudThresholdSel.value === 'off' ? null : alertReadReceiptLoudThresholdSel.value ? Number(alertReadReceiptLoudThresholdSel.value) : undefined }) })
+        __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-alert-read-receipt-export', format: format, from: alertHistoryFrom.value || undefined, to: alertHistoryTo.value || undefined, clearedClasses: alertReadReceiptClearedSel.value || undefined, highestClearedLevels: alertReadReceiptLevelSel.value || undefined, remainingLevels: alertReadReceiptRemainingSel.value || undefined, compareWindowMs: alertReadReceiptCompareSel.value ? Number(alertReadReceiptCompareSel.value) : undefined, rollingWindows: alertReadReceiptRollingSel.value === 'off' ? null : alertReadReceiptRollingSel.value ? Number(alertReadReceiptRollingSel.value) : undefined, rollingLoudThreshold: alertReadReceiptLoudThresholdSel.value === 'off' ? null : alertReadReceiptLoudThresholdSel.value ? Number(alertReadReceiptLoudThresholdSel.value) : undefined }) })
           .then(function (r) { return r.json(); }).then(function (r) {
             if (r && r.ok) {
               var blob = new Blob([r.content], { type: r.contentType || 'application/octet-stream' });
@@ -9532,12 +9590,12 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     alertReadReceiptCleanupBtn.addEventListener('click', function () {
       alertReadReceiptCleanupBtn.disabled = true;
       var maxEntries = Number(retentionReadReceiptMax.value || 200);
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-quota-alert-read-receipt-cleanup-preview', maxEntries: maxEntries }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-quota-alert-read-receipt-cleanup-preview', maxEntries: maxEntries }) })
         .then(function (r) { return r.json(); }).then(function (pv) {
           if (!pv || !pv.ok) { note.textContent = '已读回执清理预览失败：' + ((pv && pv.error) || 'unknown'); alertReadReceiptCleanupBtn.disabled = false; return null; }
           if (!pv.wouldRemoveCount) { note.textContent = '已读回执共 ' + pv.count + ' 条，未超过保留上限 ' + pv.maxEntries + ' 条，无需清理'; alertReadReceiptCleanupBtn.disabled = false; return null; }
           if (!window.confirm('清理已读回执：将删除最旧 ' + pv.wouldRemoveCount + ' 条回执，保留最新 ' + pv.wouldKeepCount + ' 条。只删回执，不动告警历史、备份与成片。确认？')) { note.textContent = '已取消清理已读回执'; alertReadReceiptCleanupBtn.disabled = false; return null; }
-          return fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-cleanup-quota-alert-read-receipts', maxEntries: maxEntries }) })
+          return __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-cleanup-quota-alert-read-receipts', maxEntries: maxEntries }) })
             .then(function (r) { return r.json(); }).then(function (r) {
               note.textContent = r && r.ok ? ('已清理已读回执 ' + r.removedCount + ' 条，现存 ' + r.remainingCount + ' 条') : ('清理已读回执失败：' + ((r && r.error) || 'unknown'));
               alertReadReceiptCleanupBtn.disabled = false;
@@ -9563,7 +9621,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       btn.style.cssText = refresh.style.cssText;
       btn.addEventListener('click', function () {
         btn.disabled = true;
-        fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-alert-history-export', format: format, levels: alertHistoryLevelSel.value || undefined, reasons: alertHistoryReasonSel.value || undefined, transitions: alertHistoryTransitionSel.value || undefined, directions: alertHistoryDirectionSel.value || undefined, from: alertHistoryFrom.value || undefined, to: alertHistoryTo.value || undefined }) })
+        __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-quota-alert-history-export', format: format, levels: alertHistoryLevelSel.value || undefined, reasons: alertHistoryReasonSel.value || undefined, transitions: alertHistoryTransitionSel.value || undefined, directions: alertHistoryDirectionSel.value || undefined, from: alertHistoryFrom.value || undefined, to: alertHistoryTo.value || undefined }) })
           .then(function (r) { return r.json(); }).then(function (r) {
             if (r && r.ok) {
               var blob = new Blob([r.content], { type: r.contentType || 'application/octet-stream' });
@@ -9586,12 +9644,12 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     alertHistoryCleanupBtn.addEventListener('click', function () {
       alertHistoryCleanupBtn.disabled = true;
       var maxEntries = Number(retentionAlertHistoryMax.value || 200);
-      fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-quota-alert-history-cleanup-preview', maxEntries: maxEntries }) })
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-quota-alert-history-cleanup-preview', maxEntries: maxEntries }) })
         .then(function (r) { return r.json(); }).then(function (pv) {
           if (!pv || !pv.ok) { note.textContent = '告警历史清理预览失败：' + ((pv && pv.error) || 'unknown'); alertHistoryCleanupBtn.disabled = false; return null; }
           if (!pv.wouldRemoveCount) { note.textContent = '告警历史共 ' + pv.count + ' 条，未超过保留上限 ' + pv.maxEntries + ' 条，无需清理'; alertHistoryCleanupBtn.disabled = false; return null; }
           if (!window.confirm('清理告警历史：将删除最旧 ' + pv.wouldRemoveCount + ' 条等级变化记录，保留最新 ' + pv.wouldKeepCount + ' 条。只删告警记录，不动备份、隔离与成片。确认？')) { note.textContent = '已取消清理告警历史'; alertHistoryCleanupBtn.disabled = false; return null; }
-          return fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-cleanup-quota-alert-history', maxEntries: maxEntries }) })
+          return __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-cleanup-quota-alert-history', maxEntries: maxEntries }) })
             .then(function (r) { return r.json(); }).then(function (r) {
               note.textContent = r && r.ok ? ('已清理告警历史 ' + r.removedCount + ' 条，现存 ' + r.remainingCount + ' 条') : ('清理告警历史失败：' + ((r && r.error) || 'unknown'));
               alertHistoryCleanupBtn.disabled = false;
@@ -9603,7 +9661,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       retentionPreview().then(function (pv) {
         if (!pv || !pv.ok) { note.textContent = '保留策略失败：' + ((pv && pv.error) || 'unknown'); retentionBtn.disabled = false; return null; }
         if (pv.wouldPruneCount && !window.confirm(previewText(pv) + '。确认保存并删除？')) { note.textContent = '已取消保存保留策略（' + previewText(pv) + '）'; retentionBtn.disabled = false; return null; }
-        return fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-retention', maxCount: Number(retentionCount.value), maxAgeDays: Number(retentionDays.value), maxTotalBytes: Math.round(Number(retentionQuotaMb.value || 0) * 1048576), quarantineMaxAgeDays: Number(retentionQuarantineDays.value || 0), quotaAlertWarnPercent: Number(retentionAlertWarn.value || 80), quotaAlertCriticalPercent: Number(retentionAlertCritical.value || 95), quotaAlertHistoryMaxEntries: Number(retentionAlertHistoryMax.value || 200), quotaAlertReadReceiptMaxEntries: Number(retentionReadReceiptMax.value || 200), quotaAlertRollingLoudThreshold: retentionLoudThreshold.value === '' ? null : Number(retentionLoudThreshold.value), quotaAlertRollingLoudConsecutive: Number(retentionLoudConsecutive.value || 2), quotaAlertRollingWindows: retentionRollingWindows.value === '' ? null : Number(retentionRollingWindows.value), quotaAlertRollingWindowMs: retentionRollingWindowDays.value === '' ? null : Number(retentionRollingWindowDays.value) * 86400000, quotaAlertRollingLoudThresholdNarrow: retentionLoudNarrow.value === '' ? null : Number(retentionLoudNarrow.value), quotaAlertRollingLoudThresholdWide: retentionLoudWide.value === '' ? null : Number(retentionLoudWide.value), quotaAlertRollingNarrowWindowMaxMs: retentionNarrowMaxDays.value === '' ? null : Number(retentionNarrowMaxDays.value) * 86400000 }) })
+        return __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-retention', maxCount: Number(retentionCount.value), maxAgeDays: Number(retentionDays.value), maxTotalBytes: Math.round(Number(retentionQuotaMb.value || 0) * 1048576), quarantineMaxAgeDays: Number(retentionQuarantineDays.value || 0), quotaAlertWarnPercent: Number(retentionAlertWarn.value || 80), quotaAlertCriticalPercent: Number(retentionAlertCritical.value || 95), quotaAlertHistoryMaxEntries: Number(retentionAlertHistoryMax.value || 200), quotaAlertReadReceiptMaxEntries: Number(retentionReadReceiptMax.value || 200), quotaAlertRollingLoudThreshold: retentionLoudThreshold.value === '' ? null : Number(retentionLoudThreshold.value), quotaAlertRollingLoudConsecutive: Number(retentionLoudConsecutive.value || 2), quotaAlertRollingWindows: retentionRollingWindows.value === '' ? null : Number(retentionRollingWindows.value), quotaAlertRollingWindowMs: retentionRollingWindowDays.value === '' ? null : Number(retentionRollingWindowDays.value) * 86400000, quotaAlertRollingLoudThresholdNarrow: retentionLoudNarrow.value === '' ? null : Number(retentionLoudNarrow.value), quotaAlertRollingLoudThresholdWide: retentionLoudWide.value === '' ? null : Number(retentionLoudWide.value), quotaAlertRollingNarrowWindowMaxMs: retentionNarrowMaxDays.value === '' ? null : Number(retentionNarrowMaxDays.value) * 86400000 }) })
           .then(function (r) { return r.json(); }).then(function (r) {
             if (r && r.ok) showQuotaAlertBanner(r.alert, r.alertTransition, r.alertUnreadCount, { alertingUnreadCount: r.alertAlertingUnreadCount, quietUnreadCount: r.alertQuietUnreadCount, latestAlertingUnread: r.alertLatestAlertingUnread });
             note.textContent = r && r.ok ? ('保留策略已保存：最多 ' + r.retention.maxCount + ' 份' + (r.retention.maxAgeDays ? '、' + r.retention.maxAgeDays + ' 天' : '') + '，现存 ' + r.remainingBackups + ' 份' + (r.alertHistoryCleanup && r.alertHistoryCleanup.removedCount ? '，告警历史已按新上限清理 ' + r.alertHistoryCleanup.removedCount + ' 条' : '')) : ('保留策略失败：' + ((r && r.error) || 'unknown'));
@@ -9617,7 +9675,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     backupControls.appendChild(backupNowBtn); backupControls.appendChild(retentionLabel);
     backupControls.appendChild(retentionCount); backupControls.appendChild(retentionDays); backupControls.appendChild(retentionQuotaMb); backupControls.appendChild(retentionQuarantineDays); backupControls.appendChild(retentionAlertWarn); backupControls.appendChild(retentionAlertCritical); backupControls.appendChild(retentionAlertHistoryMax); backupControls.appendChild(retentionReadReceiptMax); backupControls.appendChild(retentionLoudThreshold); backupControls.appendChild(retentionLoudConsecutive); backupControls.appendChild(retentionRollingWindows); backupControls.appendChild(retentionRollingWindowDays); backupControls.appendChild(retentionLoudNarrow); backupControls.appendChild(retentionLoudWide); backupControls.appendChild(retentionNarrowMaxDays); backupControls.appendChild(thumbBatchBtn); backupControls.appendChild(thumbCacheBtn); backupControls.appendChild(thumbCacheClearBtn); backupControls.appendChild(retentionPreviewBtn); backupControls.appendChild(retentionBtn); backupControls.appendChild(cleanupCorruptBtn); backupControls.appendChild(quarantineCorruptBtn); backupControls.appendChild(quarantineCleanupPreviewBtn); backupControls.appendChild(quarantineCleanupBtn); backupControls.appendChild(backupTrendBtn); backupControls.appendChild(quotaViewBtn); backupControls.appendChild(trendCsvBtn); backupControls.appendChild(trendJsonBtn); backupControls.appendChild(trendWeeklyCsvBtn); backupControls.appendChild(trendWeeklyJsonBtn); backupControls.appendChild(alertHistoryBtn); backupControls.appendChild(alertHistoryLevelSel); backupControls.appendChild(alertHistoryReasonSel); backupControls.appendChild(alertHistoryTransitionSel); backupControls.appendChild(alertHistoryDirectionSel); backupControls.appendChild(alertReadReceiptClearedSel); backupControls.appendChild(alertReadReceiptLevelSel); backupControls.appendChild(alertReadReceiptRemainingSel); backupControls.appendChild(alertReadReceiptCompareSel); backupControls.appendChild(alertReadReceiptRollingSel); backupControls.appendChild(alertReadReceiptLoudThresholdSel); backupControls.appendChild(jobTopologyAuditBtn); backupControls.appendChild(alertReadReceiptsBtn); backupControls.appendChild(alertReadReceiptCsvBtn); backupControls.appendChild(alertReadReceiptJsonBtn); backupControls.appendChild(alertReadReceiptCleanupBtn); backupControls.appendChild(alertHistoryFrom); backupControls.appendChild(alertHistoryTo); backupControls.appendChild(alertHistoryCsvBtn); backupControls.appendChild(alertHistoryJsonBtn); backupControls.appendChild(alertHistoryCleanupBtn); backupControls.appendChild(backupUsage);
     function loadBackups() {
-      fetch('/api/studio/render-jobs?backups=1').then(function (r) { return r.json(); }).then(function (r) {
+      __dshCoreFetchWithTimeout('/api/studio/render-jobs?backups=1').then(function (r) { return r.json(); }).then(function (r) {
         backupList.textContent = '';
         if (!r || !r.ok) { note.textContent = '备份列表失败：' + ((r && r.error) || 'unknown'); return; }
         if (r.retention) { retentionCount.value = r.retention.maxCount; retentionDays.value = r.retention.maxAgeDays; retentionQuotaMb.value = r.retention.maxTotalBytes ? (r.retention.maxTotalBytes / 1048576) : 0; retentionQuarantineDays.value = r.retention.quarantineMaxAgeDays || 0; retentionAlertWarn.value = r.retention.quotaAlertWarnPercent != null ? r.retention.quotaAlertWarnPercent : 80; retentionAlertCritical.value = r.retention.quotaAlertCriticalPercent != null ? r.retention.quotaAlertCriticalPercent : 95; retentionAlertHistoryMax.value = r.retention.quotaAlertHistoryMaxEntries != null ? r.retention.quotaAlertHistoryMaxEntries : 200; retentionReadReceiptMax.value = r.retention.quotaAlertReadReceiptMaxEntries != null ? r.retention.quotaAlertReadReceiptMaxEntries : 200; retentionLoudThreshold.value = r.retention.quotaAlertRollingLoudThreshold != null ? r.retention.quotaAlertRollingLoudThreshold : ''; retentionLoudConsecutive.value = r.retention.quotaAlertRollingLoudConsecutive != null ? r.retention.quotaAlertRollingLoudConsecutive : 2; retentionRollingWindows.value = r.retention.quotaAlertRollingWindows != null ? r.retention.quotaAlertRollingWindows : ''; retentionRollingWindowDays.value = r.retention.quotaAlertRollingWindowMs != null ? Math.round(r.retention.quotaAlertRollingWindowMs / 86400000) : ''; retentionLoudNarrow.value = r.retention.quotaAlertRollingLoudThresholdNarrow != null ? r.retention.quotaAlertRollingLoudThresholdNarrow : ''; retentionLoudWide.value = r.retention.quotaAlertRollingLoudThresholdWide != null ? r.retention.quotaAlertRollingLoudThresholdWide : ''; retentionNarrowMaxDays.value = r.retention.quotaAlertRollingNarrowWindowMaxMs != null ? Math.round(r.retention.quotaAlertRollingNarrowWindowMaxMs / 86400000) : ''; }
@@ -9642,7 +9700,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
           pvBtn.style.cssText = 'background:var(--surface2,#f7f7f7);color:var(--ink,#181818);border:1px solid var(--line,#d4d4d4);border-radius:8px;padding:4px 12px;cursor:pointer;font:inherit';
           pvBtn.addEventListener('click', function () {
             pvBtn.disabled = true;
-            fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-preview', backupFileName: b.backupFileName }) })
+            __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-preview', backupFileName: b.backupFileName }) })
               .then(function (r) { return r.json(); }).then(function (pv) {
                 note.textContent = pv && pv.ok ? ('恢复预览：将导入 ' + pv.wouldImport + ' 条，更新 ' + pv.wouldUpdate + ' 条，跳过 ' + pv.skippedCount + ' 条') : ('恢复预览失败：' + ((pv && pv.error) || 'unknown'));
                 pvBtn.disabled = false;
@@ -9655,12 +9713,12 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
           restoreBtn.style.cssText = pvBtn.style.cssText;
           restoreBtn.addEventListener('click', function () {
             restoreBtn.disabled = true;
-            fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-preview', backupFileName: b.backupFileName }) })
+            __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-backup-preview', backupFileName: b.backupFileName }) })
               .then(function (r) { return r.json(); }).then(function (pv) {
                 if (!pv || !pv.ok) { note.textContent = '恢复预览失败：' + ((pv && pv.error) || 'unknown'); restoreBtn.disabled = false; return null; }
                 var msg = '从备份恢复：将导入 ' + pv.wouldImport + ' 条，更新 ' + pv.wouldUpdate + ' 条，跳过 ' + pv.skippedCount + ' 条。恢复前会自动备份当前历史，确认恢复？';
                 if (!window.confirm(msg)) { note.textContent = '已取消恢复'; restoreBtn.disabled = false; return null; }
-                return fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-restore-backup', backupFileName: b.backupFileName }) })
+                return __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-restore-backup', backupFileName: b.backupFileName }) })
                   .then(function (r) { return r.json(); }).then(function (r) {
                     note.textContent = r && r.ok ? ('已恢复：导入 ' + r.imported + ' 条，更新 ' + r.updated + ' 条' + (r.preRestoreBackup ? '（恢复前备份 ' + r.preRestoreBackup.backupFileName + '）' : '')) : ('恢复失败：' + ((r && r.error) || 'unknown'));
                     restoreBtn.disabled = false; load(); loadBackups();
@@ -9675,7 +9733,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
           delBackupBtn.addEventListener('click', function () {
             if (!window.confirm('删除备份 ' + b.backupFileName + '？只删备份文件，不动历史与成片。')) return;
             delBackupBtn.disabled = true;
-            fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-delete-backup', backupFileName: b.backupFileName }) })
+            __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-delete-backup', backupFileName: b.backupFileName }) })
               .then(function (r) { return r.json(); }).then(function (r) {
                 note.textContent = r && r.ok ? ('已删除备份，现存 ' + r.remainingBackups + ' 份') : ('删除备份失败：' + ((r && r.error) || 'unknown'));
                 loadBackups();
@@ -9703,7 +9761,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
           delBtn.addEventListener('click', function () {
             if (!window.confirm('删除隔离文件 ' + b.backupFileName + '？')) return;
             delBtn.disabled = true;
-            fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-delete-quarantined-backup', backupFileName: b.backupFileName }) })
+            __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-delete-quarantined-backup', backupFileName: b.backupFileName }) })
               .then(function (r) { return r.json(); }).then(function (r) {
                 note.textContent = r && r.ok ? '已删除隔离文件' : ('删除隔离文件失败：' + ((r && r.error) || 'unknown'));
                 loadBackups();
@@ -9762,7 +9820,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
         thumbBtn.addEventListener('click', function () {
           if (thumbImg.style.display !== 'none') { thumbImg.style.display = 'none'; thumbBtn.textContent = '首帧预览'; return; }
           thumbBtn.disabled = true;
-          fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'thumbnail', jobId: job.jobId }) })
+          __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'thumbnail', jobId: job.jobId }) })
             .then(function (r) { return r.json(); }).then(function (r) {
               if (r && r.ok && r.dataUri) { thumbImg.src = r.dataUri; thumbImg.style.display = 'block'; thumbBtn.textContent = '收起预览'; }
               else note.textContent = '首帧预览失败：' + ((r && r.error) || 'unknown');
@@ -9778,7 +9836,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
         rb.style.cssText = 'background:var(--accent,#181818);color:var(--on-accent,#fff);border:1px solid var(--line,#d4d4d4);border-radius:8px;padding:4px 12px;cursor:pointer;font:inherit';
         rb.addEventListener('click', function () {
           rb.disabled = true;
-          fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'rerun', jobId: job.jobId }) })
+          __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'rerun', jobId: job.jobId }) })
             .then(function (r) { return r.json(); }).then(function (r) {
               note.textContent = r && r.ok ? ('已重跑，新任务 ' + r.jobId) : ('重跑失败：' + ((r && r.error) || 'unknown'));
               rb.disabled = false; load();
@@ -9797,7 +9855,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       detailBtn.addEventListener('click', function () {
         if (detailPre.style.display !== 'none') { detailPre.style.display = 'none'; detailBtn.textContent = '详情'; return; }
         detailBtn.disabled = true;
-        fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-detail', jobId: job.jobId }) })
+        __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-detail', jobId: job.jobId }) })
           .then(function (r) { return r.json(); }).then(function (r) {
             detailPre.textContent = r && r.ok ? JSON.stringify(r.job, null, 2) : ('详情不可用：' + ((r && r.error) || 'unknown'));
             detailPre.style.display = 'block'; detailBtn.textContent = '收起'; detailBtn.disabled = false;
@@ -9815,7 +9873,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       exportOneBtn.style.cssText = detailBtn.style.cssText;
       function fetchDetailJson(done) {
         if (detailPre.textContent && detailPre.style.display !== 'none') { done(detailPre.textContent); return; }
-        fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-detail', jobId: job.jobId }) })
+        __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'history-detail', jobId: job.jobId }) })
           .then(function (r) { return r.json(); }).then(function (r) {
             done(r && r.ok ? JSON.stringify(r.job, null, 2) : null, r && r.error);
           }).catch(function (e) { done(null, e.message); });
@@ -9851,7 +9909,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
         db.style.cssText = 'background:var(--surface2,#f7f7f7);color:var(--ink,#181818);border:1px solid var(--line,#d4d4d4);border-radius:8px;padding:4px 12px;cursor:pointer;font:inherit';
         db.addEventListener('click', function () {
           db.disabled = true;
-          fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'delete-history', jobId: job.jobId }) })
+          __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'delete-history', jobId: job.jobId }) })
             .then(function (r) { return r.json(); }).then(function (r) {
               note.textContent = r && r.ok ? '已删除 1 条' : ('删除失败：' + ((r && r.error) || 'unknown'));
               load();
@@ -9866,7 +9924,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       var qs = '/api/studio/render-jobs?history=1&limit=50';
       if (search.value) qs += '&q=' + encodeURIComponent(search.value);
       if (stateSel.value) qs += '&state=' + encodeURIComponent(stateSel.value);
-      fetch(qs).then(function (r) { return r.json(); }).then(function (r) {
+      __dshCoreFetchWithTimeout(qs).then(function (r) { return r.json(); }).then(function (r) {
         while (list.firstChild) list.removeChild(list.firstChild);
         if (!r || !r.ok) { note.textContent = '历史不可用：' + ((r && r.error) || 'unknown'); return; }
         note.textContent = '共 ' + (r.jobs || []).length + ' 条';
@@ -9881,7 +9939,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
     load();
   }
   function init() {
-    fetch('/api/studio/panel-catalog').then(function (r) { return r.json(); }).then(function (cat) {
+    __dshCoreFetchWithTimeout('/api/studio/panel-catalog').then(function (r) { return r.json(); }).then(function (cat) {
       var wired = 0;
       var unconfirmed = 0;
       (cat.computeWired || []).forEach(function (p) {
@@ -9951,7 +10009,7 @@ return{status: status,cardCount: cardCount,warningCount: warnings.length,exempti
       try { parties[party] = JSON.parse(raw); }
       catch (e) { note.textContent = party + ' JSON 解析失败: ' + e.message; return; }
     }
-    fetch('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'topology-differential-summary', parties: parties }) })
+    __dshCoreFetchWithTimeout('/api/studio/render-jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'topology-differential-summary', parties: parties }) })
       .then(function (r) { return r.json(); })
       .then(function (r) {
         note.textContent = 'status: ' + r.status + '；present: ' + r.presentCount + '/3；allClean: ' + r.allClean
