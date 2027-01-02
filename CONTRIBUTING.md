@@ -9,8 +9,8 @@
 - 可选：FFmpeg / FFprobe、Chromium / Chrome、Blender 5.x（用于真实媒体与渲染能力）
 
 ```bash
-git clone https://github.com/1145140000000/dsh-ultimate.git
-cd dsh-ultimate
+git clone https://github.com/1145140000000/dsh-filmworks.git
+cd dsh-filmworks
 node scripts/verify-release.mjs --check-only   # 语法、清单、UI 同步、跨包引用
 npm test                                        # 全量分层测试
 ```

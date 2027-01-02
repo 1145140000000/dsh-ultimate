@@ -149,14 +149,14 @@
   },
   "license": "LicenseRef-MITNC-1.1",
   "author": "DSH Ultimate Contributors",
-  "homepage": "https://github.com/1145140000000/dsh-ultimate/tree/main/dsh-creative-orchestrator#readme",
+  "homepage": "https://github.com/1145140000000/dsh-filmworks/tree/main/dsh-creative-orchestrator#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/1145140000000/dsh-ultimate.git",
+    "url": "git+https://github.com/1145140000000/dsh-filmworks.git",
     "directory": "dsh-creative-orchestrator"
   },
   "bugs": {
-    "url": "https://github.com/1145140000000/dsh-ultimate/issues"
+    "url": "https://github.com/1145140000000/dsh-filmworks/issues"
   },
   "keywords": [
     "deepseek-harness",

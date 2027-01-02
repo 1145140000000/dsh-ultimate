@@ -15,14 +15,14 @@
   "license": "LicenseRef-MITNC-1.1",
   "author": "DSH Ultimate Contributors",
   "private": true,
-  "homepage": "https://github.com/1145140000000/dsh-ultimate/tree/main/engine/dsh-audio-engine#readme",
+  "homepage": "https://github.com/1145140000000/dsh-filmworks/tree/main/engine/dsh-audio-engine#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/1145140000000/dsh-ultimate.git",
+    "url": "git+https://github.com/1145140000000/dsh-filmworks.git",
     "directory": "engine/dsh-audio-engine"
   },
   "bugs": {
-    "url": "https://github.com/1145140000000/dsh-ultimate/issues"
+    "url": "https://github.com/1145140000000/dsh-filmworks/issues"
   },
   "keywords": [
     "audio-analysis",

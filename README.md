@@ -1,10 +1,10 @@
-# DSH Ultimate
+# DSH FilmWorks
 
 [![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-orange.svg)](./LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](https://nodejs.org/)
-[![CI](https://github.com/1145140000000/dsh-ultimate/actions/workflows/ci.yml/badge.svg)](https://github.com/1145140000000/dsh-ultimate/actions/workflows/ci.yml)
+[![CI](https://github.com/1145140000000/dsh-filmworks/actions/workflows/ci.yml/badge.svg)](https://github.com/1145140000000/dsh-filmworks/actions/workflows/ci.yml)
 
-DSH Ultimate 3.0.0 是面向 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/dsh) 的**单包插件**（`dsh-ultimate-creative-orchestrator`），为宿主中的模型提供代码驱动的动效、视频与音频编排工具。参考视频蒸馏（atomstudy）与动效技能/预设（svg-motion）是包内内置模块（`dsh-creative-orchestrator/modules/{atomstudy,svg-motion}`），由主包 `apply` 统一装配，**不要单独安装**。纯 Node.js ESM，无强制构建步骤。
+DSH FilmWorks 3.0.0 是面向 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/dsh) 的**单包插件**（`dsh-ultimate-creative-orchestrator`），为宿主中的模型提供代码驱动的动效、视频与音频编排工具。参考视频蒸馏（atomstudy）与动效技能/预设（svg-motion）是包内内置模块（`dsh-creative-orchestrator/modules/{atomstudy,svg-motion}`），由主包 `apply` 统一装配，**不要单独安装**。纯 Node.js ESM，无强制构建步骤。
 
 ## 部署
 
@@ -17,8 +17,8 @@ DSH Ultimate 3.0.0 是面向 [DeepSeek Harness (DSH)](https://github.com/deepsee
 ### 安装
 
 ```bash
-git clone https://github.com/1145140000000/dsh-ultimate.git
-cd dsh-ultimate
+git clone https://github.com/1145140000000/dsh-filmworks.git
+cd dsh-filmworks
 
 REPO="$PWD"
 # 只装这一个包（atomstudy / svg-motion 已内置，不要再装旧独立包）

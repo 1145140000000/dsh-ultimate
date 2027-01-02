@@ -8495,8 +8495,8 @@
     },
     {
       "path": "lib/github-updater.js",
-      "sha256": "9d67710857e70161faf17fda0f15d622a8ae1eb1855611abab3b6a5cbf5ce763",
-      "bytes": 47429,
+      "sha256": "7a5b8f3310f5d5d3bd52309a4fd0ccea77691b812386b7606ef1efb1801ebf2f",
+      "bytes": 47430,
       "executable": false
     },
     {
@@ -23068,5 +23068,5 @@
       "executable": false
     }
   ],
-  "digest": "7d318769350e5e7b32d6903d23e271d324bad42b44c88bf900bdd40a7aebc066"
+  "digest": "e17c47f50f69f7f358e8e9a06adbc8d5acbc81cf51ef42aaf741181954b749ba"
 }

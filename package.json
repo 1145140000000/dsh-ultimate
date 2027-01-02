@@ -1,18 +1,18 @@
 {
-  "name": "dsh-ultimate-workspace",
+  "name": "dsh-filmworks-workspace",
   "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "DSH Ultimate 3.0 — DeepSeek Harness Native AI Video & Audio Production Plugin Ecosystem",
+  "description": "DSH FilmWorks 3.0 — DeepSeek Harness Native AI Video & Audio Production Plugin Ecosystem",
   "license": "LicenseRef-MITNC-1.1",
-  "author": "DSH Ultimate Contributors",
-  "homepage": "https://github.com/1145140000000/dsh-ultimate#readme",
+  "author": "DSH FilmWorks Contributors",
+  "homepage": "https://github.com/1145140000000/dsh-filmworks#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/1145140000000/dsh-ultimate.git"
+    "url": "git+https://github.com/1145140000000/dsh-filmworks.git"
   },
   "bugs": {
-    "url": "https://github.com/1145140000000/dsh-ultimate/issues"
+    "url": "https://github.com/1145140000000/dsh-filmworks/issues"
   },
   "keywords": [
     "deepseek-harness",

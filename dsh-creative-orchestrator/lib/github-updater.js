@@ -21,7 +21,7 @@ import { verifyTreeAgainstManifestFiles } from './execution-integrity.js'
 import { guardedFetchAdapter } from './egress-guard.js'
 import { sanitizeNumber } from './core/spec-engine.js'
 
-export const DEFAULT_REPO = '1145140000000/dsh-ultimate'
+export const DEFAULT_REPO = '1145140000000/dsh-filmworks'
 export const PACKAGE_SUBDIR = 'dsh-creative-orchestrator'
 export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 const API_VERSION = '2022-11-28'
